@@ -48,14 +48,23 @@ jobs:
 
       - name: Them quyen Bluetooth vao AndroidManifest.xml
         run: |
-          MANIFEST="android/app/src/main/AndroidManifest.xml"
-          sed -i '/<application/i \
-          <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />\
-          <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />\
-          <uses-permission android:name="android.permission.BLUETOOTH_SCAN" android:usesPermissionFlags="neverForLocation" />\
-          <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />\
-          <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" android:maxSdkVersion="30" />\
-          <uses-feature android:name="android.hardware.bluetooth_le" android:required="true" />' "$MANIFEST"
+          node -e '
+            const fs = require("fs");
+            const p = "android/app/src/main/AndroidManifest.xml";
+            let xml = fs.readFileSync(p, "utf8");
+            const perms = [
+              "<uses-permission android:name=\"android.permission.BLUETOOTH\" android:maxSdkVersion=\"30\" />",
+              "<uses-permission android:name=\"android.permission.BLUETOOTH_ADMIN\" android:maxSdkVersion=\"30\" />",
+              "<uses-permission android:name=\"android.permission.BLUETOOTH_SCAN\" android:usesPermissionFlags=\"neverForLocation\" />",
+              "<uses-permission android:name=\"android.permission.BLUETOOTH_CONNECT\" />",
+              "<uses-permission android:name=\"android.permission.ACCESS_FINE_LOCATION\" android:maxSdkVersion=\"30\" />",
+              "<uses-feature android:name=\"android.hardware.bluetooth_le\" android:required=\"true\" />"
+            ].join("\n    ");
+            if (!xml.includes("BLUETOOTH_SCAN")) {
+              xml = xml.replace("<application", perms + "\n    <application");
+              fs.writeFileSync(p, xml, "utf8");
+            }
+          '
 
       - name: Build file APK
         run: |
