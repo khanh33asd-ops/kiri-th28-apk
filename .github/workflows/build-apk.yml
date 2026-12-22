@@ -17,7 +17,6 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 20
-      
 
       - name: Setup Java JDK
         uses: actions/setup-java@v5
@@ -26,13 +25,16 @@ jobs:
           java-version: 21
 
       - name: Install dependencies
-        run: npm install
+        run: |
+          ls -la
+          npm install --no-audit --no-fund
+          ls -la node_modules/.bin
 
       - name: Add Android platform
-        run: npx cap add android
+        run: ./node_modules/.bin/cap add android
 
       - name: Sync web assets & plugins
-        run: npx cap sync android
+        run: ./node_modules/.bin/cap sync android
 
       - name: Add BLE & Mic permissions to AndroidManifest
         run: |
@@ -41,6 +43,8 @@ jobs:
             const p = "android/app/src/main/AndroidManifest.xml";
             let xml = fs.readFileSync(p, "utf8");
             const perms = [
+              "android.permission.BLUETOOTH",
+              "android.permission.BLUETOOTH_ADMIN",
               "android.permission.BLUETOOTH_SCAN",
               "android.permission.BLUETOOTH_CONNECT",
               "android.permission.ACCESS_FINE_LOCATION",
@@ -65,4 +69,3 @@ jobs:
         with:
           name: kiri-th28-debug-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
-          
