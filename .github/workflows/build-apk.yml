@@ -1,71 +1,79 @@
-name: Build Android APK
+name: Build Kiri TH28 APK
 
 on:
   push:
     branches: [ main ]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout repo
+      - name: Tai ma nguon
         uses: actions/checkout@v4
 
-      - name: Setup Node.js
+      - name: Cai Node.js 20
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: '20'
 
-      - name: Setup Java JDK
-        uses: actions/setup-java@v5
+      - name: Cai Java 21
+        uses: actions/setup-java@v4
         with:
-          distribution: temurin
-          java-version: 21
+          distribution: 'temurin'
+          java-version: '21'
 
-      - name: Install dependencies
+      - name: Cai Capacitor va Bluetooth BLE
         run: |
-          ls -la
-          npm install --no-audit --no-fund
-          ls -la node_modules/.bin
+          npm install @capacitor/core @capacitor/cli @capacitor/android @capacitor-community/bluetooth-le
 
-      - name: Add Android platform
-        run: ./node_modules/.bin/cap add android
-
-      - name: Sync web assets & plugins
-        run: ./node_modules/.bin/cap sync android
-
-      - name: Add BLE & Mic permissions to AndroidManifest
+      - name: Tao project Android
         run: |
-          node -e '
-            const fs = require("fs");
-            const p = "android/app/src/main/AndroidManifest.xml";
-            let xml = fs.readFileSync(p, "utf8");
-            const perms = [
-              "android.permission.BLUETOOTH",
-              "android.permission.BLUETOOTH_ADMIN",
-              "android.permission.BLUETOOTH_SCAN",
-              "android.permission.BLUETOOTH_CONNECT",
-              "android.permission.ACCESS_FINE_LOCATION",
-              "android.permission.RECORD_AUDIO"
-            ];
-            for (const perm of perms) {
-              const tag = `<uses-permission android:name="${perm}" />`;
-              if (!xml.includes(perm)) {
-                xml = xml.replace("<application", `${tag}\n    <application`);
-              }
-            }
-            fs.writeFileSync(p, xml);
-          '
+          npx cap add android
+          npx cap sync android
 
-      - name: Build Debug APK
+      - name: Cap nhat versionCode va versionName
+        id: ver
+        run: |
+          VER=$(grep -oP "APP_VERSION\s*=\s*['\"]\K[^'\"]+" www/index.html index.html 2>/dev/null | head -n 1)
+          VER=${VER:-1.0.2-beta}
+          echo "version=$VER" >> "$GITHUB_OUTPUT"
+          sed -i "s/versionCode [0-9]\+/versionCode ${{ github.run_number }}/" android/app/build.gradle
+          sed -i "s/versionName \".*\"/versionName \"$VER\"/" android/app/build.gradle
+          grep -E "versionCode|versionName" android/app/build.gradle
+
+      - name: Them quyen Bluetooth vao AndroidManifest.xml
+        run: |
+          MANIFEST="android/app/src/main/AndroidManifest.xml"
+          sed -i '/<application/i \
+          <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />\
+          <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />\
+          <uses-permission android:name="android.permission.BLUETOOTH_SCAN" android:usesPermissionFlags="neverForLocation" />\
+          <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />\
+          <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" android:maxSdkVersion="30" />\
+          <uses-feature android:name="android.hardware.bluetooth_le" android:required="true" />' "$MANIFEST"
+
+      - name: Build file APK
         run: |
           cd android
+          chmod +x gradlew
           ./gradlew assembleDebug
+          cp app/build/outputs/apk/debug/app-debug.apk "../Kiri-TH28-Pro-Max-v${{ steps.ver.outputs.version }}.apk"
 
-      - name: Upload APK artifact
+      - name: Tai APK len GitHub Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: kiri-th28-debug-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          name: Kiri-TH28-Pro-Max-v${{ steps.ver.outputs.version }}
+          path: Kiri-TH28-Pro-Max-v${{ steps.ver.outputs.version }}.apk
+
+      - name: Dang ban cap nhat len GitHub Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.ver.outputs.version }}
+          name: Kiri TH28 Pro Max v${{ steps.ver.outputs.version }}
+          prerelease: ${{ contains(steps.ver.outputs.version, 'beta') }}
+          files: Kiri-TH28-Pro-Max-v${{ steps.ver.outputs.version }}.apk
