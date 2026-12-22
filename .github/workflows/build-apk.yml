@@ -27,9 +27,8 @@ jobs:
           distribution: 'temurin'
           java-version: '21'
 
-      - name: Cai Capacitor va Bluetooth BLE
-        run: |
-          npm install @capacitor/core @capacitor/cli @capacitor/android @capacitor-community/bluetooth-le
+      - name: Cai dependencies theo package.json
+        run: npm install
 
       - name: Tao project Android
         run: |
@@ -43,7 +42,7 @@ jobs:
         run: |
           node -e '
             const fs = require("fs");
-            let ver = "1.0.2-beta";
+            let ver = "1.0.2";
             for (const f of ["www/index.html", "index.html"]) {
               if (fs.existsSync(f)) {
                 const m = fs.readFileSync(f, "utf8").match(/APP_VERSION\s*=\s*["\x27]([^"\x27]+)["\x27]/);
@@ -59,7 +58,7 @@ jobs:
             console.log(g.split("\n").filter(l => /version(Code|Name)/.test(l)).join("\n"));
           '
 
-      - name: Them quyen Bluetooth va Mic vao AndroidManifest.xml
+      - name: Them quyen Bluetooth va Rung vao AndroidManifest.xml
         run: |
           node -e '
             const fs = require("fs");
@@ -71,7 +70,7 @@ jobs:
               ["android.permission.BLUETOOTH_SCAN", "<uses-permission android:name=\"android.permission.BLUETOOTH_SCAN\" android:usesPermissionFlags=\"neverForLocation\" />"],
               ["android.permission.BLUETOOTH_CONNECT", "<uses-permission android:name=\"android.permission.BLUETOOTH_CONNECT\" />"],
               ["android.permission.ACCESS_FINE_LOCATION", "<uses-permission android:name=\"android.permission.ACCESS_FINE_LOCATION\" android:maxSdkVersion=\"30\" />"],
-              ["android.permission.RECORD_AUDIO", "<uses-permission android:name=\"android.permission.RECORD_AUDIO\" />"],
+              ["android.permission.VIBRATE", "<uses-permission android:name=\"android.permission.VIBRATE\" />"],
               ["android.hardware.bluetooth_le", "<uses-feature android:name=\"android.hardware.bluetooth_le\" android:required=\"true\" />"]
             ];
             for (const [key, tag] of tags) {
@@ -104,8 +103,8 @@ jobs:
               }
               fs.writeFileSync("release.keystore", Buffer.from(raw, "base64"));
             '
-            keytool -list -keystore release.keystore -storepass "$KEYSTORE_PASSWORD" >/dev/null
-            echo "Keystore hop le -> Dang build Release..."
+            keytool -list -keystore release.keystore -alias "$KEY_ALIAS" -storepass "$KEYSTORE_PASSWORD" >/dev/null
+            echo "Keystore & alias hop le -> Dang build Release..."
             ./gradlew assembleRelease -x lintVitalAnalyzeRelease -x lintVitalRelease
             SDK_DIR="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
             BUILD_TOOLS=$(ls -d "$SDK_DIR"/build-tools/* | sort -V | tail -n 1)
