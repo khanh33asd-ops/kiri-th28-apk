@@ -188,30 +188,6 @@ input[type=range]{width:100%;margin:5px 0 2px;height:6px;accent-color:var(--pri-
 .chips{display:flex;gap:5px;margin-top:8px}
 .chips button{flex:1;padding:8px 2px;font-size:.73rem}
 
-/* Voice Bar */
-.voice-card{border-color:rgba(167,139,250,.32);background:linear-gradient(180deg,rgba(23,19,44,.94),rgba(11,17,31,.96))}
-.voice-row{display:flex;align-items:center;gap:10px}
-.mic-btn{
-  width:52px;height:52px;border-radius:50%;flex-shrink:0;padding:0;
-  background:linear-gradient(135deg,#0284c7,#7c3aed);border:2px solid rgba(167,139,250,.7);
-  display:flex;align-items:center;justify-content:center;color:#fff;
-  box-shadow:0 0 18px rgba(124,58,237,.35);
-}
-.mic-btn.listening{
-  background:linear-gradient(135deg,#ef4444,#dc2626);border-color:#fca5a5;
-  animation:micPulse 1.1s infinite;
-}
-@keyframes micPulse{0%,100%{box-shadow:0 0 0 0 rgba(239,68,68,.55)}50%{box-shadow:0 0 0 12px rgba(239,68,68,0)}}
-.voice-info{flex:1;min-width:0}
-.voice-title{font-size:.82rem;font-weight:800;color:#e2e8f0}
-.voice-txt{font-size:.73rem;color:#cbd5e1;margin-top:2px;min-height:17px;word-break:break-word}
-.voice-chips{display:flex;gap:6px;overflow-x:auto;padding:8px 0 2px;scrollbar-width:none}
-.voice-chips::-webkit-scrollbar{display:none}
-.vchip{
-  flex:0 0 auto;padding:6px 10px;border-radius:99px;font-size:.71rem;font-weight:700;
-  background:rgba(30,41,59,.88);border:1px solid #334155;color:#cbd5e1;
-}
-
 /* Presets */
 .preset-list{display:flex;flex-wrap:wrap;gap:6px}
 .preset-chip{display:inline-flex;align-items:center;gap:2px;background:#162338;border:1px solid #2b3f5e;border-radius:11px;padding:1px 3px 1px 10px}
@@ -381,13 +357,10 @@ input[type=number]{width:66px;text-align:center}
             <stop offset="100%" stop-color="#fbbf24"/>
           </linearGradient>
         </defs>
-        <!-- Track arc (270 deg) -->
         <circle cx="115" cy="112" r="88" fill="none" stroke="#1b2b44" stroke-width="14" stroke-linecap="round"
                 stroke-dasharray="414.7 552.9" transform="rotate(135 115 112)"/>
-        <!-- Progress arc -->
         <circle id="dialArc" cx="115" cy="112" r="88" fill="none" stroke="url(#arcGrad)" stroke-width="14" stroke-linecap="round"
                 stroke-dasharray="0 552.9" transform="rotate(135 115 112)" style="transition:stroke-dasharray .35s ease"/>
-        <!-- Inner subtle tick ring -->
         <circle cx="115" cy="112" r="72" fill="none" stroke="rgba(148,163,184,.15)" stroke-width="1.5" stroke-dasharray="2 8"/>
       </svg>
       <div class="dial-center">
@@ -416,35 +389,6 @@ input[type=number]{width:66px;text-align:center}
     <div class="hero-pwr">
       <button id="bPwrOn" onclick="reqPower(true)">Bật nguồn</button>
       <button id="bPwrOff" onclick="reqPower(false)">Tắt hẳn</button>
-    </div>
-  </div>
-
-  <!-- VOICE CONTROL BAR -->
-  <div class="card voice-card">
-    <div class="voice-row">
-      <button class="mic-btn" id="bVoice" onclick="toggleVoice()" title="Giọng nói tiếng Việt">
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
-          <rect x="9" y="2" width="6" height="12" rx="3"/>
-          <path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3M8 22h8"/>
-        </svg>
-      </button>
-      <div class="voice-info">
-        <div class="voice-title">Giọng nói <span style="font-size:.66rem;font-weight:600;color:var(--pur-b)">tiếng Việt</span></div>
-        <div class="voice-txt" id="voiceTxt">Bấm micro để nói hoặc chạm lệnh mẫu bên dưới</div>
-      </div>
-    </div>
-    <div class="voice-chips" id="voiceChips">
-      <button class="vchip" onclick="runVoiceText('Bật sò')">Bật sò</button>
-      <button class="vchip" onclick="runVoiceText('Tắt sò')">Tắt sò</button>
-      <button class="vchip" onclick="runVoiceText('Chế độ L1')">L1</button>
-      <button class="vchip" onclick="runVoiceText('Chế độ L3')">L3</button>
-      <button class="vchip" onclick="runVoiceText('Chế độ AI')">AI</button>
-      <button class="vchip" onclick="runVoiceText('Bật Turbo')">Turbo</button>
-      <button class="vchip" onclick="runVoiceText('Mức 70')">Mức 70%</button>
-      <button class="vchip" onclick="runVoiceText('LED xanh băng')">LED xanh băng</button>
-      <button class="vchip" onclick="runVoiceText('LED đỏ')">LED đỏ</button>
-      <button class="vchip" onclick="runVoiceText('LED 5')">LED 5</button>
-      <button class="vchip" onclick="runVoiceText('Tắt đèn')">Tắt đèn</button>
     </div>
   </div>
 
@@ -806,12 +750,9 @@ input[type=number]{width:66px;text-align:center}
 
 <script>
 /* =====================================================================
-   KIRI TH28 PRO MAX — T30 UI + VOICE + FULL BLE PROTOCOL (v3 APK READY)
-   Tương thích tự động theo thứ tự ưu tiên:
-     1) window.KiriNativeBridge (nếu có src/native-bridge.js)
-     2) window.Capacitor.Plugins.BluetoothLe (@capacitor-community/bluetooth-le)
-     3) navigator.bluetooth (Web Bluetooth trên Chrome HTTPS / localhost)
-     4) Chế độ Xem thử giao diện (giả lập gói B1/B9 có checksum chuẩn)
+   KIRI TH28 PRO MAX — T30 UI + FULL BLE PROTOCOL (v3.1 APK FIXED)
+   - Đã sửa định dạng gửi Capacitor BLE sang hex có dấu cách ("6a b1 ...")
+   - Đã gỡ bỏ phần giọng nói không cần thiết
    ===================================================================== */
 
 const DEFAULT_CFG = {
@@ -844,6 +785,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, Math.round(Number(v) || 0)));
 const $ = id => document.getElementById(id);
 const h2 = v => (v & 0xFF).toString(16).padStart(2, '0').toUpperCase();
 const toHex = a => Array.from(a).map(h2).join(' ');
+const toHexSpace = a => Array.from(a).map(v => (v & 0xFF).toString(16).padStart(2, '0')).join(' ');
 const toHexCompact = a => Array.from(a).map(v => (v & 0xFF).toString(16).padStart(2, '0')).join('');
 const rgbHex = a => '#' + a.map(h2).join('');
 const ordCol = ([r, g, b], o) => o === 'GRB' ? [g, r, b] : o === 'BGR' ? [b, g, r] : o === 'RBG' ? [r, b, g] : [r, g, b];
@@ -874,8 +816,7 @@ const state = {
   ledUi: { id: 3, rgb: [0, 212, 255], dragging: false, lastInteract: 0 },
   sliderDragging: false,
   alertMutedUntil: 0,
-  lastBeepAt: 0,
-  listening: false
+  lastBeepAt: 0
 };
 
 // Demo simulator internal state
@@ -903,7 +844,7 @@ function toast(msg) {
   toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
 }
 
-// Tab switching (fixes hidden canvas sizing!)
+// Tab switching
 window.switchTab = name => {
   document.querySelectorAll('.tab-pane').forEach(p => p.classList.toggle('active', p.id === 'tab-' + name));
   document.querySelectorAll('.ntab').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
@@ -1017,25 +958,22 @@ async function writeRawPacket(pkt) {
   if (state.transport === 'capacitor') {
     const ble = window.Capacitor.Plugins.BluetoothLe;
     const preferNoResp = mode !== 'writeWithResponse';
-    const hexVal = toHexCompact(pkt);
-    const dvVal = new DataView(pkt.buffer, pkt.byteOffset, pkt.byteLength);
-    const callWrite = async (fnName, value) => {
-      await ble[fnName]({ deviceId: capDeviceId, service: cfg.svc, characteristic: cfg.wrt, value });
+    // @capacitor-community/bluetooth-le trên Android yêu cầu chuỗi HEX có dấu cách ("6a b1 ...")
+    const hexSpaced = toHexSpace(pkt);
+    const svc = cfg.svc.toLowerCase();
+    const wrt = cfg.wrt.toLowerCase();
+    const callWrite = async fnName => {
+      await ble[fnName]({ deviceId: capDeviceId, service: svc, characteristic: wrt, value: hexSpaced });
     };
-    const fn = (preferNoResp && typeof ble.writeWithoutResponse === 'function') ? 'writeWithoutResponse' : 'write';
+    const primaryFn = (preferNoResp && typeof ble.writeWithoutResponse === 'function') ? 'writeWithoutResponse' : 'write';
+    const altFn = primaryFn === 'writeWithoutResponse' ? 'write' : 'writeWithoutResponse';
     try {
-      await callWrite(fn, hexVal);
+      await callWrite(primaryFn);
     } catch (e) {
-      // Fallback: thử DataView nếu plugin wrapper yêu cầu DataView, hoặc đổi sang hàm ghi còn lại
-      try {
-        await callWrite(fn, dvVal);
-      } catch (e2) {
-        const altFn = fn === 'writeWithoutResponse' ? 'write' : 'writeWithoutResponse';
-        if (typeof ble[altFn] === 'function') {
-          await callWrite(altFn, hexVal);
-        } else {
-          throw e;
-        }
+      if (typeof ble[altFn] === 'function') {
+        await callWrite(altFn);
+      } else {
+        throw e;
       }
     }
     return;
@@ -1122,7 +1060,6 @@ function verifyPacketChecksum(pkt) {
   let sumPl = 0;
   for (let i = 9; i < 9 + plen; i++) sumPl = (sumPl + pkt[i]) & 0xFF;
   if (pkt[pkt.length - 1] !== ((0xFF - sumPl) & 0xFF)) return false;
-  // Kiểm tra chéo đúng công thức b21 = (0xF0 - sum(b0..b20)) & 0xFF cho gói B1 mặc định (22B)
   if (pkt[1] === 0xB1 && pkt.length === 22 && isDefaultDevId()) {
     let sumAll = 0;
     for (let i = 0; i < 21; i++) sumAll = (sumAll + pkt[i]) & 0xFF;
@@ -1348,7 +1285,6 @@ function renderFromTruth() {
   $('heroVolt').textContent = `${(a.b18 / 10).toFixed(1)} V?`;
   $('heroMode').textContent = !a.pwr ? 'ĐÃ TẮT NGUỒN' : (a.mode === 0x15 ? `TÙY CHỈNH ${a.lvl}%` : `CHẾ ĐỘ ${mName}`);
 
-  // Arc length (max 414.7 out of 552.9) based on wattage/cooling activity (0..40W) or level
   let ratio = 0;
   if (a.pwr) {
     if (a.mode === 0x15) ratio = clamp(a.lvl, 4, 100) / 100;
@@ -1515,224 +1451,6 @@ $('lvlSlider').addEventListener('change', e => {
   state.sliderDragging = false;
   reqLevel(Number(e.target.value), 'custom');
 });
-
-// ================= ĐIỀU KHIỂN GIỌNG NÓI (TIẾNG VIỆT) =================
-let webRecog = null;
-function stripTone(str) {
-  return String(str || '').toLowerCase()
-    .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
-    .replace(/đ/g, 'd').replace(/\s+/g, ' ').trim();
-}
-
-function parseAndExecVoice(rawText) {
-  const t = stripTone(rawText);
-  if (!t) return;
-  $('voiceTxt').textContent = `"${rawText}"`;
-
-  if (!state.connected && !state.demo) {
-    toast('Chưa kết nối! Hãy bật "Thử" hoặc kết nối sò');
-    $('voiceTxt').textContent = `"${rawText}" → chưa kết nối sò`;
-    return;
-  }
-
-  // Nguồn
-  if (/(tat|ngung|ngat)\s*(so|nguon|may|quat|lanh)/.test(t) || t === 'tat') {
-    reqPower(false); $('voiceTxt').textContent = `"${rawText}" → Tắt nguồn`; return;
-  }
-  if (/(bat|mo|khoi dong)\s*(so|nguon|may|quat|lanh)/.test(t) || t === 'bat') {
-    reqPower(true); $('voiceTxt').textContent = `"${rawText}" → Bật nguồn`; return;
-  }
-
-  // LED tắt / bật / độ sáng / tốc độ màu
-  if (/(tat)\s*(den|led)/.test(t)) {
-    $('b0Slider').value = 0; state.ledUi.lastInteract = Date.now(); sendLed(false);
-    $('voiceTxt').textContent = `"${rawText}" → Tắt LED (b0=0)`; return;
-  }
-  if (/(bat|mo)\s*(den|led)/.test(t)) {
-    if (Number($('b0Slider').value) < 10) $('b0Slider').value = 100;
-    state.ledUi.lastInteract = Date.now(); sendLed(false);
-    $('voiceTxt').textContent = `"${rawText}" → Bật LED (b0=${$('b0Slider').value})`; return;
-  }
-  const brM = t.match(/do sang\s*(\d{1,3})/);
-  if (brM) {
-    const v = clamp(brM[1], 0, 100);
-    $('b0Slider').value = v; state.ledUi.lastInteract = Date.now(); sendLed(false);
-    $('voiceTxt').textContent = `"${rawText}" → Độ sáng ${v}%`; return;
-  }
-  const spM = t.match(/toc do\s*(mau|led)?\s*(\d{1,3})/);
-  if (spM && (t.includes('mau') || t.includes('led'))) {
-    const v = clamp(spM[2], 0, 100);
-    $('b2Slider').value = v; state.ledUi.lastInteract = Date.now(); sendLed(false);
-    $('voiceTxt').textContent = `"${rawText}" → Tốc độ màu ${v}`; return;
-  }
-
-  // Màu LED
-  const COLORS = [
-    { re: /xanh bang|xanh ngoc|cyan|bang/, rgb: [0, 212, 255], name: 'Xanh băng' },
-    { re: /xanh duong|xanh lam|blue/, rgb: [37, 99, 235], name: 'Xanh dương' },
-    { re: /xanh la|xanh luc|green/, rgb: [34, 197, 94], name: 'Xanh lá' },
-    { re: /tim|purple|violet/, rgb: [168, 85, 247], name: 'Tím' },
-    { re: /hong|pink/, rgb: [244, 114, 182], name: 'Hồng' },
-    { re: /vang|yellow/, rgb: [250, 204, 21], name: 'Vàng' },
-    { re: /cam|orange/, rgb: [249, 115, 22], name: 'Cam' },
-    { re: /trang|white/, rgb: [255, 255, 255], name: 'Trắng' },
-    { re: /\bdo\b|red/, rgb: [255, 32, 32], name: 'Đỏ' }
-  ];
-  if (t.includes('led') || t.includes('den') || t.includes('mau')) {
-    for (const c of COLORS) {
-      if (c.re.test(t)) {
-        if (!isLedCustom(state.ledUi.id)) state.ledUi.id = 3;
-        state.ledUi.rgb = c.rgb.slice();
-        if (Number($('b0Slider').value) === 0) $('b0Slider').value = 100;
-        state.ledUi.lastInteract = Date.now();
-        updColorUi(); sendLed(true);
-        $('voiceTxt').textContent = `"${rawText}" → LED ${state.ledUi.id} (${c.name})`;
-        return;
-      }
-    }
-  }
-
-  // Hiệu ứng LED 1..6
-  const ledM = t.match(/(?:led|den|hieu ung)\s*(?:so\s*)?([1-6])/);
-  if (ledM) {
-    const id = Number(ledM[1]);
-    selectLed(id);
-    $('voiceTxt').textContent = `"${rawText}" → Chọn LED ${id}`;
-    return;
-  }
-
-  // Turbo
-  if (/tat\s*turbo/.test(t)) {
-    reqLevel(0, 'ai'); $('voiceTxt').textContent = `"${rawText}" → Tắt Turbo → AI`; return;
-  }
-  if (/turbo|toi da|\bmax\b|het co|dong bang/.test(t)) {
-    reqLevel(100, 'turbo'); $('voiceTxt').textContent = `"${rawText}" → Bật Turbo (100)`; return;
-  }
-
-  // Modes
-  if (/\bl1\b|cap 1|muc nhe|che do nhe|che do 1/.test(t)) {
-    reqMode(0x11); $('voiceTxt').textContent = `"${rawText}" → Chế độ L1`; return;
-  }
-  if (/\bl2\b|cap 2|che do vua|che do 2/.test(t)) {
-    reqMode(0x12); $('voiceTxt').textContent = `"${rawText}" → Chế độ L2`; return;
-  }
-  if (/\bl3\b|cap 3|cuc lanh|manh nhat|che do 3/.test(t)) {
-    reqMode(0x13); $('voiceTxt').textContent = `"${rawText}" → Chế độ L3`; return;
-  }
-  if (/\bai\b|tu dong|thong minh|auto/.test(t)) {
-    reqMode(0x14); $('voiceTxt').textContent = `"${rawText}" → Chế độ AI`; return;
-  }
-
-  // Level 1..100
-  const lvlM = t.match(/(?:muc|chinh|len|xuong|toc do|con)?\s*(\d{1,3})\s*(?:%|phan tram)?/);
-  if (lvlM) {
-    const n = Number(lvlM[1]);
-    if (n >= 0 && n <= 100) {
-      if (t.includes('tang ')) {
-        const cur = (state.actual.hasB1 && state.actual.mode === 0x15) ? state.actual.lvl : 50;
-        const nx = clamp(cur + n, 1, 100);
-        reqLevel(nx, 'custom'); $('voiceTxt').textContent = `"${rawText}" → Tăng lên ${nx}%`; return;
-      }
-      if (t.includes('giam ')) {
-        const cur = (state.actual.hasB1 && state.actual.mode === 0x15) ? state.actual.lvl : 50;
-        const nx = clamp(cur - n, 0, 100);
-        reqLevel(nx, nx === 0 ? 'ai' : 'custom'); $('voiceTxt').textContent = `"${rawText}" → Giảm còn ${nx}%`; return;
-      }
-      reqLevel(n, n === 0 ? 'ai' : 'custom');
-      $('voiceTxt').textContent = `"${rawText}" → Mức ${n}%`;
-      return;
-    }
-  }
-
-  $('voiceTxt').textContent = `Chưa hiểu: "${rawText}"`;
-  toast('Chưa nhận diện được lệnh giọng nói');
-}
-window.runVoiceText = txt => parseAndExecVoice(txt);
-
-function setListening(on) {
-  state.listening = on;
-  $('bVoice').classList.toggle('listening', on);
-}
-
-window.toggleVoice = async () => {
-  if (state.listening) {
-    try { if (webRecog) webRecog.stop(); } catch (_) {}
-    try { await window.Capacitor?.Plugins?.SpeechRecognition?.stop?.(); } catch (_) {}
-    setListening(false);
-    return;
-  }
-
-  // 1) Custom native bridge speech
-  if (window.KiriNativeBridge && typeof window.KiriNativeBridge.listenVoice === 'function') {
-    try {
-      setListening(true);
-      $('voiceTxt').textContent = 'Đang nghe… (tiếng Việt)';
-      const txt = await window.KiriNativeBridge.listenVoice('vi-VN');
-      setListening(false);
-      if (txt) parseAndExecVoice(txt);
-      return;
-    } catch (e) {
-      setListening(false);
-      $('voiceTxt').textContent = 'Lỗi micro: ' + (e.message || e);
-      return;
-    }
-  }
-
-  // 2) Capacitor SpeechRecognition plugin
-  const capSpeech = window.Capacitor?.Plugins?.SpeechRecognition;
-  if (capSpeech && typeof capSpeech.start === 'function') {
-    try {
-      if (typeof capSpeech.requestPermissions === 'function') {
-        const perm = await capSpeech.requestPermissions();
-        if (perm?.speechRecognition === 'denied') {
-          $('voiceTxt').textContent = 'Chưa cấp quyền Micro trong Cài đặt Android';
-          return;
-        }
-      }
-      setListening(true);
-      $('voiceTxt').textContent = 'Đang nghe… (tiếng Việt)';
-      const res = await capSpeech.start({ language: 'vi-VN', maxResults: 1, prompt: 'Nói lệnh điều khiển sò lạnh…', partialResults: false, popup: true });
-      setListening(false);
-      const first = res?.matches?.[0] || res?.value || '';
-      if (first) parseAndExecVoice(first);
-      else $('voiceTxt').textContent = 'Không nghe rõ — thử nói lại hoặc bấm lệnh mẫu';
-      return;
-    } catch (e) {
-      setListening(false);
-      $('voiceTxt').textContent = 'Lỗi giọng nói: ' + (e.message || e);
-      return;
-    }
-  }
-
-  // 3) Web Speech API
-  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (!SR) {
-    $('voiceTxt').textContent = 'Máy/WebView chưa có Speech API — hãy chạm các chip lệnh mẫu bên dưới';
-    toast('Không hỗ trợ Speech API ở trình duyệt này');
-    return;
-  }
-  try {
-    webRecog = new SR();
-    webRecog.lang = 'vi-VN';
-    webRecog.interimResults = false;
-    webRecog.maxAlternatives = 1;
-    webRecog.onstart = () => { setListening(true); $('voiceTxt').textContent = 'Đang nghe… hãy nói lệnh'; };
-    webRecog.onresult = ev => {
-      const txt = ev.results?.[0]?.[0]?.transcript || '';
-      setListening(false);
-      if (txt) parseAndExecVoice(txt);
-    };
-    webRecog.onerror = ev => {
-      setListening(false);
-      $('voiceTxt').textContent = 'Lỗi micro: ' + ev.error;
-    };
-    webRecog.onend = () => setListening(false);
-    webRecog.start();
-  } catch (e) {
-    setListening(false);
-    $('voiceTxt').textContent = 'Không bật được Micro: ' + e.message;
-  }
-};
 
 // ================= ĐÈN LED RGB (6 HIỆU ỨNG) =================
 function buildLedButtons() {
@@ -2317,13 +2035,15 @@ async function cleanupCapListeners() {
 
 async function connectCapacitorBle() {
   const ble = window.Capacitor.Plugins.BluetoothLe;
+  const svc = cfg.svc.toLowerCase();
+  const ntf = cfg.ntf.toLowerCase();
   state.transport = 'capacitor';
   setConnUi('Khởi tạo BLE…', 'warn', false);
   await ble.initialize({ androidNeverForLocation: true });
 
   const reqOpts = cfg.scanAll
-    ? { optionalServices: [cfg.svc] }
-    : { services: [cfg.svc], optionalServices: [cfg.svc] };
+    ? { optionalServices: [svc] }
+    : { services: [svc], optionalServices: [svc] };
   setConnUi('Đang quét…', 'warn', false);
   const dev = await ble.requestDevice(reqOpts);
   if (!dev || !dev.deviceId) throw new Error('Chưa chọn thiết bị');
@@ -2333,7 +2053,7 @@ async function connectCapacitorBle() {
   if (typeof ble.addListener === 'function') {
     const dl = await ble.addListener(`disconnected|${capDeviceId}`, () => onUnexpectedDisconnect());
     capListeners.push(dl);
-    const nl = await ble.addListener(`notification|${capDeviceId}|${cfg.svc}|${cfg.ntf}`, ev => {
+    const nl = await ble.addListener(`notification|${capDeviceId}|${svc}|${ntf}`, ev => {
       onRxBytes(toUint8Array(ev?.value ?? ev));
     });
     capListeners.push(nl);
@@ -2342,10 +2062,9 @@ async function connectCapacitorBle() {
   setConnUi('Đang ghép…', 'warn', false);
   await ble.connect({ deviceId: capDeviceId, timeout: 12000 });
   try {
-    await ble.startNotifications({ deviceId: capDeviceId, service: cfg.svc, characteristic: cfg.ntf });
+    await ble.startNotifications({ deviceId: capDeviceId, service: svc, characteristic: ntf });
   } catch (e) {
-    // Fallback signature với callback ở 1 số wrapper JS
-    await ble.startNotifications({ deviceId: capDeviceId, service: cfg.svc, characteristic: cfg.ntf }, val => onRxBytes(toUint8Array(val)));
+    await ble.startNotifications({ deviceId: capDeviceId, service: svc, characteristic: ntf }, val => onRxBytes(toUint8Array(val)));
   }
 
   state.connected = true;
@@ -2402,7 +2121,7 @@ function scheduleReconnect() {
       else if (state.transport === 'capacitor' && capDeviceId) {
         const ble = window.Capacitor.Plugins.BluetoothLe;
         await ble.connect({ deviceId: capDeviceId, timeout: 12000 });
-        await ble.startNotifications({ deviceId: capDeviceId, service: cfg.svc, characteristic: cfg.ntf });
+        await ble.startNotifications({ deviceId: capDeviceId, service: cfg.svc.toLowerCase(), characteristic: cfg.ntf.toLowerCase() });
         state.connected = true; rxBuf = []; reconnAttempts = 0;
         setConnUi('Đã kết nối', 'on', true);
         startPoll();
@@ -2557,7 +2276,6 @@ setInterval(() => {
 
 function loadCfg() {
   try {
-    // Tương thích ngược th28_cfg_v2
     const old = JSON.parse(localStorage.getItem('th28_cfg_v2') || '{}');
     const cur = JSON.parse(localStorage.getItem('th28_cfg_v3') || '{}');
     const s = { ...old, ...cur };
