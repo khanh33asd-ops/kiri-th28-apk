@@ -66,12 +66,36 @@ jobs:
             }
           '
 
-      - name: Build file APK
+      - name: Build va ky file APK
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           cd android
           chmod +x gradlew
-          ./gradlew assembleDebug
-          cp app/build/outputs/apk/debug/app-debug.apk "../Kiri-TH28-Pro-Max-v${{ steps.ver.outputs.version }}.apk"
+          OUT_APK="../Kiri-TH28-Pro-Max-v${{ steps.ver.outputs.version }}.apk"
+
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "Dang build ban Release co dinh chu ky..."
+            ./gradlew assembleRelease
+            echo "$KEYSTORE_BASE64" | base64 -d > release.keystore
+            BUILD_TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)
+            "$BUILD_TOOLS/zipalign" -v -p 4 app/build/outputs/apk/release/app-release-unsigned.apk app-aligned.apk
+            "$BUILD_TOOLS/apksigner" sign \
+              --ks release.keystore \
+              --ks-key-alias "$KEY_ALIAS" \
+              --ks-pass "pass:$KEYSTORE_PASSWORD" \
+              --key-pass "pass:$KEY_PASSWORD" \
+              --out "$OUT_APK" app-aligned.apk
+            "$BUILD_TOOLS/apksigner" verify "$OUT_APK"
+            rm -f release.keystore app-aligned.apk
+          else
+            echo "Chua cau hinh Secrets -> build ban Debug tam thoi..."
+            ./gradlew assembleDebug
+            cp app/build/outputs/apk/debug/app-debug.apk "$OUT_APK"
+          fi
 
       - name: Tai APK len GitHub Artifact
         uses: actions/upload-artifact@v4
