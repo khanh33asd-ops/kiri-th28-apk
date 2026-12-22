@@ -1,6 +1,6 @@
 {
   "name": "kiri-th28-ble",
-  "version": "1.0.0",
+  "version": "1.0.2",
   "private": true,
   "dependencies": {
     "@capacitor/core": "^6.0.0",
