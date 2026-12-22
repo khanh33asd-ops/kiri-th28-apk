@@ -3,319 +3,367 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="theme-color" content="#060b14">
+<meta name="theme-color" content="#060608">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="manifest.json">
-<title>Kiri TH28 Pro Max — T30 Control</title>
+<title>Kiri TH28 Pro Max</title>
 <style>
 :root{
-  --bg:#060b14;
-  --bg2:#0a111f;
-  --card:#0e1726;
-  --card2:#09101c;
-  --bd:#1e2d45;
-  --bd-hi:#2f4568;
-  --txt:#f1f5f9;
-  --mut:#94a3b8;
-  --dim:#64748b;
-  --pri:#0284c7;
-  --pri-b:#38bdf8;
-  --icy:#22d3ee;
-  --ok:#059669;
-  --ok-b:#34d399;
-  --warn:#d97706;
-  --warn-b:#fbbf24;
-  --err:#dc2626;
-  --err-b:#f87171;
-  --pur:#7c3aed;
-  --pur-b:#a78bfa;
-  --led-rgb:0,212,255;
+  --bg:#060608;
+  --bg2:#0c0c10;
+  --card:#131318;
+  --card2:#1a1a21;
+  --bd:#24242e;
+  --bd-hi:#353544;
+  --txt:#ffffff;
+  --txt2:#d4d4dc;
+  --mut:#8b8b99;
+  --dim:#5c5c6b;
+  --acc:#ff2a3c;
+  --acc2:#d91628;
+  --acc-soft:rgba(255,42,60,.16);
+  --ok:#22c55e;
+  --warn:#f59e0b;
+  --err:#ef4444;
+  --led-rgb:255,42,60;
   --safe-t:env(safe-area-inset-top,0px);
   --safe-b:env(safe-area-inset-bottom,0px);
 }
-*{box-sizing:border-box;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;padding:0;background:radial-gradient(circle at 50% -10%,#0d2238 0%,var(--bg) 48%);color:var(--txt);min-height:100vh}
+*{box-sizing:border-box;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--txt);min-height:100vh}
 body{
-  max-width:520px;margin:0 auto;
-  padding:calc(8px + var(--safe-t)) 11px calc(86px + var(--safe-b));
+  max-width:500px;margin:0 auto;
+  padding:calc(6px + var(--safe-t)) 14px calc(88px + var(--safe-b));
+  background:radial-gradient(circle at 50% 0%,rgba(255,42,60,.08) 0%,var(--bg) 42%);
 }
 
-/* Header */
+/* Top Bar - Piva minimalist */
 .topbar{
   position:sticky;top:0;z-index:30;
-  background:rgba(6,11,20,.88);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
-  border-bottom:1px solid rgba(30,45,69,.65);
-  margin:0 -11px 10px;padding:calc(8px + var(--safe-t)) 12px 9px;
+  background:rgba(6,6,8,.9);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+  margin:0 -14px 8px;padding:calc(10px + var(--safe-t)) 14px 10px;
   display:flex;align-items:center;justify-content:space-between;gap:8px;
+  border-bottom:1px solid rgba(255,255,255,.05);
 }
-.brand{display:flex;align-items:center;gap:9px;min-width:0}
-.brand-ic{
-  width:34px;height:34px;border-radius:11px;flex-shrink:0;
-  background:linear-gradient(135deg,#0c4a6e,#0e7490);
-  border:1px solid rgba(56,189,248,.45);
+.brand{display:flex;flex-direction:column;min-width:0}
+.brand h1{font-size:1.05rem;margin:0;font-weight:700;letter-spacing:.2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#fff}
+.brand-sub{display:flex;align-items:center;gap:6px;margin-top:2px;font-size:.7rem;color:var(--mut)}
+.dot{width:7px;height:7px;border-radius:50%;background:#52525b;display:inline-block;flex-shrink:0}
+.dot.on{background:var(--ok);box-shadow:0 0 8px rgba(34,197,94,.7)}
+.dot.demo{background:#a855f7;box-shadow:0 0 8px rgba(168,85,247,.7)}
+.dot.warn{background:var(--warn);box-shadow:0 0 8px rgba(245,158,11,.7)}
+.dot.err{background:var(--err)}
+.top-acts{display:flex;align-items:center;gap:7px;flex-shrink:0}
+.icon-btn{
+  width:34px;height:34px;border-radius:50%;padding:0;
   display:flex;align-items:center;justify-content:center;
-  box-shadow:0 0 14px rgba(34,211,238,.22);
+  background:var(--card);border:1px solid var(--bd);color:var(--txt2);
 }
-.brand-txt{min-width:0}
-.brand-txt h1{font-size:.96rem;margin:0;font-weight:800;letter-spacing:.2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#f8fafc}
-.brand-sub{display:flex;align-items:center;gap:5px;margin-top:2px;font-size:.67rem;color:var(--mut)}
-.dot{width:7px;height:7px;border-radius:50%;background:#64748b;display:inline-block;flex-shrink:0}
-.dot.on{background:var(--ok-b);box-shadow:0 0 7px var(--ok-b)}
-.dot.demo{background:var(--pur-b);box-shadow:0 0 7px var(--pur-b)}
-.dot.warn{background:var(--warn-b);box-shadow:0 0 7px var(--warn-b)}
-.dot.err{background:var(--err-b)}
-.top-acts{display:flex;align-items:center;gap:6px;flex-shrink:0}
+.icon-btn svg{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 
-/* Cards & Typography */
+/* Cards */
 .card{
-  background:linear-gradient(180deg,rgba(16,26,43,.96),rgba(11,18,31,.96));
-  border-radius:18px;padding:13px;margin-bottom:10px;
-  border:1px solid var(--bd);
-  box-shadow:0 8px 24px rgba(0,0,0,.28);
+  background:var(--card);
+  border-radius:20px;padding:15px;margin-bottom:12px;
+  border:1px solid rgba(255,255,255,.055);
 }
 .card-h{
-  font-size:.73rem;margin:0 0 10px;color:var(--mut);
-  text-transform:uppercase;letter-spacing:.65px;font-weight:700;
+  font-size:.78rem;margin:0 0 12px;color:var(--txt2);
+  font-weight:600;letter-spacing:.2px;
   display:flex;justify-content:space-between;align-items:center;gap:6px;
 }
-.sub-h{font-size:.72rem;color:var(--mut);margin:10px 0 6px;font-weight:700;display:flex;justify-content:space-between;align-items:center}
+.sub-h{font-size:.73rem;color:var(--mut);margin:12px 0 8px;font-weight:600;display:flex;justify-content:space-between;align-items:center}
 
 /* Badges */
-.badge{font-size:.68rem;padding:3px 8px;border-radius:99px;background:#1e293b;color:#cbd5e1;font-weight:700;white-space:nowrap;border:1px solid #334155}
-.badge.on{background:rgba(6,95,70,.85);color:#6ee7b7;border-color:#059669}
-.badge.warn{background:rgba(120,53,15,.85);color:#fde68a;border-color:#d97706}
-.badge.err{background:rgba(127,29,29,.85);color:#fca5a5;border-color:#dc2626}
-.badge.info{background:rgba(12,74,110,.85);color:#7dd3fc;border-color:#0284c7}
-.badge.demo{background:rgba(88,28,135,.85);color:#e9d5ff;border-color:#7c3aed}
+.badge{font-size:.67rem;padding:4px 9px;border-radius:99px;background:var(--card2);color:var(--mut);font-weight:600;white-space:nowrap;border:1px solid var(--bd)}
+.badge.on{background:rgba(34,197,94,.14);color:#4ade80;border-color:rgba(34,197,94,.35)}
+.badge.warn{background:rgba(245,158,11,.14);color:#fbbf24;border-color:rgba(245,158,11,.35)}
+.badge.err{background:rgba(239,68,68,.15);color:#f87171;border-color:rgba(239,68,68,.35)}
+.badge.info{background:rgba(255,255,255,.07);color:#e4e4ec;border-color:var(--bd-hi)}
+.badge.demo{background:rgba(168,85,247,.16);color:#d8b4fe;border-color:rgba(168,85,247,.4)}
 
 /* Buttons */
 button{
-  padding:10px 9px;border:1px solid #2b3c57;border-radius:12px;
-  font-weight:700;cursor:pointer;font-size:.82rem;color:#e2e8f0;
-  background:#152238;transition:transform .08s,border-color .15s,background .15s,box-shadow .15s;
+  padding:11px 10px;border:1px solid var(--bd);border-radius:14px;
+  font-weight:600;cursor:pointer;font-size:.82rem;color:var(--txt2);
+  background:var(--card2);transition:transform .08s,border-color .15s,background .15s,box-shadow .15s,color .15s;
 }
 button:active{transform:scale(.96)}
-button:disabled{opacity:.42;cursor:not-allowed}
-button.active{background:linear-gradient(180deg,#0284c7,#0369a1);border-color:#38bdf8;color:#fff;box-shadow:0 0 12px rgba(56,189,248,.28)}
-button.custom-on{background:linear-gradient(180deg,#7c3aed,#6d28d9);border-color:#a78bfa;color:#fff;box-shadow:0 0 12px rgba(167,139,250,.3)}
-button.pwr-on{background:linear-gradient(180deg,#059669,#047857);border-color:#34d399;color:#fff;box-shadow:0 0 12px rgba(52,211,153,.28)}
-button.pwr-off{background:linear-gradient(180deg,#dc2626,#b91c1c);border-color:#f87171;color:#fff;box-shadow:0 0 10px rgba(248,113,113,.22)}
-button.turbo-on{background:linear-gradient(180deg,#f59e0b,#d97706);border-color:#fde047;color:#0b1120;box-shadow:0 0 14px rgba(251,191,36,.35)}
-button.pending-btn{border:2px dashed var(--warn-b)!important;box-shadow:0 0 0 3px rgba(251,191,36,.22)!important}
-button.pri{background:linear-gradient(180deg,#0284c7,#0369a1);border-color:#38bdf8;color:#fff;width:100%}
-button.red{background:linear-gradient(180deg,#b91c1c,#991b1b);border-color:#ef4444;color:#fff;width:100%}
-button.pur{background:linear-gradient(180deg,#7c3aed,#6d28d9);border-color:#a78bfa;color:#fff}
-button.ghost{background:var(--card2);border-color:#263650;color:#cbd5e1}
-button.sm{padding:6px 10px;font-size:.73rem;border-radius:9px}
-.conn-btn{padding:7px 12px;font-size:.74rem;border-radius:99px;background:linear-gradient(180deg,#0ea5e9,#0284c7);border-color:#7dd3fc;color:#fff;white-space:nowrap}
-.conn-btn.disc{background:#7f1d1d;border-color:#f87171;color:#fecaca}
+button:disabled{opacity:.4;cursor:not-allowed}
+button.active,button.turbo-on,button.custom-on{
+  background:linear-gradient(135deg,var(--acc),var(--acc2));
+  border-color:rgba(255,105,118,.55);color:#fff;
+  box-shadow:0 4px 16px rgba(255,42,60,.32);
+}
+button.pwr-on{background:linear-gradient(135deg,#16a34a,#15803d);border-color:#4ade80;color:#fff}
+button.pwr-off{background:linear-gradient(135deg,#dc2626,#b91c1c);border-color:#f87171;color:#fff}
+button.pending-btn{border:1.5px dashed #fbbf24!important;box-shadow:0 0 0 3px rgba(251,191,36,.18)!important}
+button.pri{background:linear-gradient(135deg,var(--acc),var(--acc2));border-color:rgba(255,105,118,.45);color:#fff;width:100%}
+button.pur{background:#241c33;border-color:#5b3fa0;color:#e9d5ff}
+button.ghost{background:var(--card2);border-color:var(--bd);color:var(--txt2)}
+button.sm{padding:6px 11px;font-size:.73rem;border-radius:10px}
 
-.g2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.conn-btn{
+  padding:7px 14px;font-size:.75rem;border-radius:99px;font-weight:700;
+  background:linear-gradient(135deg,var(--acc),var(--acc2));
+  border:none;color:#fff;white-space:nowrap;
+  box-shadow:0 2px 12px rgba(255,42,60,.32);
+}
+.conn-btn.disc{background:var(--card2);border:1px solid var(--bd-hi);color:#f87171;box-shadow:none}
+
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:9px}
 .g3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-.g4{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}
+.g4{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
 
 /* Banners */
-.banner{display:none;align-items:center;justify-content:space-between;gap:8px;padding:9px 12px;border-radius:13px;margin-bottom:10px;font-size:.79rem;font-weight:700}
+.banner{display:none;align-items:center;justify-content:space-between;gap:8px;padding:10px 13px;border-radius:14px;margin-bottom:10px;font-size:.78rem;font-weight:600}
 .banner.show{display:flex}
-.banner.pending{background:#451a03;border:1px solid var(--warn-b);color:#fef3c7}
-.banner.error{background:#450a0a;border:1px solid var(--err-b);color:#fecaca}
+.banner.pending{background:#231808;border:1px solid #92400e;color:#fde68a}
+.banner.error{background:#260c0f;border:1px solid #991b1b;color:#fecaca}
 .banner.alert{background:#7f1d1d;border:1px solid #ef4444;color:#fff;animation:pulse 1.2s infinite}
-@keyframes pulse{0%,100%{opacity:1}50%{opacity:.7}}
-.spin{width:14px;height:14px;border:2px solid rgba(254,243,199,.3);border-top-color:#fde68a;border-radius:50%;animation:sp .75s linear infinite;flex-shrink:0}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.72}}
+.spin{width:14px;height:14px;border:2px solid rgba(254,243,199,.25);border-top-color:#fde68a;border-radius:50%;animation:sp .75s linear infinite;flex-shrink:0}
 @keyframes sp{to{transform:rotate(360deg)}}
 
 /* Toast */
 #toast{
-  position:fixed;left:50%;bottom:calc(78px + var(--safe-b));transform:translateX(-50%) translateY(14px);
-  background:rgba(15,23,42,.96);border:1px solid #38bdf8;color:#f8fafc;
-  padding:8px 14px;border-radius:99px;font-size:.76rem;font-weight:700;
+  position:fixed;left:50%;bottom:calc(82px + var(--safe-b));transform:translateX(-50%) translateY(14px);
+  background:rgba(24,24,31,.96);border:1px solid rgba(255,42,60,.45);color:#fff;
+  padding:9px 16px;border-radius:99px;font-size:.76rem;font-weight:600;
   opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:60;
   max-width:90vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
-  box-shadow:0 6px 20px rgba(0,0,0,.45);
+  box-shadow:0 8px 24px rgba(0,0,0,.6);
 }
 #toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 
 /* Tabs */
 .tab-pane{display:none}
-.tab-pane.active{display:block;animation:fadeIn .18s ease}
+.tab-pane.active{display:block;animation:fadeIn .16s ease}
 @keyframes fadeIn{from{opacity:.4;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
 
-/* T30 Hero Dial */
-.hero-card{
-  position:relative;overflow:hidden;padding:14px 13px 13px;
-  background:radial-gradient(circle at 50% 38%,rgba(var(--led-rgb),.14) 0%,rgba(12,22,38,.96) 56%,rgba(8,14,26,.98) 100%);
-  border-color:rgba(56,189,248,.28);
+/* ==================== PIVA HERO COOLER STAGE ==================== */
+.piva-hero{
+  position:relative;padding:8px 4px 14px;margin-bottom:12px;
+  display:flex;flex-direction:column;align-items:center;
 }
-.hero-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px}
-.dial-wrap{position:relative;width:230px;height:210px;margin:2px auto 6px;display:flex;align-items:center;justify-content:center}
-.dial-svg{width:230px;height:210px;display:block}
-.dial-glow{
-  position:absolute;width:142px;height:142px;border-radius:50%;
-  background:radial-gradient(circle,rgba(var(--led-rgb),.18) 0%,rgba(34,211,238,.06) 55%,transparent 75%);
-  pointer-events:none;transition:opacity .3s;
+.hero-meta-row{
+  width:100%;display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;
 }
-.dial-center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding-top:4px;pointer-events:none}
-.dial-label{font-size:.66rem;text-transform:uppercase;letter-spacing:.9px;color:var(--mut);font-weight:700}
-.dial-temp{font-size:2.95rem;font-weight:900;line-height:1;letter-spacing:-1px;color:#ecfeff;text-shadow:0 0 18px rgba(52,211,153,.32);margin:3px 0}
-.dial-temp small{font-size:1.1rem;font-weight:700;color:var(--ok-b);margin-left:1px}
-.dial-mode{font-size:.82rem;font-weight:800;color:var(--icy);letter-spacing:.3px}
-.tag-infer{display:inline-block;font-size:.63rem;padding:2px 7px;border-radius:99px;background:#78350f;color:#fde68a;margin-top:4px;font-weight:700}
-.hero-metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-bottom:10px}
-.hm{background:rgba(6,11,20,.68);border:1px solid #1f2f49;border-radius:12px;padding:7px 5px;text-align:center}
-.hm small{display:block;font-size:.63rem;color:var(--mut);margin-bottom:2px}
-.hm b{font-size:.98rem;font-weight:800;color:#f1f5f9}
-.hm.w b{color:var(--warn-b)}
-.hm.v b{color:#c084fc}
-.hm.l b{color:var(--pri-b)}
-.hero-pwr{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.cooler-stage{
+  position:relative;width:236px;height:236px;
+  display:flex;align-items:center;justify-content:center;
+  margin:4px auto 12px;
+}
+.cooler-ambient{
+  position:absolute;inset:14px;border-radius:50%;
+  background:radial-gradient(circle,rgba(var(--led-rgb),.32) 0%,rgba(var(--led-rgb),.08) 54%,transparent 74%);
+  filter:blur(10px);transition:opacity .35s;pointer-events:none;
+}
+.cooler-svg{width:228px;height:228px;position:relative;z-index:2;filter:drop-shadow(0 16px 28px rgba(0,0,0,.78))}
+.fan-rotor{transform-origin:120px 120px}
+.fan-rotor.spinning{animation:fanSpin var(--fan-dur,1.8s) linear infinite}
+@keyframes fanSpin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
 
-/* Cooling Mode cards */
-.mode-btn{padding:11px 4px;display:flex;flex-direction:column;align-items:center;gap:2px}
-.mode-btn b{font-size:.9rem}
-.mode-btn small{font-size:.62rem;font-weight:600;color:var(--mut)}
-.mode-btn.active small{color:#e0f2fe}
+.mode-pill-center{
+  display:inline-flex;align-items:center;gap:6px;
+  padding:5px 13px;border-radius:99px;
+  background:var(--card);border:1px solid var(--bd);
+  font-size:.76rem;font-weight:700;color:#fff;margin-bottom:14px;
+}
+.mode-pill-center .m-dot{width:6px;height:6px;border-radius:50%;background:var(--acc)}
+.tag-infer{display:inline-block;font-size:.63rem;padding:2px 7px;border-radius:99px;background:rgba(255,42,60,.18);color:#fda4af;margin-left:4px;font-weight:700}
 
-/* Speed Slider */
-.speed-box{display:flex;align-items:center;justify-content:space-between;margin:8px 0 3px}
-.speed-num{text-align:center;line-height:1.12}
-.speed-num b{font-size:2rem;font-weight:900;color:var(--pri-b)}
-.speed-num small{font-size:.73rem;color:var(--mut);font-weight:600}
-.w-sub{font-size:.72rem;color:var(--warn-b);text-align:center;min-height:16px;margin:2px 0 6px}
-.step{width:50px;padding:9px 0;font-size:1rem}
-input[type=range]{width:100%;margin:5px 0 2px;height:6px;accent-color:var(--pri-b);cursor:pointer}
-.chips{display:flex;gap:5px;margin-top:8px}
-.chips button{flex:1;padding:8px 2px;font-size:.73rem}
+/* Piva 3-Column Bottom Hero Bar (Temp | Big Power | Watt) */
+.piva-telemetry{
+  width:100%;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px;
+  background:var(--card);border:1px solid rgba(255,255,255,.06);
+  border-radius:22px;padding:14px 16px;
+}
+.pt-side{display:flex;flex-direction:column;gap:2px}
+.pt-side.right{align-items:flex-end;text-align:right}
+.pt-val{font-size:1.75rem;font-weight:800;line-height:1.05;letter-spacing:-.5px;color:#fff}
+.pt-val small{font-size:.9rem;font-weight:600;color:var(--mut);margin-left:2px}
+.pt-lbl{font-size:.69rem;color:var(--mut);font-weight:500}
+.pt-sub{font-size:.66rem;color:var(--dim);font-family:monospace;margin-top:2px}
+
+.pwr-circle{
+  width:64px;height:64px;border-radius:50%;padding:0;
+  display:flex;align-items:center;justify-content:center;
+  background:#1f1f27;border:2px solid #2e2e3a;color:#8b8b99;
+  box-shadow:0 6px 18px rgba(0,0,0,.45);
+  transition:all .2s ease;
+}
+.pwr-circle svg{width:26px;height:26px;stroke:currentColor;fill:none;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.pwr-circle.is-on{
+  background:linear-gradient(145deg,#ff3b4b,#cc1426);
+  border-color:rgba(255,155,165,.55);color:#fff;
+  box-shadow:0 0 24px rgba(255,42,60,.48),0 6px 18px rgba(0,0,0,.5);
+}
+
+/* Mode Buttons (Piva Cards) */
+.mode-btn{
+  padding:13px 4px;border-radius:15px;
+  display:flex;flex-direction:column;align-items:center;gap:3px;
+  background:var(--card2);border:1px solid var(--bd);
+}
+.mode-btn b{font-size:.92rem;font-weight:700}
+.mode-btn small{font-size:.64rem;font-weight:500;color:var(--mut)}
+.mode-btn.active small{color:rgba(255,255,255,.85)}
+
+/* Piva Thick Rounded Range Slider */
+.speed-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.speed-big{display:flex;align-items:baseline;gap:4px}
+.speed-big b{font-size:1.85rem;font-weight:800;color:#fff;line-height:1}
+.speed-big span{font-size:.78rem;color:var(--mut);font-weight:600}
+.step-grp{display:flex;gap:6px}
+.step{width:38px;height:34px;padding:0;border-radius:10px;font-size:.95rem;display:flex;align-items:center;justify-content:center}
+.w-sub{font-size:.71rem;color:var(--mut);margin:4px 0 8px;min-height:15px}
+
+input[type=range]{
+  -webkit-appearance:none;appearance:none;width:100%;height:10px;border-radius:99px;
+  background:#24242f;outline:none;margin:6px 0 4px;cursor:pointer;
+}
+input[type=range]::-webkit-slider-thumb{
+  -webkit-appearance:none;appearance:none;width:22px;height:22px;border-radius:50%;
+  background:#fff;border:3px solid var(--acc);
+  box-shadow:0 2px 8px rgba(0,0,0,.55);cursor:pointer;
+}
+input[type=range]::-moz-range-thumb{
+  width:22px;height:22px;border-radius:50%;
+  background:#fff;border:3px solid var(--acc);
+  box-shadow:0 2px 8px rgba(0,0,0,.55);cursor:pointer;
+}
+
+.chips{display:flex;gap:6px;margin-top:10px}
+.chips button{flex:1;padding:8px 2px;font-size:.73rem;border-radius:11px}
 
 /* Presets */
-.preset-list{display:flex;flex-wrap:wrap;gap:6px}
-.preset-chip{display:inline-flex;align-items:center;gap:2px;background:#162338;border:1px solid #2b3f5e;border-radius:11px;padding:1px 3px 1px 10px}
-.preset-chip .p-apply{background:none;border:none;padding:7px 4px;font-size:.76rem;color:#e2e8f0}
-.preset-chip .p-del{background:none;border:none;padding:5px 7px;font-size:.8rem;color:#94a3b8}
+.preset-list{display:flex;flex-wrap:wrap;gap:7px}
+.preset-chip{display:inline-flex;align-items:center;gap:2px;background:var(--card2);border:1px solid var(--bd);border-radius:99px;padding:1px 4px 1px 12px}
+.preset-chip .p-apply{background:none;border:none;padding:7px 4px;font-size:.76rem;color:var(--txt2)}
+.preset-chip .p-del{background:none;border:none;padding:5px 7px;font-size:.82rem;color:var(--dim)}
 
 /* LED Tab */
 .led-strip{
-  height:14px;border-radius:99px;margin:4px 0 10px;
-  border:1px solid rgba(255,255,255,.16);
-  background:linear-gradient(90deg,rgba(var(--led-rgb),.35),rgba(var(--led-rgb),1),rgba(var(--led-rgb),.35));
+  height:12px;border-radius:99px;margin:2px 0 12px;
+  border:1px solid rgba(255,255,255,.12);
+  background:linear-gradient(90deg,rgba(var(--led-rgb),.3),rgba(var(--led-rgb),1),rgba(var(--led-rgb),.3));
   background-size:200% 100%;
-  box-shadow:0 0 18px rgba(var(--led-rgb),.55);
+  box-shadow:0 0 18px rgba(var(--led-rgb),.5);
   transition:opacity .2s;
 }
 .led-strip.anim{animation:ledFlow 2.6s linear infinite}
 @keyframes ledFlow{0%{background-position:0% 50%}100%{background-position:200% 50%}}
-.led-btn{padding:11px 6px;display:flex;flex-direction:column;align-items:center;gap:3px}
+.led-btn{padding:12px 6px;border-radius:14px;display:flex;flex-direction:column;align-items:center;gap:3px}
 .led-btn b{font-size:.82rem}
-.led-btn small{font-size:.63rem;font-weight:600;color:var(--mut)}
-.led-btn.active small,.led-btn.custom-on small{color:#f1f5f9}
-#wheelArea{margin-top:8px;padding:12px;border-radius:15px;background:var(--card2);border:1px solid var(--bd);display:flex;flex-direction:column;align-items:center;transition:opacity .15s}
-#wheelArea.locked{opacity:.36;pointer-events:none}
-#colorWheel{width:216px;height:216px;touch-action:none;border-radius:50%;cursor:crosshair;user-select:none}
-.color-info{display:flex;align-items:center;gap:9px;margin-top:8px;font-size:.82rem}
-#colorDot{width:20px;height:20px;border-radius:50%;border:2px solid #fff;background:#00d4ff}
-.swatches{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:9px}
-.sw{width:28px;height:28px;border-radius:50%;border:2px solid rgba(255,255,255,.35);padding:0;cursor:pointer}
-#wheelNote{font-size:.73rem;color:var(--mut);margin-top:6px;text-align:center}
-.led-sub{margin-top:10px;padding-top:10px;border-top:1px solid var(--bd)}
-.sl-head{display:flex;justify-content:space-between;font-size:.79rem;color:#cbd5e1}
-.sl-ctrl{display:flex;align-items:center;gap:8px;margin-top:4px}
+.led-btn small{font-size:.63rem;font-weight:500;color:var(--mut)}
+.led-btn.active small,.led-btn.custom-on small{color:rgba(255,255,255,.88)}
+
+#wheelArea{margin-top:10px;padding:14px;border-radius:16px;background:var(--bg2);border:1px solid var(--bd);display:flex;flex-direction:column;align-items:center;transition:opacity .15s}
+#wheelArea.locked{opacity:.35;pointer-events:none}
+#colorWheel{width:214px;height:214px;touch-action:none;border-radius:50%;cursor:crosshair;user-select:none}
+.color-info{display:flex;align-items:center;gap:9px;margin-top:9px;font-size:.82rem;color:var(--txt2)}
+#colorDot{width:20px;height:20px;border-radius:50%;border:2px solid #fff;background:#ff2a3c}
+.swatches{display:flex;gap:9px;justify-content:center;flex-wrap:wrap;margin-top:10px}
+.sw{width:28px;height:28px;border-radius:50%;border:2px solid rgba(255,255,255,.32);padding:0;cursor:pointer}
+#wheelNote{font-size:.73rem;color:var(--mut);margin-top:8px;text-align:center}
+.led-sub{margin-top:12px;padding-top:12px;border-top:1px solid var(--bd)}
+.sl-head{display:flex;justify-content:space-between;font-size:.79rem;color:var(--txt2);margin-bottom:4px}
+.sl-ctrl{display:flex;align-items:center;gap:8px}
 
 /* Telemetry & Chart */
-.stat-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
-.sbox{background:var(--card2);border:1px solid #1e2d45;border-radius:13px;padding:10px 8px;text-align:center}
-.sbox small{display:block;font-size:.67rem;color:var(--mut);margin-bottom:3px}
-.sbox b{font-size:1.35rem;font-weight:800;color:var(--pri-b);line-height:1.15}
-.sbox.temp b{color:var(--ok-b)}
-.sbox.pwr b{color:var(--warn-b)}
+.stat-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:9px}
+.sbox{background:var(--card2);border:1px solid var(--bd);border-radius:15px;padding:11px 9px;text-align:center}
+.sbox small{display:block;font-size:.68rem;color:var(--mut);margin-bottom:4px}
+.sbox b{font-size:1.38rem;font-weight:800;color:#fff;line-height:1.15}
+.sbox.temp b{color:#4ade80}
+.sbox.pwr b{color:#ff5c6a}
 .sbox.unc b{color:#c084fc}
-.sbox span{display:block;font-size:.66rem;color:var(--dim);margin-top:3px;font-family:monospace}
-#chartWrap{background:var(--card2);border:1px solid #1e2d45;border-radius:13px;padding:8px}
+.sbox span{display:block;font-size:.65rem;color:var(--dim);margin-top:4px;font-family:monospace}
+#chartWrap{background:var(--bg2);border:1px solid var(--bd);border-radius:14px;padding:10px}
 #teleChart{width:100%;height:190px;display:block}
-.legend{display:flex;justify-content:space-between;font-size:.69rem;margin-bottom:4px;color:var(--mut)}
-.leg-t{color:var(--ok-b);font-weight:700}
-.leg-p{color:var(--warn-b);font-weight:700}
+.legend{display:flex;justify-content:space-between;font-size:.7rem;margin-bottom:6px;color:var(--mut)}
+.leg-t{color:#4ade80;font-weight:700}
+.leg-p{color:#ff5c6a;font-weight:700}
 
-/* Form rows & inputs */
-.row{display:flex;align-items:center;justify-content:space-between;font-size:.77rem;color:var(--mut);margin-top:8px;gap:8px;flex-wrap:wrap}
-.row label{display:flex;align-items:center;gap:6px;cursor:pointer}
-.fld{margin-top:8px}
-.fld label{display:block;font-size:.69rem;color:var(--mut);margin-bottom:3px;font-weight:700}
+/* Forms */
+.row{display:flex;align-items:center;justify-content:space-between;font-size:.77rem;color:var(--mut);margin-top:9px;gap:8px;flex-wrap:wrap}
+.row label{display:flex;align-items:center;gap:7px;cursor:pointer;color:var(--txt2)}
+input[type=checkbox]{accent-color:var(--acc);width:15px;height:15px}
+.fld{margin-top:9px}
+.fld label{display:block;font-size:.69rem;color:var(--mut);margin-bottom:4px;font-weight:600}
 select,input[type=text],input[type=number]{
-  padding:8px 9px;border-radius:9px;background:var(--card2);color:var(--txt);
-  border:1px solid #2b3c57;font-size:.78rem;outline:none;
+  padding:9px 10px;border-radius:11px;background:var(--bg2);color:#fff;
+  border:1px solid var(--bd);font-size:.78rem;outline:none;
 }
-select:focus,input[type=text]:focus,input[type=number]:focus{border-color:var(--pri-b)}
+select:focus,input[type=text]:focus,input[type=number]:focus{border-color:var(--acc)}
 input[type=text]{width:100%;font-family:monospace}
 input[type=number]{width:66px;text-align:center}
 
-/* Meta pills & Inspector */
-.meta-strip{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;font-size:.68rem;color:var(--mut);font-family:monospace}
-.meta-pill{background:var(--card2);border:1px solid #1e2d45;padding:3px 7px;border-radius:7px}
-.tele{margin-top:6px;font-family:monospace;font-size:.7rem;color:#7dd3fc;background:var(--card2);padding:8px 9px;border-radius:10px;border:1px solid #1e2d45;line-height:1.45;white-space:pre-wrap;word-break:break-all}
+/* Meta & Inspector */
+.meta-strip{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;font-size:.68rem;color:var(--mut);font-family:monospace}
+.meta-pill{background:var(--bg2);border:1px solid var(--bd);padding:4px 8px;border-radius:8px}
+.tele{margin-top:7px;font-family:monospace;font-size:.7rem;color:#d4d4dc;background:var(--bg2);padding:9px 10px;border-radius:11px;border:1px solid var(--bd);line-height:1.45;white-space:pre-wrap;word-break:break-all}
 .byte-table{width:100%;border-collapse:collapse;font-size:.69rem;margin-top:8px}
-.byte-table th,.byte-table td{padding:5px 3px;border-bottom:1px solid #1b283d;text-align:left;vertical-align:middle}
+.byte-table th,.byte-table td{padding:5px 3px;border-bottom:1px solid #1e1e28;text-align:left;vertical-align:middle}
 .byte-table th{color:var(--mut);font-size:.64rem;text-transform:uppercase}
 .byte-table td.mono{font-family:monospace;font-weight:700}
-.byte-table tr.changed{background:rgba(251,191,36,.18)!important;transition:background .8s}
-.byte-table tr.changed td.mono{color:#fde047}
+.byte-table tr.changed{background:rgba(255,42,60,.16)!important;transition:background .8s}
+.byte-table tr.changed td.mono{color:#ff8a95}
 .st{display:inline-block;font-size:.6rem;padding:2px 5px;border-radius:5px;font-weight:700;white-space:nowrap}
-.st-ok{background:#064e3b;color:#6ee7b7}
-.st-unc{background:#581c87;color:#e9d5ff}
-.st-unk{background:#334155;color:#cbd5e1}
-.diff-box{margin-top:8px;padding:9px;background:var(--card2);border:1px solid #1e2d45;border-radius:10px;font-family:monospace;font-size:.69rem;line-height:1.5;word-break:break-word}
-.diff-hi{background:#854d0e;color:#fef08a;padding:0 2px;border-radius:3px;font-weight:700}
-#log{background:#050911;color:#34d399;font-family:monospace;font-size:.68rem;padding:9px;border-radius:10px;border:1px solid #1e2d45;height:185px;overflow-y:auto;white-space:pre-wrap;margin-top:8px}
+.st-ok{background:rgba(34,197,94,.16);color:#4ade80}
+.st-unc{background:rgba(168,85,247,.2);color:#d8b4fe}
+.st-unk{background:#272732;color:#a1a1b5}
+.diff-box{margin-top:8px;padding:9px;background:var(--bg2);border:1px solid var(--bd);border-radius:11px;font-family:monospace;font-size:.69rem;line-height:1.5;word-break:break-word}
+.diff-hi{background:#991b1b;color:#fecaca;padding:0 3px;border-radius:3px;font-weight:700}
+#log{background:#09090c;color:#4ade80;font-family:monospace;font-size:.68rem;padding:10px;border-radius:12px;border:1px solid var(--bd);height:185px;overflow-y:auto;white-space:pre-wrap;margin-top:9px}
 
-/* Bottom Navigation */
+/* Bottom Navigation - Piva dark bar */
 .bnav{
   position:fixed;left:0;right:0;bottom:0;z-index:40;
-  max-width:520px;margin:0 auto;
-  background:rgba(8,13,24,.94);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
-  border-top:1px solid var(--bd);
+  max-width:500px;margin:0 auto;
+  background:rgba(10,10,13,.95);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);
+  border-top:1px solid rgba(255,255,255,.07);
   display:grid;grid-template-columns:repeat(4,1fr);
-  padding:6px 6px calc(6px + var(--safe-b));gap:4px;
+  padding:7px 8px calc(7px + var(--safe-b));gap:4px;
 }
 .ntab{
-  background:none;border:none;color:var(--dim);padding:6px 2px;border-radius:11px;
-  display:flex;flex-direction:column;align-items:center;gap:3px;font-size:.66rem;font-weight:700;
+  background:none;border:none;color:var(--dim);padding:6px 2px;border-radius:12px;
+  display:flex;flex-direction:column;align-items:center;gap:3px;font-size:.67rem;font-weight:600;
 }
 .ntab svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.ntab.active{color:var(--pri-b);background:rgba(56,189,248,.11)}
+.ntab.active{color:var(--acc);background:rgba(255,42,60,.1)}
 
-/* Modal for Preset */
+/* Modal */
 .modal-bg{
-  display:none;position:fixed;inset:0;z-index:80;background:rgba(2,6,14,.74);
+  display:none;position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.78);
   align-items:center;justify-content:center;padding:18px;
 }
 .modal-bg.show{display:flex}
-.modal{width:100%;max-width:340px;background:var(--card);border:1px solid var(--bd-hi);border-radius:18px;padding:16px}
-.modal h3{margin:0 0 10px;font-size:.95rem;color:#f8fafc}
+.modal{width:100%;max-width:340px;background:var(--card);border:1px solid var(--bd-hi);border-radius:20px;padding:18px}
+.modal h3{margin:0 0 12px;font-size:.95rem;color:#fff}
 </style>
 </head>
 <body>
 
-<!-- TOP STICKY BAR -->
+<!-- TOP BAR -->
 <header class="topbar">
   <div class="brand">
-    <div class="brand-ic" aria-hidden="true">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#67e8f9" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M12 2v20M2 12h20M4.9 4.9l14.2 14.2M19.1 4.9L4.9 19.1"/>
-        <circle cx="12" cy="12" r="3" fill="#060b14"/>
-      </svg>
-    </div>
-    <div class="brand-txt">
-      <h1>Kiri TH28 Pro Max</h1>
-      <div class="brand-sub">
-        <span class="dot" id="connDot"></span>
-        <span id="badgeTxt">Chưa kết nối</span>
-        <span id="transportTag" style="color:#475569">•</span>
-      </div>
+    <h1>Kiri TH28 Pro Max</h1>
+    <div class="brand-sub">
+      <span class="dot" id="connDot"></span>
+      <span id="badgeTxt">Chưa kết nối</span>
+      <span id="transportTag" style="color:#52525b">•</span>
     </div>
   </div>
   <div class="top-acts">
-    <button class="sm ghost" id="bDemoTop" onclick="toggleDemo()" style="padding:6px 9px;font-size:.69rem">Thử</button>
+    <button class="sm ghost" id="bDemoTop" onclick="toggleDemo()" style="border-radius:99px;padding:6px 11px;font-size:.71rem">Thử</button>
     <button class="conn-btn" id="bConnTop" onclick="onConnectClick()">Kết nối</button>
+    <button class="icon-btn" onclick="switchTab('tx')" title="Cài đặt & TX" aria-label="Cài đặt">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.08a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.08a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+    </button>
   </div>
 </header>
 
@@ -336,144 +384,176 @@ input[type=number]{width:66px;text-align:center}
   <button class="sm ghost" onclick="ackAlert()">Tắt báo</button>
 </div>
 
-<!-- ==================== TAB 1: ĐIỀU KHIỂN (BỐ CỤC T30) ==================== -->
+<!-- ==================== TAB 1: ĐIỀU KHIỂN (PHONG CÁCH PIVA) ==================== -->
 <section class="tab-pane active" id="tab-ctrl">
 
-  <!-- HERO DIAL -->
-  <div class="card hero-card">
-    <div class="hero-top">
+  <!-- PIVA HERO HARDWARE VISUAL -->
+  <div class="piva-hero">
+    <div class="hero-meta-row">
       <span id="pwrBadge" class="badge">CHỜ B1</span>
-      <span id="demoPill" class="badge demo" style="display:none">CHẾ ĐỘ XEM THỬ</span>
-      <span id="heroAge" style="font-size:.66rem;font-family:monospace;color:var(--dim)">B1: --</span>
+      <span id="demoPill" class="badge demo" style="display:none">XEM THỬ</span>
+      <span id="heroAge" style="font-size:.67rem;font-family:monospace;color:var(--dim)">B1: --</span>
     </div>
 
-    <div class="dial-wrap">
-      <div class="dial-glow" id="dialGlow"></div>
-      <svg class="dial-svg" viewBox="0 0 230 210" aria-hidden="true">
+    <div class="cooler-stage">
+      <div class="cooler-ambient" id="dialGlow"></div>
+      <svg class="cooler-svg" viewBox="0 0 240 240" aria-hidden="true">
         <defs>
-          <linearGradient id="arcGrad" x1="0%" y1="100%" x2="100%" y2="0%">
-            <stop offset="0%" stop-color="#06b6d4"/>
-            <stop offset="55%" stop-color="#34d399"/>
-            <stop offset="100%" stop-color="#fbbf24"/>
+          <radialGradient id="bodyGrad" cx="35%" cy="30%" r="72%">
+            <stop offset="0%" stop-color="#2c2c36"/>
+            <stop offset="55%" stop-color="#14141a"/>
+            <stop offset="100%" stop-color="#09090d"/>
+          </radialGradient>
+          <radialGradient id="hubGrad" cx="35%" cy="30%" r="70%">
+            <stop offset="0%" stop-color="#3a3a46"/>
+            <stop offset="100%" stop-color="#111116"/>
+          </radialGradient>
+          <linearGradient id="bladeGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#2e2e3a"/>
+            <stop offset="100%" stop-color="#14141b"/>
           </linearGradient>
         </defs>
-        <circle cx="115" cy="112" r="88" fill="none" stroke="#1b2b44" stroke-width="14" stroke-linecap="round"
-                stroke-dasharray="414.7 552.9" transform="rotate(135 115 112)"/>
-        <circle id="dialArc" cx="115" cy="112" r="88" fill="none" stroke="url(#arcGrad)" stroke-width="14" stroke-linecap="round"
-                stroke-dasharray="0 552.9" transform="rotate(135 115 112)" style="transition:stroke-dasharray .35s ease"/>
-        <circle cx="115" cy="112" r="72" fill="none" stroke="rgba(148,163,184,.15)" stroke-width="1.5" stroke-dasharray="2 8"/>
+
+        <!-- Outer cooler housing -->
+        <circle cx="120" cy="120" r="108" fill="url(#bodyGrad)" stroke="#2c2c38" stroke-width="2.5"/>
+        <!-- Subtle mechanical vents -->
+        <circle cx="120" cy="120" r="99" fill="none" stroke="#1e1e27" stroke-width="6" stroke-dasharray="14 8"/>
+        <!-- Dynamic RGB Ring synced with actual LED -->
+        <circle id="coolerRgbRing" cx="120" cy="120" r="90" fill="none" stroke="rgb(255,42,60)" stroke-width="4" opacity="0.85"/>
+        <!-- Inner fan chamber -->
+        <circle cx="120" cy="120" r="82" fill="#09090d" stroke="#22222c" stroke-width="1.5"/>
+
+        <!-- 7-Blade Turbine Rotor -->
+        <g id="fanBlades" class="fan-rotor">
+          <path d="M120 120 C128 84, 152 60, 174 68 C164 88, 146 106, 120 120 Z" fill="url(#bladeGrad)" stroke="#383846" stroke-width="1" transform="rotate(0 120 120)"/>
+          <path d="M120 120 C128 84, 152 60, 174 68 C164 88, 146 106, 120 120 Z" fill="url(#bladeGrad)" stroke="#383846" stroke-width="1" transform="rotate(51.4 120 120)"/>
+          <path d="M120 120 C128 84, 152 60, 174 68 C164 88, 146 106, 120 120 Z" fill="url(#bladeGrad)" stroke="#383846" stroke-width="1" transform="rotate(102.8 120 120)"/>
+          <path d="M120 120 C128 84, 152 60, 174 68 C164 88, 146 106, 120 120 Z" fill="url(#bladeGrad)" stroke="#383846" stroke-width="1" transform="rotate(154.3 120 120)"/>
+          <path d="M120 120 C128 84, 152 60, 174 68 C164 88, 146 106, 120 120 Z" fill="url(#bladeGrad)" stroke="#383846" stroke-width="1" transform="rotate(205.7 120 120)"/>
+          <path d="M120 120 C128 84, 152 60, 174 68 C164 88, 146 106, 120 120 Z" fill="url(#bladeGrad)" stroke="#383846" stroke-width="1" transform="rotate(257.1 120 120)"/>
+          <path d="M120 120 C128 84, 152 60, 174 68 C164 88, 146 106, 120 120 Z" fill="url(#bladeGrad)" stroke="#383846" stroke-width="1" transform="rotate(308.6 120 120)"/>
+        </g>
+
+        <!-- Protective front cross grille -->
+        <circle cx="120" cy="120" r="56" fill="none" stroke="rgba(255,255,255,.06)" stroke-width="1.5"/>
+        <!-- Center Hub -->
+        <circle cx="120" cy="120" r="28" fill="url(#hubGrad)" stroke="#343442" stroke-width="2"/>
+        <circle cx="120" cy="120" r="22" fill="none" stroke="rgba(255,42,60,.4)" stroke-width="1"/>
+        <text x="120" y="118" text-anchor="middle" fill="#ffffff" font-size="10.5" font-weight="800" letter-spacing="1.2">KIRI</text>
+        <text x="120" y="130" text-anchor="middle" fill="#ff4d5c" font-size="7.5" font-weight="700" letter-spacing="1">TH28</text>
       </svg>
-      <div class="dial-center">
-        <div class="dial-label">Nhiệt độ sò (b16)</div>
-        <div class="dial-temp"><span id="heroTemp">--</span><small>°C</small></div>
-        <div class="dial-mode" id="heroMode">Chờ gói B1</div>
-        <div id="inferWrap"></div>
-      </div>
     </div>
 
-    <div class="hero-metrics">
-      <div class="hm w">
-        <small>Công suất (b20)</small>
-        <b id="heroPwr">-- W</b>
-      </div>
-      <div class="hm l">
-        <small>Mức thật (b17)</small>
-        <b id="heroLvl">--</b>
-      </div>
-      <div class="hm v">
-        <small>b18 (điện áp?)</small>
-        <b id="heroVolt">--</b>
-      </div>
+    <div class="mode-pill-center">
+      <span class="m-dot" id="modeDot"></span>
+      <span id="heroMode">Chờ gói B1</span>
+      <span id="inferWrap"></span>
     </div>
 
-    <div class="hero-pwr">
-      <button id="bPwrOn" onclick="reqPower(true)">Bật nguồn</button>
-      <button id="bPwrOff" onclick="reqPower(false)">Tắt hẳn</button>
+    <!-- Piva Bottom Hero Telemetry + Big Red Power Button -->
+    <div class="piva-telemetry">
+      <div class="pt-side">
+        <div class="pt-val"><span id="heroTemp">--</span><small>°C</small></div>
+        <div class="pt-lbl">Nhiệt độ sò</div>
+        <div class="pt-sub">Mức: <span id="heroLvl">--</span></div>
+      </div>
+
+      <button class="pwr-circle" id="bPwrToggle" onclick="onMainPowerToggle()" title="Bật / Tắt nguồn" aria-label="Bật tắt nguồn">
+        <svg viewBox="0 0 24 24"><path d="M12 2v10"/><path d="M18.36 6.64a9 9 0 1 1-12.73 0"/></svg>
+      </button>
+
+      <div class="pt-side right">
+        <div class="pt-val"><span id="heroPwr">--</span><small>W</small></div>
+        <div class="pt-lbl">Công suất</div>
+        <div class="pt-sub" id="heroVolt">-- V?</div>
+      </div>
     </div>
   </div>
 
-  <!-- COOLING MODES & TURBO -->
+  <!-- CHẾ ĐỘ LÀM LẠNH (PIVA CARD) -->
   <div class="card">
     <div class="card-h">
-      <span>Chế độ làm lạnh (B5)</span>
-      <span style="font-size:.64rem;color:var(--dim);font-weight:600;text-transform:none">sáng theo B1 thật</span>
+      <span>Chế độ làm lạnh</span>
+      <span style="font-size:.67rem;color:var(--dim)">đồng bộ B1</span>
     </div>
-    <div class="g4" style="margin-bottom:8px">
+    <div class="g4" style="margin-bottom:9px">
       <button class="mode-btn" data-mode="17" onclick="reqMode(0x11)"><b>L1</b><small>Êm nhẹ</small></button>
-      <button class="mode-btn" data-mode="18" onclick="reqMode(0x12)"><b>L2</b><small>Cân bằng</small></button>
-      <button class="mode-btn" data-mode="19" onclick="reqMode(0x13)"><b>L3</b><small>Cực lạnh</small></button>
+      <button class="mode-btn" data-mode="18" onclick="reqMode(0x12)"><b>L2</b><small>Vừa</small></button>
+      <button class="mode-btn" data-mode="19" onclick="reqMode(0x13)"><b>L3</b><small>Mạnh</small></button>
       <button class="mode-btn" data-mode="20" onclick="reqMode(0x14)"><b>AI</b><small>Tự động</small></button>
     </div>
     <div class="g2">
-      <button id="bTurboOn" onclick="reqLevel(100,'turbo')">Bật Turbo (100)</button>
+      <button id="bTurboOn" onclick="reqLevel(100,'turbo')">Siêu lạnh (Turbo)</button>
       <button id="bTurboOff" onclick="reqLevel(0,'ai')">Tắt Turbo → AI</button>
     </div>
   </div>
 
-  <!-- CUSTOM LEVEL 1-100 -->
+  <!-- ĐIỀU CHỈNH MỨC LẠNH (PIVA SLIDER CARD) -->
   <div class="card">
     <div class="card-h">
-      <span>Mức tùy chỉnh 1–100 (B5 0x15 + B6)</span>
+      <span>Công suất tùy chỉnh</span>
+      <span id="lvlInfo" style="font-size:.68rem;color:var(--mut)">Mức thật: --</span>
     </div>
-    <div class="speed-box">
-      <button class="step" onclick="nudgeLvl(-1)">−1</button>
-      <div class="speed-num">
-        <b id="lvlVal">--</b><br>
-        <small id="lvlInfo">Mức thật trên sò: --</small>
+    <div class="speed-top">
+      <div class="speed-big">
+        <b id="lvlVal">--</b><span>%</span>
       </div>
-      <button class="step" onclick="nudgeLvl(1)">+1</button>
+      <div class="step-grp">
+        <button class="step" onclick="nudgeLvl(-1)">−</button>
+        <button class="step" onclick="nudgeLvl(1)">+</button>
+      </div>
     </div>
-    <div class="w-sub" id="wSub">Kéo thanh để chọn 1–100 (0 = về AI), thả tay để gửi</div>
     <input id="lvlSlider" type="range" min="0" max="100" step="1" value="0">
+    <div class="w-sub" id="wSub">Kéo thanh để chọn 1–100% (0 = về AI), thả tay để gửi</div>
     <div class="chips">
-      <button onclick="reqLevel(0,'ai')">0 (AI)</button>
-      <button onclick="reqLevel(25,'custom')">25</button>
-      <button onclick="reqLevel(50,'custom')">50</button>
-      <button onclick="reqLevel(75,'custom')">75</button>
-      <button onclick="reqLevel(100,'custom')">100</button>
+      <button onclick="reqLevel(0,'ai')">AI</button>
+      <button onclick="reqLevel(25,'custom')">25%</button>
+      <button onclick="reqLevel(50,'custom')">50%</button>
+      <button onclick="reqLevel(75,'custom')">75%</button>
+      <button onclick="reqLevel(100,'custom')">100%</button>
     </div>
     <div class="row">
       <label><input type="checkbox" id="chkRamp" checked onchange="saveCfg()"> Tăng/giảm êm (bậc ≤15 mỗi 0.45s)</label>
     </div>
   </div>
 
-  <!-- PRESETS -->
+  <!-- PRESET NHANH -->
   <div class="card">
     <div class="card-h">
-      <span>Preset nhanh</span>
-      <button class="sm ghost" onclick="openPresetModal()">+ Lưu hiện tại</button>
+      <span>Cấu hình nhanh (Preset)</span>
+      <button class="sm ghost" onclick="openPresetModal()">+ Lưu</button>
     </div>
     <div class="preset-list" id="presetList"></div>
   </div>
 </section>
 
-<!-- ==================== TAB 2: ĐÈN LED RGB (6 HIỆU ỨNG) ==================== -->
+<!-- ==================== TAB 2: ĐÈN LED RGB ==================== -->
 <section class="tab-pane" id="tab-led">
   <div class="card">
     <div class="card-h">
-      <span>Đèn LED RGB (TX B7 / RX B9)</span>
+      <span>Hiệu ứng ánh sáng RGB</span>
       <span id="ledSyncBadge" class="badge">chờ B9</span>
     </div>
     <div class="led-strip anim" id="ledPreview"></div>
 
-    <div class="sub-h" style="margin-top:4px">3 hiệu ứng có sẵn (cố định)</div>
+    <div class="sub-h" style="margin-top:4px">Hiệu ứng có sẵn</div>
     <div class="g3" id="ledPresetGrid"></div>
 
-    <div class="sub-h">3 hiệu ứng tự chỉnh màu (RGB)</div>
+    <div class="sub-h">Tự chỉnh màu (RGB)</div>
     <div class="g3" id="ledCustomGrid"></div>
 
     <div id="wheelNote"></div>
     <div id="wheelArea">
-      <canvas id="colorWheel" width="216" height="216"></canvas>
+      <canvas id="colorWheel" width="214" height="214"></canvas>
       <div class="color-info">
         <span id="colorDot"></span>
-        <span>Màu: <b id="colorHex">#00D4FF</b></span>
+        <span>Màu: <b id="colorHex">#FF2A3C</b></span>
       </div>
       <div class="swatches">
+        <button class="sw" style="background:#ff2a3c" title="Đỏ Piva" onclick="setRgbPreset([255,42,60])"></button>
         <button class="sw" style="background:#00d4ff" title="Xanh băng" onclick="setRgbPreset([0,212,255])"></button>
         <button class="sw" style="background:#2563eb" title="Xanh dương" onclick="setRgbPreset([37,99,235])"></button>
         <button class="sw" style="background:#a855f7" title="Tím" onclick="setRgbPreset([168,85,247])"></button>
-        <button class="sw" style="background:#ff2a2a" title="Đỏ" onclick="setRgbPreset([255,42,42])"></button>
         <button class="sw" style="background:#f97316" title="Cam" onclick="setRgbPreset([249,115,22])"></button>
         <button class="sw" style="background:#facc15" title="Vàng" onclick="setRgbPreset([250,204,21])"></button>
         <button class="sw" style="background:#22c55e" title="Xanh lá" onclick="setRgbPreset([34,197,94])"></button>
@@ -483,7 +563,7 @@ input[type=number]{width:66px;text-align:center}
     </div>
 
     <div class="led-sub">
-      <div class="sl-head"><span>Độ sáng / b0</span><b id="b0Val">100</b></div>
+      <div class="sl-head"><span>Độ sáng (b0)</span><b id="b0Val">100</b></div>
       <div class="sl-ctrl">
         <button class="sm" onclick="nudgeB(0,-10)">−10</button>
         <input id="b0Slider" type="range" min="0" max="100" value="100">
@@ -492,7 +572,7 @@ input[type=number]{width:66px;text-align:center}
     </div>
 
     <div class="led-sub">
-      <div class="sl-head"><span>Tốc độ màu / b2</span><b id="b2Val">74</b></div>
+      <div class="sl-head"><span>Tốc độ hiệu ứng (b2)</span><b id="b2Val">74</b></div>
       <div class="sl-ctrl">
         <button class="sm" onclick="nudgeB(2,-10)">−10</button>
         <input id="b2Slider" type="range" min="0" max="100" value="74">
@@ -500,7 +580,7 @@ input[type=number]{width:66px;text-align:center}
       </div>
     </div>
 
-    <div class="row" style="border-top:1px solid var(--bd);padding-top:9px;margin-top:10px">
+    <div class="row" style="border-top:1px solid var(--bd);padding-top:10px;margin-top:12px">
       <span>Thứ tự byte màu</span>
       <select id="colorOrd" onchange="onOrdChange()">
         <option value="RGB">RGB</option><option value="GRB">GRB</option>
@@ -514,7 +594,7 @@ input[type=number]{width:66px;text-align:center}
 <!-- ==================== TAB 3: BIỂU ĐỒ & CSV ==================== -->
 <section class="tab-pane" id="tab-chart">
   <div class="card">
-    <div class="card-h"><span>Thông số thật từ sò (B1)</span></div>
+    <div class="card-h"><span>Thông số thời gian thực (B1)</span></div>
     <div class="stat-grid">
       <div class="sbox temp">
         <small>Nhiệt độ sò (b16)</small>
@@ -532,7 +612,7 @@ input[type=number]{width:66px;text-align:center}
         <span id="subMode">chờ B1 hợp lệ</span>
       </div>
       <div class="sbox unc">
-        <small>b18 — điện áp (chưa xác nhận)</small>
+        <small>b18 — điện áp?</small>
         <b id="valVolt">--</b>
         <span id="subVolt">raw: -- (chia 10)</span>
       </div>
@@ -543,12 +623,12 @@ input[type=number]{width:66px;text-align:center}
     <div class="card-h">
       <span>Biểu đồ Nhiệt độ &amp; Công suất</span>
       <span style="display:flex;gap:5px">
-        <select id="chartWin" onchange="drawChart()" style="padding:3px 6px;font-size:.69rem">
+        <select id="chartWin" onchange="drawChart()" style="padding:4px 7px;font-size:.69rem">
           <option value="120">2 phút</option>
           <option value="600">10 phút</option>
           <option value="0">Tất cả</option>
         </select>
-        <button class="sm ghost" onclick="resetStats()" style="padding:3px 7px;font-size:.69rem">Reset</button>
+        <button class="sm ghost" onclick="resetStats()" style="padding:4px 8px;font-size:.69rem">Reset</button>
       </span>
     </div>
     <div id="chartWrap">
@@ -582,14 +662,16 @@ input[type=number]{width:66px;text-align:center}
   </div>
 </section>
 
-<!-- ==================== TAB 4: TX & NHẬT KÝ ==================== -->
+<!-- ==================== TAB 4: CÀI ĐẶT & TX ==================== -->
 <section class="tab-pane" id="tab-tx">
-
-  <!-- XEM THỬ & META -->
   <div class="card">
     <div class="card-h">
-      <span>Kết nối &amp; Thử nghiệm</span>
+      <span>Kết nối &amp; Điều khiển nguồn thủ công</span>
       <span id="bridgeStatus" class="badge info">Web BLE</span>
+    </div>
+    <div class="g2" style="margin-bottom:8px">
+      <button id="bPwrOn" onclick="reqPower(true)">Bật nguồn (B4 01)</button>
+      <button id="bPwrOff" onclick="reqPower(false)">Tắt hẳn (B4 00)</button>
     </div>
     <div class="g2">
       <button class="pur" id="bDemoBtn" onclick="toggleDemo()">Xem thử giao diện</button>
@@ -605,10 +687,9 @@ input[type=number]{width:66px;text-align:center}
     </div>
   </div>
 
-  <!-- CẤU HÌNH TX (ĐÃ NHÚNG SẴN KIRI TH28) -->
   <div class="card">
     <div class="card-h">
-      <span>Cấu hình BLE &amp; TX (đã nhúng sẵn)</span>
+      <span>Cấu hình BLE &amp; TX</span>
       <span class="badge on">Kiri TH28</span>
     </div>
 
@@ -627,22 +708,13 @@ input[type=number]{width:66px;text-align:center}
     </div>
 
     <div class="fld">
-      <label>TX hỏi trạng thái B1 (CMD / Extra hex — động seq/ts/cs)</label>
+      <label>TX hỏi trạng thái B1</label>
       <input id="txCfgB1" type="text" value="B1">
     </div>
     <div class="fld">
-      <label>TX hỏi LED B9 (CMD / Extra hex)</label>
+      <label>TX hỏi LED B9</label>
       <input id="txCfgB9" type="text" value="B9">
     </div>
-    <div class="fld">
-      <label>TX điều khiển làm lạnh (Nguồn / Mode / Turbo-Level)</label>
-      <input id="txCfgCool" type="text" value="PWR=B4 [01/00] | MODE=B5 [11..15] | LVL=B6 [01..64] | OFF_TURBO=B6 03 -> B5 14">
-    </div>
-    <div class="fld">
-      <label>TX điều khiển LED</label>
-      <input id="txCfgLed" type="text" value="B7 [b0, id, b2, (c0 c1 c2)] | LED1=5C 00 00">
-    </div>
-
     <div class="fld">
       <label>DEV_ID (6 byte hex)</label>
       <input id="cfgDevId" type="text" value="0A 03 00 00 27 96">
@@ -662,13 +734,12 @@ input[type=number]{width:66px;text-align:center}
       </div>
     </div>
 
-    <div class="g2" style="margin-top:10px">
+    <div class="g2" style="margin-top:12px">
       <button class="pri" onclick="saveTxConfig()">Lưu cấu hình TX</button>
       <button class="ghost" onclick="resetTxConfig()">Khôi phục mặc định</button>
     </div>
   </div>
 
-  <!-- BẢNG SOI 22 BYTE B1 -->
   <div class="card">
     <div class="card-h">
       <span>Bảng soi 22 byte B1</span>
@@ -682,21 +753,20 @@ input[type=number]{width:66px;text-align:center}
       <tbody id="b1Tbody"></tbody>
     </table>
 
-    <div class="sub-h" style="margin-top:12px">Kiểm chứng: Mức 100 vs Turbo</div>
+    <div class="sub-h" style="margin-top:12px">So sánh Mức 100 vs Turbo</div>
     <div class="g2">
       <button class="sm ghost" onclick="snapB1('c100')">📸 Chụp Mức 100</button>
       <button class="sm ghost" onclick="snapB1('turbo')">📸 Chụp Turbo</button>
     </div>
     <div class="diff-box" id="diffBox">
-      Bật mức 100 → bấm "Chụp Mức 100", sau đó bật Turbo → bấm "Chụp Turbo". App sẽ tô vàng mọi byte khác nhau (trừ seq/ts/cs).
+      Bật mức 100 → bấm "Chụp Mức 100", sau đó bật Turbo → bấm "Chụp Turbo".
     </div>
-    <button class="sm ghost" style="width:100%;margin-top:6px" onclick="copyDiff()">Copy kết quả so sánh 100 vs Turbo</button>
+    <button class="sm ghost" style="width:100%;margin-top:7px" onclick="copyDiff()">Copy kết quả so sánh</button>
 
     <div class="sub-h">Gói B9 gần nhất (LED thật — 20 byte)</div>
     <div class="tele" id="rawB9">Chờ gói B9…</div>
   </div>
 
-  <!-- LỆNH TAY & NHẬT KÝ -->
   <div class="card">
     <div class="card-h">
       <span>Gửi lệnh tay &amp; Nhật ký TX/RX</span>
@@ -709,7 +779,7 @@ input[type=number]{width:66px;text-align:center}
       <input id="cCmd" type="text" value="B7" placeholder="CMD (vd B7)">
       <input id="cExt" type="text" value="64 03 4A FF 00 00" placeholder="Hex phụ">
     </div>
-    <button class="pri" style="margin-top:8px" onclick="sendCustomHex()">Gửi lệnh tùy chỉnh</button>
+    <button class="pri" style="margin-top:9px" onclick="sendCustomHex()">Gửi lệnh tùy chỉnh</button>
     <div id="log"></div>
   </div>
 </section>
@@ -722,7 +792,7 @@ input[type=number]{width:66px;text-align:center}
   </button>
   <button class="ntab" data-tab="led" onclick="switchTab('led')">
     <svg viewBox="0 0 24 24"><path d="M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2zM9 21h6M10 17v4M14 17v4"/></svg>
-    <span>LED RGB</span>
+    <span>Ánh sáng</span>
   </button>
   <button class="ntab" data-tab="chart" onclick="switchTab('chart')">
     <svg viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M7 15l4-5 4 3 5-7"/></svg>
@@ -730,15 +800,15 @@ input[type=number]{width:66px;text-align:center}
   </button>
   <button class="ntab" data-tab="tx" onclick="switchTab('tx')">
     <svg viewBox="0 0 24 24"><path d="M4 17l6-6-6-6M12 19h8"/></svg>
-    <span>TX &amp; Log</span>
+    <span>Cài đặt</span>
   </button>
 </nav>
 
-<!-- MODAL LƯU PRESET (THAY prompt() CHO ANDROID WEBVIEW) -->
+<!-- MODAL LƯU PRESET -->
 <div class="modal-bg" id="presetModal">
   <div class="modal">
     <h3>Lưu cấu hình hiện tại làm Preset</h3>
-    <input id="presetNameInput" type="text" placeholder="Ví dụ: Chơi game tối" style="font-family:inherit;margin-bottom:10px">
+    <input id="presetNameInput" type="text" placeholder="Ví dụ: Chơi game tối" style="font-family:inherit;margin-bottom:12px">
     <div class="g2">
       <button class="ghost" onclick="closePresetModal()">Hủy</button>
       <button class="pri" onclick="confirmSavePreset()">Lưu Preset</button>
@@ -750,9 +820,7 @@ input[type=number]{width:66px;text-align:center}
 
 <script>
 /* =====================================================================
-   KIRI TH28 PRO MAX — T30 UI + FULL BLE PROTOCOL (v3.1 APK FIXED)
-   - Đã sửa định dạng gửi Capacitor BLE sang hex có dấu cách ("6a b1 ...")
-   - Đã gỡ bỏ phần giọng nói không cần thiết
+   KIRI TH28 PRO MAX — PIVA STYLE UI + FULL BLE PROTOCOL (v4.0)
    ===================================================================== */
 
 const DEFAULT_CFG = {
@@ -772,10 +840,10 @@ const MODE_NAME = { 0x11: 'L1', 0x12: 'L2', 0x13: 'L3', 0x14: 'AI', 0x15: 'Tùy 
 const LED_PRESETS = [1, 2, 4];
 const LED_CUSTOM = [3, 5, 6];
 const LED_META = {
-  1: { name: 'LED 1', sub: 'Preset 1' },
-  2: { name: 'LED 2', sub: 'Preset 2' },
+  1: { name: 'LED 1', sub: 'Mặc định 1' },
+  2: { name: 'LED 2', sub: 'Mặc định 2' },
   3: { name: 'LED 3', sub: 'Tự chỉnh' },
-  4: { name: 'LED 4', sub: 'Preset 4' },
+  4: { name: 'LED 4', sub: 'Mặc định 4' },
   5: { name: 'LED 5', sub: 'Tự chỉnh' },
   6: { name: 'LED 6', sub: 'Tự chỉnh' }
 };
@@ -793,6 +861,13 @@ const unOrdCol = ([c0, c1, c2], o) => o === 'GRB' ? [c1, c0, c2] : o === 'BGR' ?
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const escHtml = s => String(s).replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
 
+function paintRange(el) {
+  if (!el) return;
+  const min = Number(el.min || 0), max = Number(el.max || 100), val = Number(el.value || 0);
+  const pct = max > min ? ((val - min) / (max - min)) * 100 : 0;
+  el.style.background = `linear-gradient(90deg,#ff2a3c 0%,#ff2a3c ${pct}%,#24242f ${pct}%,#24242f 100%)`;
+}
+
 // Cấu hình runtime
 const cfg = { ...DEFAULT_CFG, devId: DEFAULT_CFG.devId.slice() };
 
@@ -800,41 +875,37 @@ const cfg = { ...DEFAULT_CFG, devId: DEFAULT_CFG.devId.slice() };
 const state = {
   demo: false,
   connected: false,
-  transport: 'none', // 'custom' | 'capacitor' | 'web' | 'demo' | 'none'
+  transport: 'none',
   actual: {
     hasB1: false, pwr: null, mode: null, temp: null, lvl: null, b18: null, pwrW: null,
     b1: null, prevB1: null, lastB1At: 0,
     hasB9: false, led: null, b0: null, b2: null, rgb: null, b9: null
   },
-  inferred: null, // 'turbo' | 'custom' | null
+  inferred: null,
   pending: null,
   stats: { ok: 0, badCs: 0, frag: 0, minT: null, maxT: null, maxW: null, sumW: 0, cntW: 0 },
   history: [],
   recording: false,
   csvRows: [],
   snaps: { c100: null, turbo: null },
-  ledUi: { id: 3, rgb: [0, 212, 255], dragging: false, lastInteract: 0 },
+  ledUi: { id: 3, rgb: [255, 42, 60], dragging: false, lastInteract: 0 },
   sliderDragging: false,
   alertMutedUntil: 0,
   lastBeepAt: 0
 };
 
-// Demo simulator internal state
-const demoSim = { pwr: true, mode: 0x14, temp: 4, targetTemp: -2, lvl: 65, pwrW: 19, b18: 120, led: 3, b0: 100, b2: 74, rgb: [0, 212, 255], timer: null };
+const demoSim = { pwr: true, mode: 0x14, temp: 4, targetTemp: -2, lvl: 65, pwrW: 19, b18: 120, led: 3, b0: 100, b2: 74, rgb: [255, 42, 60], timer: null };
 
-// Connection handles
 let webDev = null, wChar = null, nChar = null;
 let capDeviceId = null, capListeners = [];
 let userDisconnected = false, reconnAttempts = 0, reconnTimer = null;
 let seq = 1, pollTimer = null, pollTog = false;
 let rampTimer = null, rampToken = 0, nudgeTimer = null, ledDebounce = null, lastLedTx = 0;
 
-// TX queue
 const txQueue = [];
 let txBusy = false;
 const MIN_TX_GAP_MS = 65;
 
-// Toast
 let toastTimer = null;
 function toast(msg) {
   const el = $('toast');
@@ -844,7 +915,6 @@ function toast(msg) {
   toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
 }
 
-// Tab switching
 window.switchTab = name => {
   document.querySelectorAll('.tab-pane').forEach(p => p.classList.toggle('active', p.id === 'tab-' + name));
   document.querySelectorAll('.ntab').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
@@ -853,7 +923,6 @@ window.switchTab = name => {
   window.scrollTo({ top: 0, behavior: 'instant' });
 };
 
-// Detect available transport
 function detectTransportLabel() {
   if (window.KiriNativeBridge && typeof window.KiriNativeBridge.connect === 'function') return { type: 'custom', label: 'Native Bridge' };
   if (window.Capacitor?.Plugins?.BluetoothLe) return { type: 'capacitor', label: 'Capacitor BLE' };
@@ -869,7 +938,6 @@ function refreshTransportBadge() {
   $('transportTag').textContent = '• ' + info.label;
 }
 
-// Parse hex string helpers
 function parseHex(s) {
   const c = String(s || '').replace(/[^0-9a-fA-F]/g, '');
   if (!c) return [];
@@ -879,7 +947,6 @@ function parseHex(s) {
   return o;
 }
 
-// Normalize arbitrary BLE notify payload into Uint8Array
 function toUint8Array(val) {
   if (!val) return new Uint8Array(0);
   if (val instanceof Uint8Array) return val;
@@ -935,7 +1002,7 @@ function enqueueCmd(cmd, extra = [], opts = {}) {
 }
 
 async function writeRawPacket(pkt) {
-  const mode = cfg.txWriteMode; // 'writeWithoutResponse' | 'writeWithResponse' | 'auto'
+  const mode = cfg.txWriteMode;
 
   if (state.demo) {
     handleDemoTx(pkt);
@@ -958,7 +1025,6 @@ async function writeRawPacket(pkt) {
   if (state.transport === 'capacitor') {
     const ble = window.Capacitor.Plugins.BluetoothLe;
     const preferNoResp = mode !== 'writeWithResponse';
-    // @capacitor-community/bluetooth-le trên Android yêu cầu chuỗi HEX có dấu cách ("6a b1 ...")
     const hexSpaced = toHexSpace(pkt);
     const svc = cfg.svc.toLowerCase();
     const wrt = cfg.wrt.toLowerCase();
@@ -979,7 +1045,6 @@ async function writeRawPacket(pkt) {
     return;
   }
 
-  // Web Bluetooth
   if (!wChar) throw new Error('Mất kết nối GATT');
   let useNoResp = false;
   if (mode === 'writeWithoutResponse') useNoResp = !!wChar.properties.writeWithoutResponse;
@@ -1186,9 +1251,16 @@ function handleB9(pkt) {
 
 function applyAmbientLedTheme() {
   const r = state.ledUi.rgb;
-  document.documentElement.style.setProperty('--led-rgb', `${r[0]},${r[1]},${r[2]}`);
+  const rgbStr = `${r[0]},${r[1]},${r[2]}`;
+  document.documentElement.style.setProperty('--led-rgb', rgbStr);
   const b0 = clamp($('b0Slider').value, 0, 100);
   const b2 = clamp($('b2Slider').value, 0, 100);
+  const isOn = !state.actual.hasB1 || state.actual.pwr;
+  const ring = $('coolerRgbRing');
+  if (ring) {
+    ring.setAttribute('stroke', `rgb(${rgbStr})`);
+    ring.setAttribute('opacity', isOn ? Math.max(0.15, b0 / 100).toFixed(2) : '0.12');
+  }
   const strip = $('ledPreview');
   strip.style.opacity = Math.max(0.15, b0 / 100).toFixed(2);
   const dur = Math.max(0.65, 4.2 - (b2 / 100) * 3.4);
@@ -1266,36 +1338,51 @@ function renderFromTruth() {
     }
   }
 
+  const fan = $('fanBlades');
   if (!a.hasB1) {
     $('pwrBadge').textContent = state.connected ? 'CHỜ B1' : 'CHỜ KẾT NỐI';
     $('pwrBadge').className = 'badge';
+    if (fan) fan.classList.remove('spinning');
     return;
   }
 
-  $('pwrBadge').textContent = a.pwr ? 'ĐANG BẬT' : 'ĐANG TẮT';
+  $('pwrBadge').textContent = a.pwr ? 'ĐANG CHẠY' : 'ĐANG TẮT';
   $('pwrBadge').className = 'badge ' + (a.pwr ? 'on' : 'err');
 
   const mName = MODE_NAME[a.mode] || ('0x' + h2(a.mode));
   const avgW = st.cntW ? (st.sumW / st.cntW).toFixed(1) : '--';
 
-  // Hero T30 dial
+  // Hero Piva Telemetry
   $('heroTemp').textContent = a.temp;
-  $('heroPwr').textContent = `${a.pwrW} W`;
+  $('heroPwr').textContent = a.pwrW;
   $('heroLvl').textContent = a.mode === 0x15 ? `${a.lvl}%` : mName;
   $('heroVolt').textContent = `${(a.b18 / 10).toFixed(1)} V?`;
-  $('heroMode').textContent = !a.pwr ? 'ĐÃ TẮT NGUỒN' : (a.mode === 0x15 ? `TÙY CHỈNH ${a.lvl}%` : `CHẾ ĐỘ ${mName}`);
+  $('heroMode').textContent = !a.pwr ? 'Đã tắt nguồn' : (a.mode === 0x15 ? `Tùy chỉnh ${a.lvl}%` : `Chế độ ${mName}`);
+  $('modeDot').style.background = a.pwr ? 'var(--acc)' : '#52525b';
 
-  let ratio = 0;
-  if (a.pwr) {
-    if (a.mode === 0x15) ratio = clamp(a.lvl, 4, 100) / 100;
-    else ratio = clamp((a.pwrW / 38) * 100, 12, 100) / 100;
+  // Main Power Circle & Fan Animation
+  $('bPwrToggle').classList.toggle('is-on', a.pwr === true);
+  $('dialGlow').style.opacity = a.pwr ? '1' : '0.14';
+  if (fan) {
+    if (a.pwr) {
+      let speedNorm = 0.55;
+      if (a.mode === 0x11) speedNorm = 0.35;
+      else if (a.mode === 0x12) speedNorm = 0.6;
+      else if (a.mode === 0x13) speedNorm = 0.9;
+      else if (a.mode === 0x14) speedNorm = clamp(a.pwrW / 32, 0.3, 0.9);
+      else if (a.mode === 0x15) speedNorm = clamp(a.lvl / 100, 0.15, 1);
+      const dur = (1.6 - speedNorm * 1.25).toFixed(2) + 's';
+      fan.style.setProperty('--fan-dur', dur);
+      fan.classList.add('spinning');
+    } else {
+      fan.classList.remove('spinning');
+    }
   }
-  $('dialArc').setAttribute('stroke-dasharray', `${(414.7 * ratio).toFixed(1)} 552.9`);
-  $('dialGlow').style.opacity = a.pwr ? '1' : '0.18';
+  applyAmbientLedTheme();
 
   if (a.mode === 0x15 && a.lvl === 100) {
-    const lbl = state.inferred === 'turbo' ? 'Turbo (suy ra)' :
-                state.inferred === 'custom' ? 'Tùy chỉnh 100 (suy ra)' : '100% (chưa rõ cờ)';
+    const lbl = state.inferred === 'turbo' ? 'Turbo' :
+                state.inferred === 'custom' ? '100%' : '100%';
     $('inferWrap').innerHTML = `<span class="tag-infer">${lbl}</span>`;
   } else {
     $('inferWrap').innerHTML = '';
@@ -1324,8 +1411,9 @@ function renderFromTruth() {
 
   if (!state.sliderDragging && !rampTimer) {
     $('lvlSlider').value = a.mode === 0x15 ? a.lvl : 0;
+    paintRange($('lvlSlider'));
     $('lvlVal').textContent = a.mode === 0x15 ? a.lvl : mName;
-    $('lvlInfo').textContent = a.mode === 0x15 ? `Mức thật trên sò: ${a.lvl} / 100` : `Sò đang ở chế độ ${mName}`;
+    $('lvlInfo').textContent = a.mode === 0x15 ? `Mức thật: ${a.lvl}%` : `Đang ở ${mName}`;
   }
 }
 
@@ -1343,10 +1431,16 @@ window.manualPollPair = () => {
   toast('Đã gửi hỏi B1 + B9');
 };
 
+window.onMainPowerToggle = () => {
+  if (!state.connected && !state.demo) { toast('Hãy bấm Kết nối trước nhé'); return; }
+  const nextOn = state.actual.hasB1 ? !state.actual.pwr : true;
+  reqPower(nextOn);
+};
+
 window.reqPower = on => {
   stopRamp(); clearTimeout(nudgeTimer);
   const label = on ? 'Bật nguồn' : 'Tắt nguồn';
-  startPending(label, a => a.hasB1 && a.pwr === on, () => reqPower(on), { btnId: on ? 'bPwrOn' : 'bPwrOff' });
+  startPending(label, a => a.hasB1 && a.pwr === on, () => reqPower(on), { btnId: 'bPwrToggle' });
   enqueueCmd(0xB4, [on ? 1 : 0], { priority: true }).then(() => pollSoon('B1')).catch(() => {});
 };
 
@@ -1387,7 +1481,7 @@ window.reqLevel = (targetLvl, source = 'custom') => {
   const curActual = (state.actual.hasB1 && state.actual.mode === 0x15) ? state.actual.lvl : 10;
   const useRamp = $('chkRamp').checked && Math.abs(lvl - curActual) > 15;
   const steps = useRamp ? Math.ceil(Math.abs(lvl - curActual) / 15) : 1;
-  const label = (lvl === 100 && source === 'turbo') ? 'Turbo (mức 100)' : `Mức tùy chỉnh ${lvl}`;
+  const label = (lvl === 100 && source === 'turbo') ? 'Turbo (100%)' : `Mức tùy chỉnh ${lvl}%`;
 
   startPending(
     label,
@@ -1408,7 +1502,7 @@ window.reqLevel = (targetLvl, source = 'custom') => {
     }
     if (tok !== rampToken) return;
     if (!useRamp) {
-      $('wSub').textContent = `Đã gửi mức ${lvl} — chờ B1 xác nhận…`;
+      $('wSub').textContent = `Đã gửi mức ${lvl}% — chờ B1 xác nhận…`;
       await enqueueCmd(0xB6, [lvl], { priority: true });
       pollSoon('B1');
       return;
@@ -1418,12 +1512,12 @@ window.reqLevel = (targetLvl, source = 'custom') => {
       if (tok !== rampToken) return;
       const rem = lvl - cur;
       cur += Math.sign(rem) * Math.min(15, Math.abs(rem));
-      $('wSub').textContent = `Tăng/giảm êm: gửi ${cur} → đích ${lvl}`;
+      $('wSub').textContent = `Tăng/giảm êm: ${cur}% → ${lvl}%`;
       await enqueueCmd(0xB6, [cur], { priority: true }).catch(() => {});
       if (cur !== lvl) rampTimer = setTimeout(step, 450);
       else {
         rampTimer = null;
-        $('wSub').textContent = `Đã gửi đích ${lvl} — chờ B1 xác nhận…`;
+        $('wSub').textContent = `Đã gửi ${lvl}% — chờ B1 xác nhận…`;
         pollSoon('B1');
       }
     };
@@ -1435,24 +1529,26 @@ window.nudgeLvl = d => {
   const base = Number($('lvlSlider').value) || 0;
   const nx = clamp(base + d, 0, 100);
   $('lvlSlider').value = nx;
+  paintRange($('lvlSlider'));
   $('lvlVal').textContent = nx;
-  $('wSub').textContent = nx === 0 ? 'Sẽ chuyển về AI…' : `Sẽ gửi mức ${nx} / 100…`;
+  $('wSub').textContent = nx === 0 ? 'Sẽ chuyển về AI…' : `Sẽ gửi mức ${nx}%…`;
   clearTimeout(nudgeTimer);
   nudgeTimer = setTimeout(() => reqLevel(nx, 'custom'), 450);
 };
 $('lvlSlider').addEventListener('pointerdown', () => { state.sliderDragging = true; });
 $('lvlSlider').addEventListener('input', e => {
   clearTimeout(nudgeTimer);
+  paintRange(e.target);
   const n = Number(e.target.value);
   $('lvlVal').textContent = n;
-  $('wSub').textContent = n === 0 ? 'Thả tay để Tắt Turbo → AI' : `Thả tay gửi mức ${n} / 100`;
+  $('wSub').textContent = n === 0 ? 'Thả tay để Tắt Turbo → AI' : `Thả tay gửi mức ${n}%`;
 });
 $('lvlSlider').addEventListener('change', e => {
   state.sliderDragging = false;
   reqLevel(Number(e.target.value), 'custom');
 });
 
-// ================= ĐÈN LED RGB (6 HIỆU ỨNG) =================
+// ================= ĐÈN LED RGB =================
 function buildLedButtons() {
   $('ledPresetGrid').innerHTML = '';
   $('ledCustomGrid').innerHTML = '';
@@ -1511,7 +1607,7 @@ function drawWheel() {
   const [h, s] = rgbToHsv(...state.ledUi.rgb);
   const a = h * Math.PI / 180, d = s * R;
   const px = CX + Math.cos(a) * d, py = CY + Math.sin(a) * d;
-  wx.beginPath(); wx.arc(px, py, 10, 0, Math.PI * 2); wx.lineWidth = 3; wx.strokeStyle = '#060b14'; wx.stroke();
+  wx.beginPath(); wx.arc(px, py, 10, 0, Math.PI * 2); wx.lineWidth = 3; wx.strokeStyle = '#060608'; wx.stroke();
   wx.beginPath(); wx.arc(px, py, 8, 0, Math.PI * 2); wx.lineWidth = 2.5; wx.strokeStyle = '#fff'; wx.stroke();
   wx.fillStyle = rgbHex(state.ledUi.rgb); wx.fill();
 }
@@ -1538,10 +1634,12 @@ function updLedUi() {
   });
   $('wheelArea').classList.toggle('locked', !c);
   $('wheelNote').textContent = c
-    ? `Đang chỉnh màu LED ${id} (chạm hoặc kéo vòng tròn)`
+    ? `Đang chỉnh màu LED ${id} — chạm hoặc kéo trên vòng màu`
     : `LED ${id} màu cố định — chọn LED 3, 5 hoặc 6 để đổi màu`;
   $('b0Val').textContent = $('b0Slider').value;
   $('b2Val').textContent = $('b2Slider').value;
+  paintRange($('b0Slider'));
+  paintRange($('b2Slider'));
   $('ledTx').textContent = 'TX B7: ' + toHex(buildLedExtra());
   applyAmbientLedTheme();
 }
@@ -1608,9 +1706,9 @@ window.onOrdChange = () => {
 
 // ================= PRESETS =================
 const DEFAULT_PRESETS = [
-  { name: 'Chơi game (85%)', type: 'level', lvl: 85, source: 'custom', led: 3, b0: 80, b2: 74, rgb: [0, 212, 255] },
+  { name: 'Chơi game (85%)', type: 'level', lvl: 85, source: 'custom', led: 3, b0: 80, b2: 74, rgb: [255, 42, 60] },
   { name: 'Mát êm (AI)', type: 'mode', mode: 0x14, led: 1, b0: 50, b2: 50, rgb: [92, 0, 0] },
-  { name: 'Đóng băng (Turbo)', type: 'level', lvl: 100, source: 'turbo', led: 5, b0: 100, b2: 90, rgb: [255, 42, 0] }
+  { name: 'Đóng băng (Turbo)', type: 'level', lvl: 100, source: 'turbo', led: 5, b0: 100, b2: 90, rgb: [0, 212, 255] }
 ];
 let presets = [];
 
@@ -1742,8 +1840,8 @@ function renderDiffBox() {
       if (a[i] !== b[i]) diffs.push(`b${i}: ${h2(a[i])} vs ${h2(b[i])}`);
     }
     summary = diffs.length
-      ? `<div style="margin-top:6px;color:#fde047">Khác biệt: ${diffs.join(', ')}</div>`
-      : `<div style="margin-top:6px;color:#6ee7b7">Giống hệt nhau (trừ seq/ts/cs) — B1 không tách riêng cờ Turbo.</div>`;
+      ? `<div style="margin-top:6px;color:#fda4af">Khác biệt: ${diffs.join(', ')}</div>`
+      : `<div style="margin-top:6px;color:#4ade80">Giống hệt nhau (trừ seq/ts/cs).</div>`;
   }
   $('diffBox').innerHTML = `<div><b>Mức 100:</b> ${fmt(a, b)}</div><div style="margin-top:4px"><b>Turbo  :</b> ${fmt(b, a)}</div>${summary}`;
 }
@@ -1772,13 +1870,13 @@ function drawChart() {
   const pad = { l: 34, r: 34, t: 10, b: 18 };
   const pw = cssW - pad.l - pad.r, ph = cssH - pad.t - pad.b;
 
-  ctx.strokeStyle = '#1b2b44'; ctx.lineWidth = 1;
+  ctx.strokeStyle = '#20202a'; ctx.lineWidth = 1;
   for (let i = 0; i <= 4; i++) {
     const y = pad.t + (ph * i / 4);
     ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(cssW - pad.r, y); ctx.stroke();
   }
   if (data.length < 2) {
-    ctx.fillStyle = '#64748b'; ctx.font = '12px system-ui';
+    ctx.fillStyle = '#6c6c7c'; ctx.font = '12px system-ui';
     ctx.fillText('Chờ dữ liệu B1 để vẽ biểu đồ…', pad.l + 8, pad.t + ph / 2);
     return;
   }
@@ -1793,18 +1891,18 @@ function drawChart() {
   const yOfW = w => pad.t + (1 - w / maxW) * ph;
 
   ctx.font = '10px monospace';
-  ctx.fillStyle = '#34d399'; ctx.textAlign = 'right';
+  ctx.fillStyle = '#4ade80'; ctx.textAlign = 'right';
   ctx.fillText(maxT + '°', pad.l - 4, pad.t + 8);
   ctx.fillText(Math.round((maxT + minT) / 2) + '°', pad.l - 4, pad.t + ph / 2 + 3);
   ctx.fillText(minT + '°', pad.l - 4, pad.t + ph);
 
-  ctx.fillStyle = '#fbbf24'; ctx.textAlign = 'left';
+  ctx.fillStyle = '#ff5c6a'; ctx.textAlign = 'left';
   ctx.fillText(maxW + 'W', cssW - pad.r + 4, pad.t + 8);
   ctx.fillText(Math.round(maxW / 2) + 'W', cssW - pad.r + 4, pad.t + ph / 2 + 3);
   ctx.fillText('0W', cssW - pad.r + 4, pad.t + ph);
 
   if ($('chkAlert').checked) {
-    ctx.save(); ctx.setLineDash([4, 4]); ctx.strokeStyle = 'rgba(248,113,113,.55)';
+    ctx.save(); ctx.setLineDash([4, 4]); ctx.strokeStyle = 'rgba(255,42,60,.5)';
     [Number($('thHot').value), Number($('thCold').value)].forEach(v => {
       if (v >= minT && v <= maxT) {
         const y = yOfT(v); ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(cssW - pad.r, y); ctx.stroke();
@@ -1813,11 +1911,11 @@ function drawChart() {
     ctx.restore();
   }
 
-  ctx.strokeStyle = '#fbbf24'; ctx.lineWidth = 1.9; ctx.beginPath();
+  ctx.strokeStyle = '#ff5c6a'; ctx.lineWidth = 2; ctx.beginPath();
   data.forEach((d, i) => { const x = xOf(d.ts), y = yOfW(d.pwrW); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
   ctx.stroke();
 
-  ctx.strokeStyle = '#34d399'; ctx.lineWidth = 2.3; ctx.beginPath();
+  ctx.strokeStyle = '#4ade80'; ctx.lineWidth = 2.2; ctx.beginPath();
   data.forEach((d, i) => { const x = xOf(d.ts), y = yOfT(d.temp); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
   ctx.stroke();
 }
@@ -1887,7 +1985,7 @@ function playBeep() {
   } catch (_) {}
 }
 
-// ================= CHẾ ĐỘ XEM THỬ GIAO DIỆN (GIẢ LẬP B1/B9 HỢP LỆ) =================
+// ================= CHẾ ĐỘ XEM THỬ GIAO DIỆN =================
 function buildDemoB1(s) {
   const ts = Date.now() & 0xFFFF;
   const pl = [0x01, s & 0xFF, (ts >> 8) & 0xFF, ts & 0xFF, 0x03,
@@ -1952,9 +2050,7 @@ window.toggleDemo = () => {
     toast('Đã tắt chế độ xem thử');
     return;
   }
-  if (state.connected && state.transport !== 'demo') {
-    disconnectBle();
-  }
+  if (state.connected && state.transport !== 'demo') disconnectBle();
   state.demo = true;
   state.transport = 'demo';
   state.connected = true;
@@ -1962,14 +2058,14 @@ window.toggleDemo = () => {
   $('bDemoBtn').textContent = 'Tắt xem thử giao diện';
   $('bDemoBtn').classList.add('pwr-off');
   $('bDemoTop').textContent = 'Tắt';
-  $('bDemoTop').classList.add('custom-on');
+  $('bDemoTop').classList.add('active');
   setConnUi('Đang xem thử', 'demo', true);
   refreshTransportBadge();
-  log('Bật chế độ Xem thử giao diện (giả lập gói B1/B9 có checksum)');
+  log('Bật chế độ Xem thử giao diện');
   clearInterval(demoSim.timer);
   demoSim.timer = setInterval(stepDemoPhysics, 850);
   startPoll();
-  toast('Đang xem thử giao diện T30');
+  toast('Đang xem thử giao diện Piva');
 };
 function stopDemo() {
   state.demo = false;
@@ -1982,12 +2078,12 @@ function stopDemo() {
   $('bDemoBtn').textContent = 'Xem thử giao diện';
   $('bDemoBtn').classList.remove('pwr-off');
   $('bDemoTop').textContent = 'Thử';
-  $('bDemoTop').classList.remove('custom-on');
+  $('bDemoTop').classList.remove('active');
   setConnUi('Chưa kết nối', '', false);
   refreshTransportBadge();
 }
 
-// ================= KẾT NỐI BLE (NATIVE BRIDGE / CAPACITOR / WEB) =================
+// ================= KẾT NỐI BLE =================
 function setConnUi(txt, dotCls, isConn) {
   $('badgeTxt').textContent = txt;
   $('connDot').className = 'dot' + (dotCls ? ' ' + dotCls : '');
@@ -2324,7 +2420,6 @@ window.saveCfg = () => {
   } catch (_) {}
 };
 
-// PWA only when HTTPS web (skip inside Capacitor APK)
 let deferredPrompt = null;
 window.addEventListener('beforeinstallprompt', e => {
   e.preventDefault(); deferredPrompt = e;
@@ -2347,10 +2442,11 @@ buildLedButtons();
 loadCfg();
 loadPresets();
 refreshTransportBadge();
+paintRange($('lvlSlider'));
 updColorUi();
 updLedUi();
 renderFromTruth();
-log('Khởi động Kiri TH28 Pro Max T30 — đã nhúng sẵn giao thức BLE (DEV_ID: ' + toHex(cfg.devId) + ')');
+log('Khởi động Kiri TH28 Pro Max (Piva UI) — DEV_ID: ' + toHex(cfg.devId));
 </script>
 </body>
 </html>
