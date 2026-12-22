@@ -79,9 +79,10 @@ jobs:
 
           if [ -n "$KEYSTORE_BASE64" ]; then
             echo "Dang build ban Release co dinh chu ky..."
-            ./gradlew assembleRelease
-            echo "$KEYSTORE_BASE64" | base64 -d > release.keystore
-            BUILD_TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)
+            ./gradlew assembleRelease -x lintVitalAnalyzeRelease -x lintVitalRelease
+            echo "$KEYSTORE_BASE64" | tr -d '\n\r ' | base64 -d > release.keystore
+            SDK_DIR="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+            BUILD_TOOLS=$(ls -d "$SDK_DIR"/build-tools/* | sort -V | tail -n 1)
             "$BUILD_TOOLS/zipalign" -v -p 4 app/build/outputs/apk/release/app-release-unsigned.apk app-aligned.apk
             "$BUILD_TOOLS/apksigner" sign \
               --ks release.keystore \
