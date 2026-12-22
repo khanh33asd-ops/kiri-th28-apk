@@ -2,7 +2,7 @@
   "appId": "com.khanh33asd.kirith28ble",
   "appName": "Kiri TH28 Pro Max BLE",
   "webDir": "www"
-}
+
 android {
     defaultConfig {
         applicationId "com.xuankhanh.kirith28" // giữ nguyên ID cũ của bạn
@@ -12,4 +12,5 @@ android {
         versionCode 3            // BẮT BUỘC là số nguyên lớn hơn bản cũ (vd: 1 -> 2 -> 3)
         versionName "1.0.2-beta" // Tên phiên bản hiển thị trong Cài đặt máy
     }
+}
 }
