@@ -1,1 +1,2669 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#050506">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<link rel="manifest" href="manifest.json">
+<title>Kiri TH28 Pro Max</title>
+<style>
+:root{
+  --hero:#050506;
+  --sheet:#f2f3f5;
+  --card:#ffffff;
+  --card2:#f3f4f6;
+  --bd:#e5e7eb;
+  --bd-hi:#d3d6dc;
+  --txt:#14161a;
+  --txt2:#3b4048;
+  --mut:#8a9099;
+  --dim:#b0b5bc;
+  --acc:#64d12a;
+  --acc2:#49af16;
+  --acc-ink:#2c7a0c;
+  --acc-soft:rgba(100,209,42,.13);
+  --blue:#3b82f6;
+  --ok:#3fb618; --warn:#f59e0b; --err:#e5392d;
+  --led-rgb:255,42,60;
+  --safe-t:env(safe-area-inset-top,0px);
+  --safe-b:env(safe-area-inset-bottom,0px);
+  --shadow:0 2px 10px rgba(16,24,40,.045),0 1px 2px rgba(16,24,40,.04);
+}
+*{box-sizing:border-box;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;-webkit-tap-highlight-color:transparent}
+html{background:var(--hero)}
+html,body{margin:0;padding:0;color:var(--txt);min-height:100vh}
+body{background:var(--hero)}
+#app{max-width:500px;margin:0 auto;min-height:100vh;background:var(--sheet);position:relative;overflow-x:hidden}
+svg.i{width:1em;height:1em;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
+
+/* ===== Header (Chữ ký [XuanKhanh] góc trái + thanh tiêu đề Piva) ===== */
+.phdr{
+  position:sticky;top:0;z-index:30;background:var(--hero);color:#fff;
+  padding:calc(6px + var(--safe-t)) 12px 6px;
+}
+.sig-row{
+  display:flex;align-items:center;justify-content:flex-start;
+  padding:0 2px 2px;
+}
+.sig-tag{
+  display:inline-flex;align-items:center;gap:5px;
+  font-size:.66rem;font-weight:700;letter-spacing:.45px;
+  color:rgba(255,255,255,.82);
+  background:rgba(100,209,42,.13);
+  border:1px solid rgba(100,209,42,.34);
+  padding:2px 8px;border-radius:99px;
+  font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
+}
+.sig-tag::before{
+  content:'';width:5px;height:5px;border-radius:50%;
+  background:var(--acc);box-shadow:0 0 6px var(--acc);
+}
+.phdr-main{
+  display:grid;grid-template-columns:44px 1fr 44px;align-items:center;
+}
+.hbtn{width:40px;height:40px;border-radius:50%;padding:0;border:0;background:transparent;color:#fff;display:flex;align-items:center;justify-content:center;font-size:1.45rem}
+.hbtn:active{background:rgba(255,255,255,.12)}
+.hbtn.hide{visibility:hidden}
+.htitle{text-align:center;min-width:0}
+.htitle h1{margin:0;font-size:1.05rem;font-weight:700;letter-spacing:.2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hline{display:block;width:88px;height:3px;border-radius:3px;background:#fff;margin:5px auto 0;opacity:.92}
+
+/* ===== Badges / dots ===== */
+.dot{width:19px;height:19px;border-radius:50%;background:#c4c8ce;display:inline-block;position:relative;flex-shrink:0}
+.dot.on{background:var(--acc);box-shadow:0 0 0 3px rgba(100,209,42,.18)}
+.dot.on::after{content:'';position:absolute;left:6.5px;top:3.5px;width:4.5px;height:8.5px;border:solid #fff;border-width:0 2.2px 2.2px 0;transform:rotate(45deg)}
+.dot.demo{background:#a855f7;box-shadow:0 0 0 3px rgba(168,85,247,.18)}
+.dot.warn{background:var(--warn)}
+.dot.err{background:var(--err)}
+.badge{font-size:.67rem;padding:4px 9px;border-radius:99px;background:var(--card2);color:var(--mut);font-weight:700;white-space:nowrap;border:1px solid var(--bd)}
+.badge.on{background:rgba(100,209,42,.14);color:var(--acc-ink);border-color:rgba(100,209,42,.4)}
+.badge.warn{background:rgba(245,158,11,.14);color:#a86500;border-color:rgba(245,158,11,.4)}
+.badge.err{background:rgba(229,57,45,.1);color:#c2271c;border-color:rgba(229,57,45,.35)}
+.badge.info{background:#eceef1;color:var(--txt2);border-color:var(--bd-hi)}
+.badge.demo{background:rgba(168,85,247,.12);color:#7e22ce;border-color:rgba(168,85,247,.4)}
+
+/* ===== Buttons ===== */
+button{
+  padding:11px 10px;border:1px solid var(--bd);border-radius:14px;
+  font-weight:600;cursor:pointer;font-size:.82rem;color:var(--txt2);
+  background:#fff;transition:transform .08s,border-color .15s,background .15s,box-shadow .15s,color .15s;
+}
+button:active{transform:scale(.97)}
+button:disabled{opacity:.4;cursor:not-allowed}
+button.pri{background:linear-gradient(135deg,var(--acc),var(--acc2));border:0;color:#fff;width:100%;box-shadow:0 6px 16px rgba(73,175,22,.28)}
+button.pur{background:#f4ecff;border-color:#d9c2f5;color:#6b21a8}
+button.ghost{background:#fff;border-color:var(--bd-hi);color:var(--txt2)}
+button.sm{padding:6px 11px;font-size:.73rem;border-radius:10px}
+button.pwr-on{background:var(--acc-soft);border-color:var(--acc);color:var(--acc-ink)}
+button.pwr-off{background:rgba(229,57,45,.1);border-color:#e5392d;color:#c2271c}
+.pending-btn{outline:2px dashed #f5a524!important;outline-offset:2px}
+.conn-btn{padding:7px 15px;font-size:.75rem;border-radius:99px;font-weight:700;background:linear-gradient(135deg,var(--acc),var(--acc2));border:0;color:#fff;white-space:nowrap;box-shadow:0 4px 12px rgba(73,175,22,.28)}
+.conn-btn.disc{background:#fff;border:1px solid #f0b4af;color:#c2271c;box-shadow:none}
+.conn-btn.alt{background:#fff;border:1px solid var(--bd-hi);color:var(--txt2);box-shadow:none}
+.conn-btn.alt.active{background:#f4ecff;border-color:#c79df0;color:#6b21a8}
+
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.g3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+
+/* ===== Banners & toast ===== */
+.banner{display:none;align-items:center;justify-content:space-between;gap:8px;padding:10px 13px;border-radius:14px;margin:8px 14px 0;font-size:.78rem;font-weight:600}
+.banner.show{display:flex}
+.banner.pending{background:#fff6e0;border:1px solid #f1cf86;color:#7c5200}
+.banner.error{background:#fdecea;border:1px solid #f3b5b0;color:#9b1c1c}
+.banner.alert{background:#d92d20;border:1px solid #b42318;color:#fff;animation:pulse 1.2s infinite}
+.banner.alert button{color:#fff;background:rgba(255,255,255,.18);border-color:rgba(255,255,255,.4)}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.75}}
+.spin{width:14px;height:14px;border:2px solid rgba(124,82,0,.25);border-top-color:#b77700;border-radius:50%;animation:sp .75s linear infinite;flex-shrink:0}
+@keyframes sp{to{transform:rotate(360deg)}}
+#toast{
+  position:fixed;left:50%;bottom:calc(24px + var(--safe-b));transform:translateX(-50%) translateY(14px);
+  background:rgba(20,22,26,.94);color:#fff;padding:10px 18px;border-radius:99px;font-size:.78rem;font-weight:600;
+  opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:60;
+  max-width:90vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:0 8px 24px rgba(0,0,0,.35);
+}
+#toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+/* ===== Pages ===== */
+.tab-pane{display:none}
+.tab-pane.active{display:block;animation:fadeIn .16s ease}
+@keyframes fadeIn{from{opacity:.4}to{opacity:1}}
+.tab-pane.sub{background:var(--sheet);border-radius:26px 26px 0 0;margin-top:4px;padding:16px 14px 40px;min-height:calc(100vh - 82px)}
+
+/* ===== Hero trang chính (nền đen · số xanh lá · sò lạnh 3D RGB) ===== */
+.hero{
+  position:relative;color:#fff;padding:4px 12px 54px 18px;min-height:282px;
+  display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px;
+  background:radial-gradient(68% 82% at 72% 48%,rgba(var(--led-rgb),.24),transparent 72%),var(--hero);
+}
+.ro-col{display:flex;flex-direction:column;gap:18px;min-width:0}
+.ro-v{
+  font-size:2.65rem;font-weight:800;line-height:1;letter-spacing:-1.2px;
+  color:#6ce02c;text-shadow:0 0 24px rgba(108,224,44,.34);
+  display:flex;align-items:flex-start;gap:2px;font-variant-numeric:tabular-nums;
+}
+.ro-v small{font-size:1.1rem;font-weight:700;margin-top:4px;letter-spacing:0}
+.ro-l{font-size:.74rem;color:#9da3ad;margin-top:5px;font-weight:500}
+.hero-meta{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:0}
+.mode-pill-center{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:99px;background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.14);font-size:.71rem;font-weight:700;color:#fff}
+.m-dot{width:6px;height:6px;border-radius:50%;background:var(--acc)}
+.tag-infer{display:inline-block;font-size:.61rem;padding:2px 6px;border-radius:99px;background:rgba(100,209,42,.24);color:#c2f79c;margin-left:2px;font-weight:700}
+#heroAge{font-size:.63rem;font-family:ui-monospace,Menlo,monospace;color:#6f7680}
+.hero .badge.demo{background:rgba(168,85,247,.22);color:#e5ccff;border-color:rgba(168,85,247,.5)}
+
+/* ===== Hero trang Đèn LED (như ảnh mẫu Piva) ===== */
+.led-hero{
+  position:relative;color:#fff;padding:6px 16px 46px;min-height:224px;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  background:radial-gradient(62% 78% at 50% 46%,rgba(var(--led-rgb),.34),transparent 72%),var(--hero);
+}
+.led-hero .cooler-stage{width:min(198px,52vw);margin:0}
+.led-hero-cap{
+  margin-top:6px;display:inline-flex;align-items:center;gap:7px;
+  font-size:.72rem;color:#c8cdd6;background:rgba(255,255,255,.08);
+  border:1px solid rgba(255,255,255,.12);padding:4px 12px;border-radius:99px;font-weight:600;
+}
+
+.cooler-stage{position:relative;width:min(226px,56vw);aspect-ratio:1;display:flex;align-items:center;justify-content:center;margin-right:-4px}
+.cooler-ambient{position:absolute;inset:2px;border-radius:50%;background:radial-gradient(circle,rgba(var(--led-rgb),.46) 0%,rgba(var(--led-rgb),.14) 55%,transparent 75%);filter:blur(14px);transition:opacity .35s;pointer-events:none}
+.cooler-svg{width:100%;height:100%;position:relative;z-index:2;filter:drop-shadow(0 16px 24px rgba(0,0,0,.78))}
+.fan-rotor{transform-origin:120px 120px}
+.fan-rotor.spinning{animation:fanSpin var(--fan-dur,1.8s) linear infinite}
+@keyframes fanSpin{from{transform:rotate(0)}to{transform:rotate(360deg)}}
+.rb-ring{transform-origin:120px 120px;opacity:0;transition:opacity .3s;animation:fanSpin var(--led-dur,6s) linear infinite;filter:drop-shadow(0 0 7px rgba(255,255,255,.4))}
+.rgb-ring{filter:drop-shadow(0 0 8px rgb(var(--led-rgb)));transition:opacity .3s}
+.cooler-svg.rb .rb-ring{opacity:1}
+.cooler-svg.rb .rgb-ring{opacity:0!important}
+
+/* ===== Sheet sáng bo tròn ===== */
+.sheet{background:var(--sheet);border-radius:28px 28px 0 0;margin-top:-30px;position:relative;z-index:2;padding:16px 14px 36px;min-height:60vh;box-shadow:0 -4px 20px rgba(0,0,0,.18)}
+.conn-row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:14px}
+.conn-st{display:flex;align-items:center;gap:8px;min-width:0;font-size:.92rem;font-weight:700;color:var(--txt)}
+.conn-st b{font-weight:700;white-space:nowrap}
+#transportTag{font-size:.68rem;color:var(--mut);font-weight:600;white-space:nowrap}
+.conn-acts{display:flex;gap:6px;flex-shrink:0}
+
+/* ===== Hàng 4 thông số Piva ===== */
+.stats4{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin:4px 0 18px;text-align:center}
+.stt{display:flex;flex-direction:column;align-items:center;min-width:0}
+.stt-ic,.stt-sw{width:48px;height:48px;display:flex;align-items:center;justify-content:center;margin-bottom:7px}
+.stt-ic{border-radius:50%;background:linear-gradient(145deg,#252830,#101216);color:#fff;font-size:1.3rem;box-shadow:0 5px 12px rgba(0,0,0,.22)}
+.stt b{font-size:.95rem;font-weight:800;color:var(--txt);line-height:1.15;white-space:nowrap;font-variant-numeric:tabular-nums}
+.stt small{font-size:.66rem;color:var(--mut);margin-top:3px;font-weight:500;line-height:1.2}
+#pwrBadge{background:none;border:0;padding:0;font-size:.86rem;font-weight:800;color:var(--txt)}
+#pwrBadge.on{color:var(--acc-ink)}
+#pwrBadge.err{color:#c2271c}
+
+/* ===== Công tắc trượt kiểu Piva ===== */
+.sw-t{width:54px;height:31px;border-radius:99px;padding:0;border:0;background:#cfd3d9;position:relative;flex-shrink:0;transition:background .2s;box-shadow:inset 0 1px 3px rgba(0,0,0,.14)}
+.sw-t::after{content:'';position:absolute;top:3px;left:3px;width:25px;height:25px;border-radius:50%;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.26);transition:left .2s}
+.sw-t.is-on{background:var(--acc)}
+.sw-t.is-on::after{left:26px}
+.sw-t.sm-sw{width:46px;height:26px}
+.sw-t.sm-sw::after{width:20px;height:20px;top:3px;left:3px}
+.sw-t.sm-sw.is-on::after{left:23px}
+
+/* Toggle switch bọc checkbox thật (cho chkRamp) */
+.chk-sw{position:relative;display:inline-flex;align-items:center;cursor:pointer}
+.chk-sw input{position:absolute;opacity:0;width:0;height:0}
+.chk-sw i{width:44px;height:25px;border-radius:99px;background:#cfd3d9;position:relative;transition:background .2s;display:inline-block;flex-shrink:0}
+.chk-sw i::after{content:'';position:absolute;top:3px;left:3px;width:19px;height:19px;border-radius:50%;background:#fff;box-shadow:0 2px 5px rgba(0,0,0,.25);transition:left .2s}
+.chk-sw input:checked + i{background:var(--acc)}
+.chk-sw input:checked + i::after{left:22px}
+
+/* ===== Lưới thẻ chức năng 2 cột ===== */
+.pgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}
+.pcard{
+  position:relative;text-align:left;background:#fff;border:2px solid transparent;border-radius:18px;
+  padding:14px 14px 13px;min-height:110px;display:flex;flex-direction:column;justify-content:space-between;
+  color:var(--txt);box-shadow:var(--shadow);cursor:pointer;font:inherit;
+  transition:transform .08s,border-color .18s,background .18s,box-shadow .18s;
+}
+.pcard:active{transform:scale(.98)}
+div.pcard{outline:none}
+.pc-top{display:flex;justify-content:space-between;align-items:flex-start}
+.pc-ic{font-size:1.6rem;color:#181a1f}
+.radio{width:22px;height:22px;border-radius:50%;border:2px solid #cdd1d7;position:relative;flex-shrink:0;transition:border-color .15s}
+.pcard.active,.pcard.turbo-on{border-color:var(--acc);background:#f9fff5;box-shadow:0 4px 14px rgba(100,209,42,.14)}
+.pcard.active .radio,.pcard.turbo-on .radio{border-color:var(--acc)}
+.pcard.active .radio::after,.pcard.turbo-on .radio::after{content:'';position:absolute;inset:3px;border-radius:50%;background:var(--acc)}
+.pc-title{font-size:.98rem;font-weight:800;margin-top:12px;color:var(--txt);letter-spacing:-.1px}
+.pc-sub{font-size:.73rem;color:var(--mut);margin-top:2px;font-weight:500;padding-right:26px;line-height:1.3}
+.chev{position:absolute;right:12px;bottom:12px;width:22px;height:22px;border-radius:50%;border:1.5px solid #cfd4db;display:flex;align-items:center;justify-content:center;color:#9ea4ad;font-size:.76rem}
+.card{background:var(--card);border-radius:18px;padding:15px;margin-bottom:10px;box-shadow:var(--shadow)}
+.card-h{font-size:.88rem;margin:0 0 12px;color:var(--txt);font-weight:700;display:flex;justify-content:space-between;align-items:center;gap:6px}
+.sub-h{font-size:.74rem;color:var(--mut);margin:12px 0 8px;font-weight:600;display:flex;justify-content:space-between;align-items:center}
+
+/* ===== Thanh trượt công suất ===== */
+.speed-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.speed-big{display:flex;align-items:baseline;gap:4px}
+.speed-big b{font-size:2.05rem;font-weight:800;color:var(--txt);line-height:1;font-variant-numeric:tabular-nums}
+.speed-big span{font-size:.82rem;color:var(--mut);font-weight:700}
+.step-grp{display:flex;gap:7px}
+.step{width:42px;height:36px;padding:0;border-radius:11px;font-size:1.05rem;display:flex;align-items:center;justify-content:center;background:var(--card2);border-color:transparent}
+.w-sub{font-size:.72rem;color:var(--mut);margin:4px 0 8px;min-height:15px}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:10px;border-radius:99px;background:#dfe2e6;outline:none;margin:6px 0 4px;cursor:pointer}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:24px;height:24px;border-radius:50%;background:#fff;border:3px solid var(--acc);box-shadow:0 2px 8px rgba(0,0,0,.24);cursor:pointer}
+input[type=range]::-moz-range-thumb{width:24px;height:24px;border-radius:50%;background:#fff;border:3px solid var(--acc);box-shadow:0 2px 8px rgba(0,0,0,.24);cursor:pointer}
+.chips{display:flex;gap:6px;margin-top:10px}
+.chips button{flex:1;padding:8px 2px;font-size:.74rem;border-radius:11px;background:var(--card2);border:1.5px solid transparent;font-weight:700}
+.chips button.chip-on{background:#f3fde9;border-color:var(--acc);color:var(--acc-ink)}
+
+/* ===== Preset ===== */
+.preset-list{display:flex;flex-wrap:wrap;gap:7px}
+.preset-chip{display:inline-flex;align-items:center;gap:2px;background:var(--card2);border:1px solid var(--bd);border-radius:99px;padding:1px 4px 1px 12px}
+.preset-chip .p-apply{background:none;border:none;padding:7px 4px;font-size:.78rem;color:var(--txt2)}
+.preset-chip .p-del{background:none;border:none;padding:5px 7px;font-size:.84rem;color:var(--dim)}
+
+/* ===== LED ===== */
+.led-master-row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px;padding-bottom:12px;border-bottom:1px solid #eceef1}
+.led-strip{height:10px;border-radius:99px;margin:0 0 12px;background:linear-gradient(90deg,rgba(var(--led-rgb),.3),rgba(var(--led-rgb),1),rgba(var(--led-rgb),.3));background-size:200% 100%;box-shadow:0 0 14px rgba(var(--led-rgb),.45);transition:opacity .2s}
+.led-strip.anim{animation:ledFlow 2.6s linear infinite}
+@keyframes ledFlow{0%{background-position:0% 50%}100%{background-position:200% 50%}}
+.led-btn{padding:12px 6px;border-radius:15px;display:flex;flex-direction:column;align-items:center;gap:3px;background:var(--card2);border:2px solid transparent;color:var(--txt)}
+.led-btn b{font-size:.84rem}
+.led-btn small{font-size:.64rem;font-weight:500;color:var(--mut)}
+.led-btn.active{background:#f9fff5;border-color:var(--acc);color:var(--txt)}
+.led-btn.custom-on{background:#fbf6ff;border-color:#a855f7;color:#581c87}
+#wheelArea{margin-top:10px;padding:15px;border-radius:16px;background:var(--card2);display:flex;flex-direction:column;align-items:center;transition:opacity .15s}
+#wheelArea.locked{opacity:.35;pointer-events:none}
+#colorWheel{width:214px;height:214px;touch-action:none;border-radius:50%;cursor:crosshair;user-select:none}
+.color-info{display:flex;align-items:center;gap:9px;margin-top:10px;font-size:.82rem;color:var(--txt2);background:#fff;padding:5px 12px;border-radius:99px;border:1px solid var(--bd)}
+#colorDot{width:18px;height:18px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px #cfd3d9;background:#ff2a3c}
+.swatches{display:flex;gap:9px;justify-content:center;flex-wrap:wrap;margin-top:11px}
+.sw{width:29px;height:29px;border-radius:50%;border:2.5px solid #fff;box-shadow:0 0 0 1px #cfd3d9,0 2px 5px rgba(0,0,0,.1);padding:0;cursor:pointer}
+#wheelNote{font-size:.73rem;color:var(--mut);margin-top:8px;text-align:center}
+.led-sub{margin-top:12px;padding-top:12px;border-top:1px solid var(--bd)}
+.sl-head{display:flex;justify-content:space-between;font-size:.8rem;color:var(--txt2);margin-bottom:4px}
+.sl-ctrl{display:flex;align-items:center;gap:8px}
+
+/* ===== Số liệu & biểu đồ ===== */
+.stat-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:9px}
+.sbox{background:var(--card2);border-radius:15px;padding:11px 9px;text-align:center}
+.sbox small{display:block;font-size:.68rem;color:var(--mut);margin-bottom:4px}
+.sbox b{font-size:1.38rem;font-weight:800;color:var(--txt);line-height:1.15;font-variant-numeric:tabular-nums}
+.sbox.temp b{color:#3aa512}
+.sbox.pwr b{color:var(--blue)}
+.sbox.unc b{color:#9333ea}
+.sbox span{display:block;font-size:.65rem;color:var(--mut);margin-top:4px;font-family:ui-monospace,Menlo,monospace}
+#chartWrap{background:var(--card2);border-radius:14px;padding:10px}
+#teleChart{width:100%;height:190px;display:block}
+.legend{display:flex;justify-content:space-between;font-size:.7rem;margin-bottom:6px;color:var(--mut)}
+.leg-t{color:#3aa512;font-weight:700}
+.leg-p{color:var(--blue);font-weight:700}
+
+/* ===== Form / cài đặt ===== */
+.row{display:flex;align-items:center;justify-content:space-between;font-size:.78rem;color:var(--mut);margin-top:9px;gap:8px;flex-wrap:wrap}
+.row label{display:flex;align-items:center;gap:7px;cursor:pointer;color:var(--txt2)}
+input[type=checkbox]{accent-color:var(--acc);width:16px;height:16px}
+.fld{margin-top:9px}
+.fld label{display:block;font-size:.7rem;color:var(--mut);margin-bottom:4px;font-weight:600}
+select,input[type=text],input[type=number]{padding:9px 10px;border-radius:11px;background:var(--card2);color:var(--txt);border:1px solid var(--bd);font-size:.78rem;outline:none}
+select:focus,input[type=text]:focus,input[type=number]:focus{border-color:var(--acc)}
+input[type=text]{width:100%;font-family:ui-monospace,Menlo,monospace}
+input[type=number]{width:66px;text-align:center}
+.meta-strip{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;font-size:.68rem;color:var(--mut);font-family:ui-monospace,Menlo,monospace}
+.meta-pill{background:var(--card2);padding:4px 8px;border-radius:8px}
+.tele{margin-top:7px;font-family:ui-monospace,Menlo,monospace;font-size:.7rem;color:var(--txt2);background:var(--card2);padding:9px 10px;border-radius:11px;line-height:1.45;white-space:pre-wrap;word-break:break-all}
+.byte-table{width:100%;border-collapse:collapse;font-size:.69rem;margin-top:8px}
+.byte-table th,.byte-table td{padding:5px 3px;border-bottom:1px solid #edeff2;text-align:left;vertical-align:middle}
+.byte-table th{color:var(--mut);font-size:.64rem}
+.byte-table td.mono{font-family:ui-monospace,Menlo,monospace;font-weight:700}
+.byte-table tr.changed{background:rgba(100,209,42,.2)!important;transition:background .8s}
+.byte-table tr.changed td.mono{color:var(--acc-ink)}
+.st{display:inline-block;font-size:.6rem;padding:2px 5px;border-radius:5px;font-weight:700;white-space:nowrap}
+.st-ok{background:rgba(100,209,42,.18);color:var(--acc-ink)}
+.st-unc{background:rgba(168,85,247,.14);color:#7e22ce}
+.st-unk{background:#e8eaee;color:#6b7280}
+.diff-box{margin-top:8px;padding:9px;background:var(--card2);border-radius:11px;font-family:ui-monospace,Menlo,monospace;font-size:.69rem;line-height:1.5;word-break:break-word}
+.diff-hi{background:#fde2df;color:#9b1c1c;padding:0 3px;border-radius:3px;font-weight:700}
+#log{background:#0e1013;color:#7ee04a;font-family:ui-monospace,Menlo,monospace;font-size:.68rem;padding:10px;border-radius:12px;height:185px;overflow-y:auto;white-space:pre-wrap;margin-top:9px}
+
+.foot{text-align:center;font-size:.67rem;color:var(--dim);margin:14px 0 0}
+
+/* ===== Modal ===== */
+.modal-bg{display:none;position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.55);align-items:center;justify-content:center;padding:18px}
+.modal-bg.show{display:flex}
+.modal{width:100%;max-width:340px;background:#fff;border-radius:22px;padding:18px;box-shadow:0 20px 50px rgba(0,0,0,.35)}
+.modal h3{margin:0 0 12px;font-size:.95rem;color:var(--txt)}
+@media (prefers-reduced-motion:reduce){.fan-rotor.spinning,.rb-ring,.led-strip.anim{animation:none}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="i-fan" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1.7"/><path d="M12 10.3C12 6.3 13.2 3.2 16.2 3.2c2 0 2.9 1.8 1.9 3.4-1.1 1.8-3.4 3.3-6.1 3.7z" transform="rotate(0 12 12)"/><path d="M12 10.3C12 6.3 13.2 3.2 16.2 3.2c2 0 2.9 1.8 1.9 3.4-1.1 1.8-3.4 3.3-6.1 3.7z" transform="rotate(120 12 12)"/><path d="M12 10.3C12 6.3 13.2 3.2 16.2 3.2c2 0 2.9 1.8 1.9 3.4-1.1 1.8-3.4 3.3-6.1 3.7z" transform="rotate(240 12 12)"/></symbol>
+<symbol id="i-plug" viewBox="0 0 24 24"><path d="M9 2v5M15 2v5"/><path d="M6 7h12v4a6 6 0 0 1-12 0z"/><path d="M12 17v5"/></symbol>
+<symbol id="i-thermo" viewBox="0 0 24 24"><path d="M14 14.8V5a2 2 0 0 0-4 0v9.8a4 4 0 1 0 4 0z"/><path d="M12 9v7"/></symbol>
+<symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></symbol>
+<symbol id="i-snow" viewBox="0 0 24 24"><path d="M12 2v20M4.9 6.5l14.2 11M19.1 6.5L4.9 17.5M9.5 4.5 12 7l2.5-2.5M9.5 19.5 12 17l2.5 2.5"/></symbol>
+<symbol id="i-ai" viewBox="0 0 24 24"><path d="m12 3 1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 3v4M17 5h4"/></symbol>
+<symbol id="i-drop" viewBox="0 0 24 24"><path d="M12 3s6 6.2 6 10.5a6 6 0 0 1-12 0C6 9.2 12 3 12 3z"/></symbol>
+<symbol id="i-chart" viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="m7 15 4-5 4 3 5-7"/></symbol>
+<symbol id="i-shield" viewBox="0 0 24 24"><path d="m12 3 8 3v6c0 5-3.4 8.4-8 9-4.6-.6-8-4-8-9V6z"/><path d="m9 12 2.2 2.2L15.5 10"/></symbol>
+<symbol id="i-chip" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="3"/><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/></symbol>
+<symbol id="i-code" viewBox="0 0 24 24"><path d="m8 8-4 4 4 4M16 8l4 4-4 4M13.5 5l-3 14"/></symbol>
+<symbol id="i-menu" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r=".9"/><circle cx="4.5" cy="12" r=".9"/><circle cx="4.5" cy="18" r=".9"/></symbol>
+<symbol id="i-back" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></symbol>
+<symbol id="i-next" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+<symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="2.3" fill="#fff"/><circle cx="15" cy="17" r="2.3" fill="#fff"/></symbol>
+</defs></svg>
+
+<div id="app">
+<!-- HEADER -->
+<header class="phdr">
+  <div class="sig-row">
+    <span class="sig-tag">[XuanKhanh]</span>
+  </div>
+  <div class="phdr-main">
+    <button class="hbtn hide" id="bBack" onclick="goBack()" aria-label="Quay lại"><svg class="i"><use href="#i-back"/></svg></button>
+    <div class="htitle"><h1 id="hTitle">Kiri TH28 Pro Max</h1><i class="hline"></i></div>
+    <button class="hbtn" id="bMenu" onclick="switchTab('tx')" aria-label="Cài đặt & kết nối"><svg class="i"><use href="#i-menu"/></svg></button>
+  </div>
+</header>
+
+<!-- STATUS BANNERS -->
+<div class="banner" id="pendingBar">
+  <div style="display:flex;align-items:center;gap:8px;min-width:0">
+    <div class="spin" id="pendingSpin"></div>
+    <span id="pendingTxt" style="overflow:hidden;text-overflow:ellipsis">Đang chuyển…</span>
+  </div>
+  <div style="display:flex;gap:6px;flex-shrink:0">
+    <button class="sm" id="bRetry" style="display:none;background:#d92d20;border-color:#b42318;color:#fff">Thử lại</button>
+    <button class="sm ghost" id="bDismiss" style="display:none">Đóng</button>
+  </div>
+</div>
+<div class="banner alert" id="alertBar">
+  <span id="alertTxt">Cảnh báo nhiệt độ!</span>
+  <button class="sm ghost" onclick="ackAlert()">Tắt báo</button>
+</div>
+
+<!-- ==================== TRANG CHÍNH (PHONG CÁCH PIVA) ==================== -->
+<section class="tab-pane active" id="tab-ctrl">
+  <div class="hero">
+    <div class="ro-col">
+      <div class="ro">
+        <div class="ro-v"><span id="heroTemp">--</span><small>°C</small></div>
+        <div class="ro-l">Nhiệt độ mặt lạnh</div>
+      </div>
+      <div class="ro">
+        <div class="ro-v"><span id="heroPwr">--</span><small>W</small></div>
+        <div class="ro-l">Công suất hiện tại</div>
+      </div>
+      <div class="hero-meta">
+        <span class="mode-pill-center"><span class="m-dot" id="modeDot"></span><span id="heroMode">Chờ gói B1</span><span id="inferWrap"></span></span>
+        <span id="demoPill" class="badge demo" style="display:none">XEM THỬ</span>
+        <span id="heroAge">B1: --</span>
+      </div>
+    </div>
+
+    <div class="cooler-stage">
+      <div class="cooler-ambient" id="dialGlow"></div>
+      <svg class="cooler-svg" id="coolerSvg" viewBox="0 0 240 240" aria-hidden="true">
+        <defs>
+          <radialGradient id="bodyW" cx="32%" cy="24%" r="82%">
+            <stop offset="0%" stop-color="#ffffff"/>
+            <stop offset="52%" stop-color="#ebedf1"/>
+            <stop offset="86%" stop-color="#c6cbd4"/>
+            <stop offset="100%" stop-color="#9ca3af"/>
+          </radialGradient>
+          <linearGradient id="rimBlue" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#4e8bff"/>
+            <stop offset="100%" stop-color="#1d4ed8"/>
+          </linearGradient>
+          <linearGradient id="bladeG" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#525763"/>
+            <stop offset="55%" stop-color="#272a32"/>
+            <stop offset="100%" stop-color="#14161a"/>
+          </linearGradient>
+          <radialGradient id="hubG" cx="34%" cy="28%" r="76%">
+            <stop offset="0%" stop-color="#4b505d"/>
+            <stop offset="55%" stop-color="#1d1f25"/>
+            <stop offset="100%" stop-color="#0a0b0e"/>
+          </radialGradient>
+        </defs>
+        <!-- Vỏ ngoài pearl white + viền kim loại -->
+        <circle cx="120" cy="120" r="110" fill="#8b929e"/>
+        <circle cx="120" cy="120" r="108" fill="url(#bodyW)"/>
+        <!-- Mảng nhấn xanh dương đặc trưng Piva -->
+        <path d="M72 208A99 99 0 0 1 38 176" fill="none" stroke="url(#rimBlue)" stroke-width="6.5" stroke-linecap="round"/>
+        <path d="M32 165A99 99 0 0 1 21 122" fill="none" stroke="url(#rimBlue)" stroke-width="6.5" stroke-linecap="round"/>
+        <path d="M22 109A99 99 0 0 1 37 66" fill="none" stroke="url(#rimBlue)" stroke-width="6.5" stroke-linecap="round"/>
+        <path d="M44 56A99 99 0 0 1 82 28" fill="none" stroke="url(#rimBlue)" stroke-width="6.5" stroke-linecap="round"/>
+        <!-- Rãnh tản nhiệt & vòng RGB -->
+        <circle cx="120" cy="120" r="92" fill="none" stroke="#c0c6d0" stroke-width="1.2"/>
+        <circle cx="120" cy="120" r="85" fill="none" stroke="#090a0d" stroke-width="14"/>
+        <circle id="coolerRgbRing" class="rgb-ring" cx="120" cy="120" r="85" fill="none" stroke="rgb(255,42,60)" stroke-width="8.5" opacity="0.88"/>
+        <g id="rainbowRing" class="rb-ring" fill="none" stroke-width="8.5" stroke-linecap="round"></g>
+        <!-- Khoang cánh quạt -->
+        <circle cx="120" cy="120" r="78" fill="#090a0d" stroke="#23262e" stroke-width="1.5"/>
+        <circle cx="120" cy="120" r="72" fill="none" stroke="rgba(255,255,255,.05)" stroke-width="1"/>
+        <g id="fanBlades" class="fan-rotor" fill="url(#bladeG)" stroke="rgba(255,255,255,.11)" stroke-width=".7"></g>
+        <!-- Tâm logo kim loại -->
+        <circle cx="120" cy="120" r="27" fill="#0e1014" stroke="#454a56" stroke-width="1.8"/>
+        <circle cx="120" cy="120" r="24" fill="url(#hubG)" stroke="rgba(255,255,255,.18)" stroke-width="1"/>
+        <text x="120" y="118" text-anchor="middle" fill="#ffffff" font-size="9.5" font-weight="800" letter-spacing="1.3">KIRI</text>
+        <text x="120" y="129.5" text-anchor="middle" fill="#6ce02c" font-size="7" font-weight="800" letter-spacing="1">TH28</text>
+        <!-- Vệt bóng sáng vỏ trên -->
+        <path d="M24 84A103 103 0 0 1 106 18" fill="none" stroke="rgba(255,255,255,.72)" stroke-width="2.4" stroke-linecap="round"/>
+      </svg>
+    </div>
+  </div>
+
+  <div class="sheet">
+    <div class="conn-row">
+      <div class="conn-st">
+        <span class="dot" id="connDot"></span>
+        <b id="badgeTxt">Chưa kết nối</b>
+        <span id="transportTag">•</span>
+      </div>
+      <div class="conn-acts">
+        <button class="conn-btn alt" id="bDemoTop" onclick="toggleDemo()">Thử</button>
+        <button class="conn-btn" id="bConnTop" onclick="onConnectClick()">Kết nối</button>
+      </div>
+    </div>
+
+    <!-- 4 chỉ số tóm tắt kiểu Piva -->
+    <div class="stats4">
+      <div class="stt">
+        <span class="stt-ic"><svg class="i"><use href="#i-fan"/></svg></span>
+        <b id="heroLvl">--</b>
+        <small>Mức hiện tại</small>
+      </div>
+      <div class="stt">
+        <span class="stt-ic"><svg class="i"><use href="#i-plug"/></svg></span>
+        <b id="heroVolt">-- V?</b>
+        <small>Điện áp (b18)</small>
+      </div>
+      <div class="stt">
+        <span class="stt-ic"><svg class="i"><use href="#i-thermo"/></svg></span>
+        <b id="heroMinT">--</b>
+        <small>Lạnh nhất</small>
+      </div>
+      <div class="stt">
+        <span class="stt-sw"><button class="sw-t" id="bPwrToggle" onclick="onMainPowerToggle()" aria-label="Bật / tắt nguồn sò"></button></span>
+        <b id="pwrBadge" class="badge">CHỜ B1</b>
+        <small>Công tắc sò</small>
+      </div>
+    </div>
+
+    <!-- Lưới thẻ điều khiển 2 cột kiểu Piva -->
+    <div class="pgrid">
+      <button class="pcard" data-mode="17" onclick="reqMode(0x11)">
+        <div class="pc-top"><span class="pc-ic"><svg class="i"><use href="#i-fan"/></svg></span><span class="radio"></span></div>
+        <div><div class="pc-title">L1 · Im lặng</div><div class="pc-sub">Gió nhẹ, ít tiếng ồn</div></div>
+      </button>
+      <button class="pcard" data-mode="18" onclick="reqMode(0x12)">
+        <div class="pc-top"><span class="pc-ic"><svg class="i"><use href="#i-fan"/></svg></span><span class="radio"></span></div>
+        <div><div class="pc-title">L2 · Trung bình</div><div class="pc-sub">Làm mát cân bằng</div></div>
+      </button>
+      <button class="pcard" data-mode="19" onclick="reqMode(0x13)">
+        <div class="pc-top"><span class="pc-ic"><svg class="i"><use href="#i-fan"/></svg></span><span class="radio"></span></div>
+        <div><div class="pc-title">L3 · Cực nhanh</div><div class="pc-sub">Tốc độ cao · mạnh</div></div>
+      </button>
+      <button class="pcard" data-mode="20" onclick="reqMode(0x14)">
+        <div class="pc-top"><span class="pc-ic"><svg class="i"><use href="#i-ai"/></svg></span><span class="radio"></span></div>
+        <div><div class="pc-title">AI · Hiệu suất</div><div class="pc-sub">Trí thông minh tự động</div></div>
+      </button>
+
+      <div class="pcard" id="bTurboOn" role="button" tabindex="0" onclick="toggleTurbo()">
+        <div class="pc-top">
+          <span class="pc-ic"><svg class="i"><use href="#i-snow"/></svg></span>
+          <button class="sw-t sm-sw" id="turboSwitch" onclick="event.stopPropagation();toggleTurbo()" aria-label="Bật / tắt Siêu tốc 100%"></button>
+        </div>
+        <div><div class="pc-title">Làm mát cực mạnh</div><div class="pc-sub" id="turboSub">Siêu tốc 100% · bật nhanh</div></div>
+      </div>
+
+      <div class="pcard" role="button" tabindex="0" onclick="switchTab('led')">
+        <div class="pc-top">
+          <span class="pc-ic"><svg class="i"><use href="#i-drop"/></svg></span>
+          <button class="sw-t sm-sw" id="ledSwitch" onclick="event.stopPropagation();toggleLedPower()" aria-label="Bật / tắt đèn LED"></button>
+        </div>
+        <div><div class="pc-title">Điều chỉnh màu</div><div class="pc-sub" id="ledCardSub">Hiệu ứng ánh sáng LED</div></div>
+        <span class="chev"><svg class="i"><use href="#i-next"/></svg></span>
+      </div>
+
+      <div class="pcard" role="button" tabindex="0" onclick="switchTab('chart')">
+        <div class="pc-top"><span class="pc-ic"><svg class="i"><use href="#i-chart"/></svg></span></div>
+        <div><div class="pc-title">Biểu đồ nhiệt</div><div class="pc-sub">Nhiệt độ, công suất &amp; CSV</div></div>
+        <span class="chev"><svg class="i"><use href="#i-next"/></svg></span>
+      </div>
+
+      <div class="pcard" role="button" tabindex="0" onclick="openTx('chart')">
+        <div class="pc-top">
+          <span class="pc-ic"><svg class="i"><use href="#i-shield"/></svg></span>
+          <button class="sw-t sm-sw" id="alertSwitch" onclick="event.stopPropagation();toggleAlertCard()" aria-label="Bật / tắt cảnh báo nhiệt độ"></button>
+        </div>
+        <div><div class="pc-title">Cảnh báo nhiệt</div><div class="pc-sub" id="alertCardSub">Đang tắt</div></div>
+        <span class="chev"><svg class="i"><use href="#i-next"/></svg></span>
+      </div>
+    </div>
+
+    <!-- Thanh điều chỉnh công suất tự do -->
+    <div class="card">
+      <div class="card-h">
+        <span style="display:flex;align-items:center;gap:7px"><svg class="i" style="font-size:1.1rem"><use href="#i-sliders"/></svg> Điều chỉnh tự do</span>
+        <span id="lvlInfo" style="font-size:.7rem;color:var(--mut);font-weight:600">Mức thật: --</span>
+      </div>
+      <div class="speed-top">
+        <div class="speed-big"><b id="lvlVal">--</b><span>%</span></div>
+        <div class="step-grp"><button class="step" onclick="nudgeLvl(-1)" aria-label="Giảm 1">−</button><button class="step" onclick="nudgeLvl(1)" aria-label="Tăng 1">+</button></div>
+      </div>
+      <input id="lvlSlider" type="range" min="0" max="100" step="1" value="0">
+      <div class="w-sub" id="wSub">Kéo thanh để chọn 1–100% (0 = về AI), thả tay để gửi</div>
+      <div class="chips" id="lvlChips">
+        <button data-chip="0" onclick="reqLevel(0,'ai')">AI</button>
+        <button data-chip="25" onclick="reqLevel(25,'custom')">25%</button>
+        <button data-chip="50" onclick="reqLevel(50,'custom')">50%</button>
+        <button data-chip="75" onclick="reqLevel(75,'custom')">75%</button>
+        <button data-chip="100" onclick="reqLevel(100,'custom')">100%</button>
+      </div>
+      <div class="row" style="margin-top:12px;padding-top:10px;border-top:1px solid #eceef1">
+        <span style="color:var(--txt2);font-weight:600">Tăng/giảm êm (bậc ≤15 mỗi 0.45s)</span>
+        <label class="chk-sw"><input type="checkbox" id="chkRamp" checked onchange="saveCfg()"><i></i></label>
+      </div>
+    </div>
+
+    <!-- Cấu hình nhanh -->
+    <div class="card">
+      <div class="card-h"><span>Cấu hình nhanh (Preset)</span><button class="sm ghost" onclick="openPresetModal()">+ Lưu</button></div>
+      <div class="preset-list" id="presetList"></div>
+    </div>
+
+    <!-- Hai thẻ phụ dưới cùng -->
+    <div class="pgrid" style="margin-bottom:0">
+      <div class="pcard" role="button" tabindex="0" onclick="switchTab('tx')" style="min-height:102px">
+        <div class="pc-top">
+          <span class="pc-ic"><svg class="i"><use href="#i-chip"/></svg></span>
+          <button class="sw-t sm-sw" id="reconnCardSwitch" onclick="event.stopPropagation();toggleAutoReconnCard()" aria-label="Tự động kết nối lại Bluetooth"></button>
+        </div>
+        <div><div class="pc-title">Tự kết nối &amp; BLE</div><div class="pc-sub" id="reconnCardSub">Tự nối lại · cấu hình TX</div></div>
+        <span class="chev"><svg class="i"><use href="#i-next"/></svg></span>
+      </div>
+      <div class="pcard" role="button" tabindex="0" onclick="openTx('rawB1')" style="min-height:102px">
+        <div class="pc-top"><span class="pc-ic"><svg class="i"><use href="#i-code"/></svg></span></div>
+        <div><div class="pc-title">Soi 22 byte B1</div><div class="pc-sub">Chi tiết giao thức &amp; nhật ký</div></div>
+        <span class="chev"><svg class="i"><use href="#i-next"/></svg></span>
+      </div>
+    </div>
+    <p class="foot">Kiri TH28 Pro Max · Piva UI v5.1 · [XuanKhanh]</p>
+  </div>
+</section>
+
+<!-- ==================== TAB 2: ĐIỀU CHỈNH MÀU LED RGB (PHONG CÁCH PIVA) ==================== -->
+<section class="tab-pane" id="tab-led">
+  <div class="led-hero">
+    <div class="cooler-stage">
+      <div class="cooler-ambient" id="ledHeroGlow"></div>
+      <svg class="cooler-svg" id="ledCoolerSvg" viewBox="0 0 240 240" aria-hidden="true">
+        <circle cx="120" cy="120" r="110" fill="#8b929e"/>
+        <circle cx="120" cy="120" r="108" fill="url(#bodyW)"/>
+        <path d="M72 208A99 99 0 0 1 38 176" fill="none" stroke="url(#rimBlue)" stroke-width="6.5" stroke-linecap="round"/>
+        <path d="M32 165A99 99 0 0 1 21 122" fill="none" stroke="url(#rimBlue)" stroke-width="6.5" stroke-linecap="round"/>
+        <path d="M22 109A99 99 0 0 1 37 66" fill="none" stroke="url(#rimBlue)" stroke-width="6.5" stroke-linecap="round"/>
+        <path d="M44 56A99 99 0 0 1 82 28" fill="none" stroke="url(#rimBlue)" stroke-width="6.5" stroke-linecap="round"/>
+        <circle cx="120" cy="120" r="92" fill="none" stroke="#c0c6d0" stroke-width="1.2"/>
+        <circle cx="120" cy="120" r="85" fill="none" stroke="#090a0d" stroke-width="14"/>
+        <circle id="ledRgbRing" class="rgb-ring" cx="120" cy="120" r="85" fill="none" stroke="rgb(255,42,60)" stroke-width="9" opacity="0.9"/>
+        <g id="ledRainbowRing" class="rb-ring" fill="none" stroke-width="9" stroke-linecap="round"></g>
+        <circle cx="120" cy="120" r="78" fill="#090a0d" stroke="#23262e" stroke-width="1.5"/>
+        <g id="ledFanBlades" class="fan-rotor" fill="url(#bladeG)" stroke="rgba(255,255,255,.11)" stroke-width=".7"></g>
+        <circle cx="120" cy="120" r="27" fill="#0e1014" stroke="#454a56" stroke-width="1.8"/>
+        <circle cx="120" cy="120" r="24" fill="url(#hubG)" stroke="rgba(255,255,255,.18)" stroke-width="1"/>
+        <text x="120" y="118" text-anchor="middle" fill="#ffffff" font-size="9.5" font-weight="800" letter-spacing="1.3">KIRI</text>
+        <text x="120" y="129.5" text-anchor="middle" fill="#6ce02c" font-size="7" font-weight="800" letter-spacing="1">TH28</text>
+        <path d="M24 84A103 103 0 0 1 106 18" fill="none" stroke="rgba(255,255,255,.72)" stroke-width="2.4" stroke-linecap="round"/>
+      </svg>
+    </div>
+    <div class="led-hero-cap" id="ledHeroCap">LED 3 · Tự chỉnh màu</div>
+  </div>
+
+  <div class="sheet">
+    <div class="card">
+      <div class="led-master-row">
+        <div>
+          <div style="font-size:.94rem;font-weight:800;color:var(--txt)">Công tắc đèn LED</div>
+          <div style="margin-top:4px"><span id="ledSyncBadge" class="badge">chờ B9</span></div>
+        </div>
+        <button class="sw-t" id="ledMasterSwitch" onclick="toggleLedPower()" aria-label="Bật / tắt đèn LED"></button>
+      </div>
+      <div class="led-strip anim" id="ledPreview"></div>
+
+      <div class="sub-h" style="margin-top:4px">Hiệu ứng có sẵn</div>
+      <div class="g3" id="ledPresetGrid"></div>
+
+      <div class="sub-h">Tự chỉnh màu (RGB)</div>
+      <div class="g3" id="ledCustomGrid"></div>
+
+      <div id="wheelNote"></div>
+      <div id="wheelArea">
+        <canvas id="colorWheel" width="214" height="214"></canvas>
+        <div class="color-info">
+          <span id="colorDot"></span>
+          <span>Màu: <b id="colorHex">#FF2A3C</b></span>
+        </div>
+        <div class="swatches">
+          <button class="sw" style="background:#ff2a3c" title="Đỏ Piva" onclick="setRgbPreset([255,42,60])"></button>
+          <button class="sw" style="background:#00d4ff" title="Xanh băng" onclick="setRgbPreset([0,212,255])"></button>
+          <button class="sw" style="background:#2563eb" title="Xanh dương" onclick="setRgbPreset([37,99,235])"></button>
+          <button class="sw" style="background:#a855f7" title="Tím" onclick="setRgbPreset([168,85,247])"></button>
+          <button class="sw" style="background:#f97316" title="Cam" onclick="setRgbPreset([249,115,22])"></button>
+          <button class="sw" style="background:#facc15" title="Vàng" onclick="setRgbPreset([250,204,21])"></button>
+          <button class="sw" style="background:#22c55e" title="Xanh lá" onclick="setRgbPreset([34,197,94])"></button>
+          <button class="sw" style="background:#f472b6" title="Hồng" onclick="setRgbPreset([244,114,182])"></button>
+          <button class="sw" style="background:#ffffff" title="Trắng" onclick="setRgbPreset([255,255,255])"></button>
+        </div>
+      </div>
+
+      <div class="led-sub">
+        <div class="sl-head"><span>Độ sáng (b0)</span><b id="b0Val">100</b></div>
+        <div class="sl-ctrl">
+          <button class="sm" onclick="nudgeB(0,-10)">−10</button>
+          <input id="b0Slider" type="range" min="0" max="100" value="100">
+          <button class="sm" onclick="nudgeB(0,10)">+10</button>
+        </div>
+      </div>
+
+      <div class="led-sub">
+        <div class="sl-head"><span>Tốc độ hiệu ứng (b2)</span><b id="b2Val">74</b></div>
+        <div class="sl-ctrl">
+          <button class="sm" onclick="nudgeB(2,-10)">−10</button>
+          <input id="b2Slider" type="range" min="0" max="100" value="74">
+          <button class="sm" onclick="nudgeB(2,10)">+10</button>
+        </div>
+      </div>
+
+      <div class="row" style="border-top:1px solid var(--bd);padding-top:10px;margin-top:12px">
+        <span>Thứ tự byte màu</span>
+        <select id="colorOrd" onchange="onOrdChange()">
+          <option value="RGB">RGB</option><option value="GRB">GRB</option>
+          <option value="BGR">BGR</option><option value="RBG">RBG</option>
+        </select>
+      </div>
+      <div class="tele" id="ledTx">TX B7: ...</div>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== TAB 3: BIỂU ĐỒ & CSV ==================== -->
+<section class="tab-pane sub" id="tab-chart">
+  <div class="card">
+    <div class="card-h"><span>Thông số thời gian thực (B1)</span></div>
+    <div class="stat-grid">
+      <div class="sbox temp">
+        <small>Nhiệt độ sò (b16)</small>
+        <b id="valTemp">-- °C</b>
+        <span id="subTemp">Min -- | Max --</span>
+      </div>
+      <div class="sbox pwr">
+        <small>Công suất (b20)</small>
+        <b id="valPwr">-- W</b>
+        <span id="subPwr">Max --W | TB --W</span>
+      </div>
+      <div class="sbox">
+        <small>Chế độ / Mức thật</small>
+        <b id="valLvl">--</b>
+        <span id="subMode">chờ B1 hợp lệ</span>
+      </div>
+      <div class="sbox unc">
+        <small>b18 — điện áp?</small>
+        <b id="valVolt">--</b>
+        <span id="subVolt">raw: -- (chia 10)</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-h">
+      <span>Biểu đồ Nhiệt độ &amp; Công suất</span>
+      <span style="display:flex;gap:5px">
+        <select id="chartWin" onchange="drawChart()" style="padding:4px 7px;font-size:.69rem">
+          <option value="120">2 phút</option>
+          <option value="600">10 phút</option>
+          <option value="0">Tất cả</option>
+        </select>
+        <button class="sm ghost" onclick="resetStats()" style="padding:4px 8px;font-size:.69rem">Reset</button>
+      </span>
+    </div>
+    <div id="chartWrap">
+      <div class="legend">
+        <span class="leg-t">● Nhiệt độ (°C)</span>
+        <span id="chartPts" style="font-family:monospace">0 mẫu</span>
+        <span class="leg-p">● Công suất (W)</span>
+      </div>
+      <canvas id="teleChart" width="500" height="190"></canvas>
+    </div>
+
+    <div class="row" style="margin-top:10px">
+      <button class="sm" id="bRec" onclick="toggleRec()">● Ghi CSV</button>
+      <button class="sm ghost" id="bCsv" onclick="exportCsv()">Xuất CSV (0)</button>
+      <button class="sm ghost" onclick="copyCsv()">Copy CSV</button>
+      <button class="sm ghost" onclick="clearRec()">Xóa</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-h"><span>Cảnh báo ngưỡng nhiệt độ</span></div>
+    <div class="row" style="margin-top:0">
+      <label><input type="checkbox" id="chkAlert" onchange="saveCfg()"> Bật cảnh báo</label>
+      <label><input type="checkbox" id="chkBeep" checked onchange="saveCfg()"> Bíp / Rung</label>
+      <button class="sm ghost" onclick="testBeep()">Test bíp</button>
+    </div>
+    <div class="row">
+      <span>Nóng &gt; <input type="number" id="thHot" value="20" onchange="saveCfg()"> °C</span>
+      <span>Lạnh &lt; <input type="number" id="thCold" value="-15" onchange="saveCfg()"> °C</span>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== TAB 4: CÀI ĐẶT & TX ==================== -->
+<section class="tab-pane sub" id="tab-tx">
+  <div class="card">
+    <div class="card-h">
+      <span>Kết nối &amp; Điều khiển nguồn thủ công</span>
+      <span id="bridgeStatus" class="badge info">Web BLE</span>
+    </div>
+    <div class="g2" style="margin-bottom:8px">
+      <button id="bPwrOn" onclick="reqPower(true)">Bật nguồn (B4 01)</button>
+      <button id="bPwrOff" onclick="reqPower(false)">Tắt hẳn (B4 00)</button>
+    </div>
+    <div class="g2">
+      <button class="pur" id="bDemoBtn" onclick="toggleDemo()">Xem thử giao diện</button>
+      <button class="ghost" id="bInstall" style="display:none" onclick="installPwa()">Cài PWA offline</button>
+      <button class="ghost" id="bForcePoll" onclick="manualPollPair()">Hỏi B1 + B9 ngay</button>
+    </div>
+    <div class="meta-strip">
+      <span class="meta-pill">B1 OK: <b id="stOk">0</b></span>
+      <span class="meta-pill">Lỗi CS: <b id="stBad">0</b></span>
+      <span class="meta-pill">Ghép mảnh: <b id="stFrag">0</b></span>
+      <span class="meta-pill">Hàng đợi: <b id="stQ">0</b></span>
+      <span class="meta-pill">B1 gần nhất: <b id="stAge">--</b></span>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-h">
+      <span>Cấu hình BLE &amp; TX</span>
+      <span class="badge on">Kiri TH28</span>
+    </div>
+
+    <div class="row" style="margin-top:0">
+      <span>Kiểu ghi BLE (TX)</span>
+      <select id="txWriteMode" onchange="saveCfg()">
+        <option value="writeWithoutResponse">writeWithoutResponse (khuyên dùng)</option>
+        <option value="writeWithResponse">writeWithResponse</option>
+        <option value="auto">Tự chọn theo characteristic</option>
+      </select>
+    </div>
+    <div class="row">
+      <label><input type="checkbox" id="chkPoll" checked onchange="onPollToggle()"> Tự động hỏi B1 / B9</label>
+      <label><input type="checkbox" id="chkAutoReconn" checked onchange="saveCfg()"> Tự kết nối lại</label>
+      <label><input type="checkbox" id="chkScanAll" checked onchange="saveCfg()"> Quét mọi thiết bị</label>
+    </div>
+
+    <div class="fld">
+      <label>TX hỏi trạng thái B1</label>
+      <input id="txCfgB1" type="text" value="B1">
+    </div>
+    <div class="fld">
+      <label>TX hỏi LED B9</label>
+      <input id="txCfgB9" type="text" value="B9">
+    </div>
+    <div class="fld">
+      <label>DEV_ID (6 byte hex)</label>
+      <input id="cfgDevId" type="text" value="0A 03 00 00 27 96">
+    </div>
+    <div class="fld">
+      <label>Service UUID (SVC)</label>
+      <input id="cfgSvc" type="text" value="6e400001-b5a3-f393-e0a9-e50e24dcca9e">
+    </div>
+    <div class="g2">
+      <div class="fld">
+        <label>Write UUID (WRT)</label>
+        <input id="cfgWrt" type="text" value="6e400002-b5a3-f393-e0a9-e50e24dcca9e">
+      </div>
+      <div class="fld">
+        <label>Notify UUID (NTF)</label>
+        <input id="cfgNtf" type="text" value="6e400003-b5a3-f393-e0a9-e50e24dcca9e">
+      </div>
+    </div>
+
+    <div class="g2" style="margin-top:12px">
+      <button class="pri" onclick="saveTxConfig()">Lưu cấu hình TX</button>
+      <button class="ghost" onclick="resetTxConfig()">Khôi phục mặc định</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-h">
+      <span>Bảng soi 22 byte B1</span>
+      <button class="sm ghost" onclick="copyText($('rawB1').textContent,'Đã copy hex B1')">Copy Hex</button>
+    </div>
+    <div class="tele" id="rawB1">Chờ gói B1 hợp lệ (6A B1, 22 byte, đúng checksum)…</div>
+    <table class="byte-table">
+      <thead>
+        <tr><th>Byte</th><th>Hex</th><th>Dec</th><th>Diễn giải &amp; Biến động</th><th>TT</th></tr>
+      </thead>
+      <tbody id="b1Tbody"></tbody>
+    </table>
+
+    <div class="sub-h" style="margin-top:12px">So sánh Mức 100 vs Turbo</div>
+    <div class="g2">
+      <button class="sm ghost" onclick="snapB1('c100')">Chụp Mức 100</button>
+      <button class="sm ghost" onclick="snapB1('turbo')">Chụp Turbo</button>
+    </div>
+    <div class="diff-box" id="diffBox">
+      Bật mức 100 → bấm "Chụp Mức 100", sau đó bật Turbo → bấm "Chụp Turbo".
+    </div>
+    <button class="sm ghost" style="width:100%;margin-top:7px" onclick="copyDiff()">Copy kết quả so sánh</button>
+
+    <div class="sub-h">Gói B9 gần nhất (LED thật — 20 byte)</div>
+    <div class="tele" id="rawB9">Chờ gói B9…</div>
+  </div>
+
+  <div class="card">
+    <div class="card-h">
+      <span>Gửi lệnh tay &amp; Nhật ký TX/RX</span>
+      <span style="display:flex;gap:5px">
+        <button class="sm ghost" onclick="copyText($('log').textContent,'Đã copy nhật ký')">Copy</button>
+        <button class="sm ghost" onclick="$('log').textContent=''">Xóa</button>
+      </span>
+    </div>
+    <div class="g2">
+      <input id="cCmd" type="text" value="B7" placeholder="CMD (vd B7)">
+      <input id="cExt" type="text" value="64 03 4A FF 00 00" placeholder="Hex phụ">
+    </div>
+    <button class="pri" style="margin-top:9px" onclick="sendCustomHex()">Gửi lệnh tùy chỉnh</button>
+    <div id="log"></div>
+  </div>
+</section>
+
+</div><!-- /#app -->
+
+<!-- MODAL LƯU PRESET -->
+<div class="modal-bg" id="presetModal">
+  <div class="modal">
+    <h3>Lưu cấu hình hiện tại làm Preset</h3>
+    <input id="presetNameInput" type="text" placeholder="Ví dụ: Chơi game tối" style="font-family:inherit;margin-bottom:12px">
+    <div class="g2">
+      <button class="ghost" onclick="closePresetModal()">Hủy</button>
+      <button class="pri" onclick="confirmSavePreset()">Lưu Preset</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+/* =====================================================================
+   KIRI TH28 PRO MAX — PIVA STYLE UI v5.1 + FULL BLE PROTOCOL
+   Signature: [XuanKhanh]
+   ===================================================================== */
+
+const DEFAULT_CFG = {
+  svc: '6e400001-b5a3-f393-e0a9-e50e24dcca9e',
+  wrt: '6e400002-b5a3-f393-e0a9-e50e24dcca9e',
+  ntf: '6e400003-b5a3-f393-e0a9-e50e24dcca9e',
+  devId: [0x0A, 0x03, 0x00, 0x00, 0x27, 0x96],
+  txWriteMode: 'writeWithoutResponse',
+  pollCmdB1: 0xB1, pollExtB1: [],
+  pollCmdB9: 0xB9, pollExtB9: [],
+  ord: 'RGB', ramp: true, autoReconn: true, scanAll: true,
+  alert: false, thHot: 20, thCold: -15, beep: true
+};
+
+const VALID_CMDS = new Set([0xB1, 0xB4, 0xB5, 0xB6, 0xB7, 0xB9]);
+const MODE_NAME = { 0x11: 'L1', 0x12: 'L2', 0x13: 'L3', 0x14: 'AI', 0x15: 'Tùy chỉnh' };
+const LED_PRESETS = [1, 2, 4];
+const LED_CUSTOM = [3, 5, 6];
+const LED_META = {
+  1: { name: 'LED 1', sub: 'Mặc định 1' },
+  2: { name: 'LED 2', sub: 'Mặc định 2' },
+  3: { name: 'LED 3', sub: 'Tự chỉnh' },
+  4: { name: 'LED 4', sub: 'Mặc định 4' },
+  5: { name: 'LED 5', sub: 'Tự chỉnh' },
+  6: { name: 'LED 6', sub: 'Tự chỉnh' }
+};
+
+const isLedCustom = id => LED_CUSTOM.includes(id);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, Math.round(Number(v) || 0)));
+const $ = id => document.getElementById(id);
+const h2 = v => (v & 0xFF).toString(16).padStart(2, '0').toUpperCase();
+const toHex = a => Array.from(a).map(h2).join(' ');
+const toHexSpace = a => Array.from(a).map(v => (v & 0xFF).toString(16).padStart(2, '0')).join(' ');
+const toHexCompact = a => Array.from(a).map(v => (v & 0xFF).toString(16).padStart(2, '0')).join('');
+const rgbHex = a => '#' + a.map(h2).join('');
+const ordCol = ([r, g, b], o) => o === 'GRB' ? [g, r, b] : o === 'BGR' ? [b, g, r] : o === 'RBG' ? [r, b, g] : [r, g, b];
+const unOrdCol = ([c0, c1, c2], o) => o === 'GRB' ? [c1, c0, c2] : o === 'BGR' ? [c2, c1, c0] : o === 'RBG' ? [c0, c2, c1] : [c0, c1, c2];
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const escHtml = s => String(s).replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+
+function paintRange(el) {
+  if (!el) return;
+  const min = Number(el.min || 0), max = Number(el.max || 100), val = Number(el.value || 0);
+  const pct = max > min ? ((val - min) / (max - min)) * 100 : 0;
+  el.style.background = `linear-gradient(90deg,#64d12a 0%,#64d12a ${pct}%,#dfe2e6 ${pct}%,#dfe2e6 100%)`;
+}
+
+// Tạo vòng cầu vồng mượt & 11 cánh quạt tua-bin cho cả 2 mô hình sò
+function buildRainbowRing(elId, r = 85, segs = 48) {
+  const g = $(elId);
+  if (!g) return;
+  const parts = [];
+  for (let i = 0; i < segs; i++) {
+    const a1 = (i / segs) * Math.PI * 2;
+    const a2 = ((i + 1.18) / segs) * Math.PI * 2;
+    const x1 = (120 + r * Math.cos(a1)).toFixed(2);
+    const y1 = (120 + r * Math.sin(a1)).toFixed(2);
+    const x2 = (120 + r * Math.cos(a2)).toFixed(2);
+    const y2 = (120 + r * Math.sin(a2)).toFixed(2);
+    const hue = Math.round((i / segs) * 360);
+    parts.push(`<path d="M${x1} ${y1}A${r} ${r} 0 0 1 ${x2} ${y2}" stroke="hsl(${hue},100%,54%)"/>`);
+  }
+  g.innerHTML = parts.join('');
+}
+function buildFanBlades(elId, count = 11) {
+  const g = $(elId);
+  if (!g) return;
+  const parts = [];
+  for (let i = 0; i < count; i++) {
+    const deg = (i * 360 / count).toFixed(2);
+    parts.push(`<path d="M120 96C136 82 162 72 184 82C170 96 150 108 130 113Z" transform="rotate(${deg} 120 120)"/>`);
+  }
+  g.innerHTML = parts.join('');
+}
+
+// Cấu hình runtime
+const cfg = { ...DEFAULT_CFG, devId: DEFAULT_CFG.devId.slice() };
+
+// Trạng thái ứng dụng
+const state = {
+  demo: false,
+  connected: false,
+  transport: 'none',
+  actual: {
+    hasB1: false, pwr: null, mode: null, temp: null, lvl: null, b18: null, pwrW: null,
+    b1: null, prevB1: null, lastB1At: 0,
+    hasB9: false, led: null, b0: null, b2: null, rgb: null, b9: null
+  },
+  inferred: null,
+  pending: null,
+  stats: { ok: 0, badCs: 0, frag: 0, minT: null, maxT: null, maxW: null, sumW: 0, cntW: 0 },
+  history: [],
+  recording: false,
+  csvRows: [],
+  snaps: { c100: null, turbo: null },
+  ledUi: { id: 3, rgb: [255, 42, 60], dragging: false, lastInteract: 0 },
+  sliderDragging: false,
+  alertMutedUntil: 0,
+  lastBeepAt: 0
+};
+
+const demoSim = { pwr: true, mode: 0x14, temp: 4, targetTemp: -2, lvl: 65, pwrW: 19, b18: 120, led: 3, b0: 100, b2: 74, rgb: [255, 42, 60], timer: null };
+
+let webDev = null, wChar = null, nChar = null;
+let capDeviceId = null, capListeners = [];
+let userDisconnected = false, reconnAttempts = 0, reconnTimer = null;
+let seq = 1, pollTimer = null, pollTog = false;
+let rampTimer = null, rampToken = 0, nudgeTimer = null, ledDebounce = null, lastLedTx = 0;
+
+const txQueue = [];
+let txBusy = false;
+const MIN_TX_GAP_MS = 65;
+
+let toastTimer = null;
+function toast(msg) {
+  const el = $('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
+}
+
+const TAB_TITLES = { ctrl: 'Kiri TH28 Pro Max', led: 'Điều chỉnh màu', chart: 'Biểu đồ & cảnh báo', tx: 'Cài đặt & kết nối' };
+let curTab = 'ctrl';
+function showTab(name) {
+  if (!TAB_TITLES[name]) name = 'ctrl';
+  curTab = name;
+  document.querySelectorAll('.tab-pane').forEach(p => p.classList.toggle('active', p.id === 'tab-' + name));
+  $('hTitle').textContent = TAB_TITLES[name];
+  $('bBack').classList.toggle('hide', name === 'ctrl');
+  $('bMenu').classList.toggle('hide', name === 'tx');
+  if (name === 'led') { updColorUi(); updLedUi(); }
+  if (name === 'chart') { drawChart(); }
+  window.scrollTo({ top: 0, behavior: 'instant' });
+}
+window.switchTab = name => {
+  if (name === curTab) return;
+  try {
+    if (name === 'ctrl') {
+      if (history.state && history.state.kiriTab) { history.back(); return; }
+    } else if (curTab === 'ctrl') history.pushState({ kiriTab: name }, '');
+    else history.replaceState({ kiriTab: name }, '');
+  } catch (_) {}
+  showTab(name);
+};
+window.goBack = () => window.switchTab('ctrl');
+window.openTx = anchor => {
+  window.switchTab(anchor === 'chart' ? 'chart' : 'tx');
+  if (anchor && anchor !== 'chart') setTimeout(() => { const el = $(anchor); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 80);
+  else if (anchor === 'chart') setTimeout(() => { const el = $('chkAlert'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 80);
+};
+window.addEventListener('popstate', () => showTab(history.state && history.state.kiriTab ? history.state.kiriTab : 'ctrl'));
+
+function detectTransportLabel() {
+  if (window.KiriNativeBridge && typeof window.KiriNativeBridge.connect === 'function') return { type: 'custom', label: 'Native Bridge' };
+  if (window.Capacitor?.Plugins?.BluetoothLe) return { type: 'capacitor', label: 'Capacitor BLE' };
+  if (navigator.bluetooth) return { type: 'web', label: 'Web BLE' };
+  return { type: 'none', label: 'Không có BLE' };
+}
+function refreshTransportBadge() {
+  const info = detectTransportLabel();
+  const el = $('bridgeStatus');
+  if (state.demo) { el.textContent = 'Xem thử (Demo)'; el.className = 'badge demo'; $('transportTag').textContent = '• Demo'; return; }
+  el.textContent = info.label;
+  el.className = 'badge ' + (info.type === 'none' ? 'warn' : 'info');
+  $('transportTag').textContent = '• ' + info.label;
+}
+
+function parseHex(s) {
+  const c = String(s || '').replace(/[^0-9a-fA-F]/g, '');
+  if (!c) return [];
+  if (c.length % 2) throw new Error('Chuỗi hex phải có số ký tự chẵn');
+  const o = [];
+  for (let i = 0; i < c.length; i += 2) o.push(parseInt(c.slice(i, i + 2), 16));
+  return o;
+}
+
+function toUint8Array(val) {
+  if (!val) return new Uint8Array(0);
+  if (val instanceof Uint8Array) return val;
+  if (val instanceof DataView) return new Uint8Array(val.buffer, val.byteOffset, val.byteLength);
+  if (val instanceof ArrayBuffer) return new Uint8Array(val);
+  if (Array.isArray(val)) return new Uint8Array(val);
+  if (typeof val === 'string') {
+    const clean = val.trim();
+    if (/^[0-9a-fA-F\s:-]+$/.test(clean) && clean.replace(/[\s:-]/g, '').length % 2 === 0) {
+      return new Uint8Array(parseHex(clean));
+    }
+    try {
+      const bin = atob(clean);
+      const out = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+      return out;
+    } catch (_) {}
+  }
+  if (val.value) return toUint8Array(val.value);
+  return new Uint8Array(0);
+}
+
+// ================= XÂY DỰNG GÓI & HÀNG ĐỢI TX =================
+function buildPacket(cmd, extra = [], overrideSeq = null) {
+  const ts = Date.now() & 0xFFFF;
+  const s = overrideSeq !== null ? (overrideSeq & 0xFF) : (seq & 0xFF);
+  if (overrideSeq === null) seq = (seq + 1) & 0xFF;
+  const pl = [0x01, s, (ts >> 8) & 0xFF, ts & 0xFF, ...extra.map(v => v & 0xFF)];
+  const cs = (0xFF - pl.reduce((a, b) => (a + b) & 0xFF, 0)) & 0xFF;
+  return new Uint8Array([0x6A, cmd & 0xFF, ...cfg.devId, pl.length, ...pl, cs]);
+}
+
+function enqueueCmd(cmd, extra = [], opts = {}) {
+  const { priority = false, quiet = false } = opts;
+  return new Promise((resolve, reject) => {
+    if (!state.connected && !state.demo) {
+      if (!quiet) log('Chưa kết nối sò lạnh!');
+      return reject(new Error('Chưa kết nối'));
+    }
+    if (!priority && txQueue.some(x => !x.priority && x.cmd === cmd)) {
+      return resolve(false);
+    }
+    const item = { cmd, extra, priority, quiet, resolve, reject };
+    if (priority) {
+      const idx = txQueue.findIndex(x => !x.priority);
+      if (idx === -1) txQueue.push(item); else txQueue.splice(idx, 0, item);
+    } else {
+      txQueue.push(item);
+    }
+    updateMetaStrip();
+    drainQueue();
+  });
+}
+
+async function writeRawPacket(pkt) {
+  const mode = cfg.txWriteMode;
+
+  if (state.demo) {
+    handleDemoTx(pkt);
+    return;
+  }
+
+  if (state.transport === 'custom') {
+    const nb = window.KiriNativeBridge;
+    const useNoResp = mode === 'writeWithoutResponse' || mode === 'auto';
+    if (typeof nb.write === 'function') {
+      await nb.write(pkt, { mode, withoutResponse: useNoResp, service: cfg.svc, characteristic: cfg.wrt });
+    } else if (typeof nb.writeHex === 'function') {
+      await nb.writeHex(toHexCompact(pkt), { mode, withoutResponse: useNoResp, service: cfg.svc, characteristic: cfg.wrt });
+    } else {
+      throw new Error('KiriNativeBridge thiếu hàm write/writeHex');
+    }
+    return;
+  }
+
+  if (state.transport === 'capacitor') {
+    const ble = window.Capacitor.Plugins.BluetoothLe;
+    const preferNoResp = mode !== 'writeWithResponse';
+    const hexSpaced = toHexSpace(pkt);
+    const svc = cfg.svc.toLowerCase();
+    const wrt = cfg.wrt.toLowerCase();
+    const callWrite = async fnName => {
+      await ble[fnName]({ deviceId: capDeviceId, service: svc, characteristic: wrt, value: hexSpaced });
+    };
+    const primaryFn = (preferNoResp && typeof ble.writeWithoutResponse === 'function') ? 'writeWithoutResponse' : 'write';
+    const altFn = primaryFn === 'writeWithoutResponse' ? 'write' : 'writeWithoutResponse';
+    try {
+      await callWrite(primaryFn);
+    } catch (e) {
+      if (typeof ble[altFn] === 'function') {
+        await callWrite(altFn);
+      } else {
+        throw e;
+      }
+    }
+    return;
+  }
+
+  if (!wChar) throw new Error('Mất kết nối GATT');
+  let useNoResp = false;
+  if (mode === 'writeWithoutResponse') useNoResp = !!wChar.properties.writeWithoutResponse;
+  else if (mode === 'writeWithResponse') useNoResp = false;
+  else useNoResp = !!wChar.properties.writeWithoutResponse;
+
+  if (useNoResp && wChar.writeValueWithoutResponse) {
+    await wChar.writeValueWithoutResponse(pkt);
+  } else if (wChar.writeValueWithResponse) {
+    await wChar.writeValueWithResponse(pkt);
+  } else {
+    await wChar.writeValue(pkt);
+  }
+}
+
+async function writeWithRetry(pkt, tries = 2) {
+  for (let i = 0; i < tries; i++) {
+    try {
+      await writeRawPacket(pkt);
+      return;
+    } catch (e) {
+      if (i + 1 < tries && /in progress|busy|gatt/i.test(e.message || '')) {
+        await sleep(90);
+        continue;
+      }
+      throw e;
+    }
+  }
+}
+
+async function drainQueue() {
+  if (txBusy) return;
+  txBusy = true;
+  while (txQueue.length > 0 && (state.connected || state.demo)) {
+    const item = txQueue.shift();
+    updateMetaStrip();
+    try {
+      const pkt = buildPacket(item.cmd, item.extra);
+      await writeWithRetry(pkt, 2);
+      if (!item.quiet) log('TX -> ' + toHex(pkt));
+      item.resolve(true);
+    } catch (e) {
+      if (!item.quiet) log('LỖI TX: ' + (e.message || e));
+      item.reject(e);
+    }
+    await sleep(MIN_TX_GAP_MS);
+  }
+  txBusy = false;
+  updateMetaStrip();
+}
+
+// ================= BỘ GHÉP MẢNH & GIẢI MÃ RX =================
+let rxBuf = [];
+let rxLastChunkAt = 0;
+
+function onRxBytes(chunk) {
+  if (!chunk || !chunk.length) return;
+  const now = Date.now();
+  if (rxBuf.length > 0 && now - rxLastChunkAt > 600) {
+    log(`Xả ${rxBuf.length}B mảnh RX quá hạn`);
+    rxBuf = [];
+  }
+  rxLastChunkAt = now;
+  const hadPartial = rxBuf.length > 0;
+  for (let i = 0; i < chunk.length; i++) rxBuf.push(chunk[i] & 0xFF);
+  if (hadPartial) state.stats.frag++;
+  processRxBuffer();
+  updateMetaStrip();
+}
+
+function isDefaultDevId() {
+  return DEFAULT_CFG.devId.every((v, i) => cfg.devId[i] === v);
+}
+
+function verifyPacketChecksum(pkt) {
+  const plen = pkt[8];
+  if (pkt.length !== 9 + plen + 1) return false;
+  let sumPl = 0;
+  for (let i = 9; i < 9 + plen; i++) sumPl = (sumPl + pkt[i]) & 0xFF;
+  if (pkt[pkt.length - 1] !== ((0xFF - sumPl) & 0xFF)) return false;
+  if (pkt[1] === 0xB1 && pkt.length === 22 && isDefaultDevId()) {
+    let sumAll = 0;
+    for (let i = 0; i < 21; i++) sumAll = (sumAll + pkt[i]) & 0xFF;
+    if (((0xF0 - sumAll) & 0xFF) !== pkt[21]) return false;
+  }
+  return true;
+}
+
+function processRxBuffer() {
+  while (rxBuf.length >= 2) {
+    if (rxBuf[0] !== 0x6A || !VALID_CMDS.has(rxBuf[1])) {
+      rxBuf.shift();
+      continue;
+    }
+    if (rxBuf.length < 10) return;
+    const plen = rxBuf[8];
+    if (plen < 4 || plen > 32) {
+      rxBuf.shift();
+      continue;
+    }
+    const totalLen = 9 + plen + 1;
+    if (rxBuf.length < totalLen) return;
+    const pkt = new Uint8Array(rxBuf.slice(0, totalLen));
+    if (!verifyPacketChecksum(pkt)) {
+      state.stats.badCs++;
+      log(`BỎ GÓI LỖI CHECKSUM (${totalLen}B): ` + toHex(pkt));
+      rxBuf.shift();
+      continue;
+    }
+    rxBuf.splice(0, totalLen);
+    handleValidPacket(pkt);
+  }
+}
+
+function handleValidPacket(pkt) {
+  const cmd = pkt[1];
+  if (cmd === 0xB1) {
+    if (pkt.length !== 22) {
+      state.stats.badCs++;
+      log(`Bỏ gói B1 sai độ dài (${pkt.length}B): ` + toHex(pkt));
+      return;
+    }
+    handleB1(pkt);
+  } else if (cmd === 0xB9 && pkt.length >= 20) {
+    handleB9(pkt);
+  } else {
+    log(`RX ACK 0x${h2(cmd)}: ` + toHex(pkt));
+  }
+}
+
+function handleB1(pkt) {
+  const a = state.actual;
+  a.prevB1 = a.b1 ? new Uint8Array(a.b1) : null;
+  a.b1 = new Uint8Array(pkt);
+  a.hasB1 = true;
+  a.lastB1At = Date.now();
+  a.pwr = pkt[14] === 1;
+  a.mode = pkt[15];
+  a.temp = pkt[16] - 64;
+  a.lvl = pkt[17];
+  a.b18 = pkt[18];
+  a.pwrW = pkt[20];
+  state.stats.ok++;
+
+  if (!(a.mode === 0x15 && a.lvl === 100)) state.inferred = null;
+
+  const st = state.stats;
+  if (st.minT === null || a.temp < st.minT) st.minT = a.temp;
+  if (st.maxT === null || a.temp > st.maxT) st.maxT = a.temp;
+  if (st.maxW === null || a.pwrW > st.maxW) st.maxW = a.pwrW;
+  st.sumW += a.pwrW;
+  st.cntW++;
+
+  state.history.push({ ts: a.lastB1At, temp: a.temp, pwrW: a.pwrW });
+  if (state.history.length > 3600) state.history.shift();
+
+  if (state.recording) {
+    state.csvRows.push([
+      new Date(a.lastB1At).toISOString(),
+      a.pwr ? 1 : 0,
+      MODE_NAME[a.mode] || ('0x' + h2(a.mode)),
+      a.lvl,
+      a.temp,
+      a.pwrW,
+      (a.b18 / 10).toFixed(1),
+      state.inferred || '',
+      toHex(pkt)
+    ]);
+    $('bCsv').textContent = `Xuất CSV (${state.csvRows.length})`;
+  }
+
+  checkPendingSatisfied();
+  renderFromTruth();
+  renderB1Table();
+  if ($('tab-chart').classList.contains('active')) drawChart();
+  checkTempAlert(a.temp);
+}
+
+function handleB9(pkt) {
+  const a = state.actual;
+  a.hasB9 = true;
+  a.b9 = new Uint8Array(pkt);
+  a.b0 = pkt[13];
+  a.led = pkt[14];
+  a.b2 = pkt[15];
+  a.rgb = [pkt[16], pkt[17], pkt[18]];
+  $('rawB9').textContent = `B9 (${pkt.length}B): ${Array.from(pkt).map((v, i) => i + ':' + h2(v)).join(' ')}`;
+  $('ledSyncBadge').textContent = `LED ${a.led} · Sáng ${a.b0} · Tốc ${a.b2}`;
+  $('ledSyncBadge').className = 'badge on';
+
+  if (!state.ledUi.dragging && Date.now() - state.ledUi.lastInteract > 1800) {
+    if (a.led >= 1 && a.led <= 6) state.ledUi.id = a.led;
+    $('b0Slider').value = clamp(a.b0, 0, 100);
+    $('b2Slider').value = clamp(a.b2, 0, 100);
+    if (isLedCustom(a.led)) {
+      state.ledUi.rgb = unOrdCol(a.rgb, cfg.ord);
+      updColorUi();
+    }
+    updLedUi();
+  }
+  applyAmbientLedTheme();
+  checkPendingSatisfied();
+}
+
+function applyAmbientLedTheme() {
+  const r = state.ledUi.rgb;
+  const rgbStr = `${r[0]},${r[1]},${r[2]}`;
+  document.documentElement.style.setProperty('--led-rgb', rgbStr);
+  const b0 = clamp($('b0Slider').value, 0, 100);
+  const b2 = clamp($('b2Slider').value, 0, 100);
+  const isOn = !state.actual.hasB1 || state.actual.pwr;
+  const ringOp = (isOn && b0 > 0) ? Math.max(0.22, b0 / 100).toFixed(2) : '0.08';
+  const ledDur = Math.max(1.4, 9.5 - (b2 / 100) * 7.6).toFixed(2) + 's';
+
+  ['coolerRgbRing', 'ledRgbRing'].forEach(id => {
+    const ring = $(id);
+    if (ring) {
+      ring.setAttribute('stroke', `rgb(${rgbStr})`);
+      ring.setAttribute('opacity', ringOp);
+    }
+  });
+  ['rainbowRing', 'ledRainbowRing'].forEach(id => {
+    const rb = $(id);
+    if (rb) rb.style.setProperty('--led-dur', ledDur);
+  });
+  const glowOp = (isOn && b0 > 0) ? Math.max(0.25, b0 / 100).toFixed(2) : '0.12';
+  if ($('dialGlow')) $('dialGlow').style.opacity = glowOp;
+  if ($('ledHeroGlow')) $('ledHeroGlow').style.opacity = b0 > 0 ? Math.max(0.3, b0 / 100).toFixed(2) : '0.08';
+
+  const strip = $('ledPreview');
+  strip.style.opacity = Math.max(0.15, b0 / 100).toFixed(2);
+  const dur = Math.max(0.65, 4.2 - (b2 / 100) * 3.4);
+  strip.style.animationDuration = dur.toFixed(2) + 's';
+  strip.classList.toggle('anim', b0 > 0);
+}
+
+// ================= PENDING / TIMEOUT =================
+function startPending(label, checkFn, retryFn, uiHint = {}, timeoutMs = 4500) {
+  clearPending();
+  state.pending = {
+    label, checkFn, retryFn, uiHint,
+    startedAt: Date.now(), failed: false,
+    timerId: setTimeout(onPendingTimeout, timeoutMs)
+  };
+  renderPendingBar();
+  renderFromTruth();
+}
+function checkPendingSatisfied() {
+  const p = state.pending;
+  if (!p) return;
+  if (p.checkFn(state.actual)) {
+    log(`Xác nhận OK: ${p.label}`);
+    clearPending();
+  }
+}
+function onPendingTimeout() {
+  if (!state.pending) return;
+  state.pending.failed = true;
+  log(`HẾT THỜI GIAN CHỜ: ${state.pending.label}`);
+  renderPendingBar();
+}
+function clearPending() {
+  if (state.pending && state.pending.timerId) clearTimeout(state.pending.timerId);
+  state.pending = null;
+  renderPendingBar();
+  renderFromTruth();
+}
+function renderPendingBar() {
+  const bar = $('pendingBar'), p = state.pending;
+  if (!p) { bar.className = 'banner'; return; }
+  if (p.failed) {
+    bar.className = 'banner show error';
+    $('pendingSpin').style.display = 'none';
+    $('pendingTxt').textContent = `Không thấy sò xác nhận: ${p.label}`;
+    $('bRetry').style.display = 'inline-block';
+    $('bDismiss').style.display = 'inline-block';
+  } else {
+    bar.className = 'banner show pending';
+    $('pendingSpin').style.display = 'block';
+    $('pendingTxt').textContent = `Đang chuyển: ${p.label}…`;
+    $('bRetry').style.display = 'none';
+    $('bDismiss').style.display = 'none';
+  }
+}
+$('bRetry').onclick = () => {
+  if (state.pending?.retryFn) {
+    const fn = state.pending.retryFn;
+    clearPending();
+    fn();
+  }
+};
+$('bDismiss').onclick = clearPending;
+
+// ================= RENDER UI TỪ DỮ LIỆU THẬT =================
+function renderFromTruth() {
+  const a = state.actual, st = state.stats, p = state.pending;
+
+  document.querySelectorAll('.pending-btn').forEach(el => el.classList.remove('pending-btn'));
+  if (p && !p.failed && p.uiHint) {
+    if (p.uiHint.btnId && $(p.uiHint.btnId)) $(p.uiHint.btnId).classList.add('pending-btn');
+    if (p.uiHint.mode !== undefined) {
+      const mBtn = document.querySelector(`[data-mode="${p.uiHint.mode}"]`);
+      if (mBtn) mBtn.classList.add('pending-btn');
+    }
+  }
+
+  const fans = [$('fanBlades'), $('ledFanBlades')];
+  if (!a.hasB1) {
+    $('pwrBadge').textContent = state.connected ? 'CHỜ B1' : 'CHỜ KẾT NỐI';
+    $('pwrBadge').className = 'badge';
+    fans.forEach(f => f && f.classList.remove('spinning'));
+    return;
+  }
+
+  $('pwrBadge').textContent = a.pwr ? 'ĐANG MỞ' : 'ĐÃ TẮT';
+  $('pwrBadge').className = 'badge ' + (a.pwr ? 'on' : 'err');
+
+  const mName = MODE_NAME[a.mode] || ('0x' + h2(a.mode));
+  const avgW = st.cntW ? (st.sumW / st.cntW).toFixed(1) : '--';
+
+  // Hero Telemetry
+  $('heroTemp').textContent = a.temp;
+  $('heroPwr').textContent = a.pwrW;
+  $('heroLvl').textContent = a.mode === 0x15 ? `${a.lvl}%` : mName;
+  $('heroVolt').textContent = `${(a.b18 / 10).toFixed(1)} V?`;
+  $('heroMode').textContent = !a.pwr ? 'Đã tắt nguồn' : (a.mode === 0x15 ? `Tùy chỉnh ${a.lvl}%` : `Chế độ ${mName}`);
+  $('modeDot').style.background = a.pwr ? 'var(--acc)' : '#52525b';
+
+  // Công tắc nguồn chính & tốc độ xoay cánh quạt
+  $('bPwrToggle').classList.toggle('is-on', a.pwr === true);
+  if (a.pwr) {
+    let speedNorm = 0.55;
+    if (a.mode === 0x11) speedNorm = 0.35;
+    else if (a.mode === 0x12) speedNorm = 0.6;
+    else if (a.mode === 0x13) speedNorm = 0.9;
+    else if (a.mode === 0x14) speedNorm = clamp(a.pwrW / 32, 0.3, 0.9);
+    else if (a.mode === 0x15) speedNorm = clamp(a.lvl / 100, 0.15, 1);
+    const dur = (1.55 - speedNorm * 1.22).toFixed(2) + 's';
+    fans.forEach(f => {
+      if (!f) return;
+      f.style.setProperty('--fan-dur', dur);
+      f.classList.add('spinning');
+    });
+  } else {
+    fans.forEach(f => f && f.classList.remove('spinning'));
+  }
+  applyAmbientLedTheme();
+
+  if (a.mode === 0x15 && a.lvl === 100) {
+    const lbl = state.inferred === 'turbo' ? 'Turbo' : '100%';
+    $('inferWrap').innerHTML = `<span class="tag-infer">${lbl}</span>`;
+  } else {
+    $('inferWrap').innerHTML = '';
+  }
+
+  // Tab 3 stats
+  $('valTemp').textContent = `${a.temp} °C`;
+  $('subTemp').textContent = `Min ${st.minT ?? '--'}° | Max ${st.maxT ?? '--'}°`;
+  $('valPwr').textContent = `${a.pwrW} W`;
+  $('subPwr').textContent = `Max ${st.maxW ?? '--'}W | TB ${avgW}W`;
+  $('valLvl').textContent = a.mode === 0x15 ? `${a.lvl}%` : mName;
+  $('subMode').textContent = `mode=0x${h2(a.mode)} | b17=${a.lvl}`;
+  $('valVolt').textContent = (a.b18 / 10).toFixed(1) + ' V?';
+  $('subVolt').textContent = `b18=${a.b18} (0x${h2(a.b18)})`;
+
+  // Trạng thái nút nguồn & chế độ phản ánh đúng gói B1
+  $('bPwrOn').classList.toggle('pwr-on', a.pwr === true);
+  $('bPwrOff').classList.toggle('pwr-off', a.pwr === false);
+  document.querySelectorAll('[data-mode]').forEach(btn => {
+    btn.classList.toggle('active', a.pwr && Number(btn.dataset.mode) === a.mode);
+  });
+
+  const is100 = a.pwr && a.mode === 0x15 && a.lvl === 100;
+  $('bTurboOn').classList.toggle('turbo-on', is100);
+  if ($('turboSwitch')) $('turboSwitch').classList.toggle('is-on', is100);
+
+  // Highlight chip mức công suất đang chọn
+  document.querySelectorAll('#lvlChips button').forEach(btn => {
+    const c = Number(btn.dataset.chip);
+    const activeChip = a.pwr && ((c === 0 && a.mode === 0x14) || (c > 0 && a.mode === 0x15 && a.lvl === c));
+    btn.classList.toggle('chip-on', activeChip);
+  });
+
+  if (!state.sliderDragging && !rampTimer) {
+    $('lvlSlider').value = a.mode === 0x15 ? a.lvl : 0;
+    paintRange($('lvlSlider'));
+    $('lvlVal').textContent = a.mode === 0x15 ? a.lvl : mName;
+    $('lvlInfo').textContent = a.mode === 0x15 ? `Mức thật: ${a.lvl}%` : `Đang ở ${mName}`;
+  }
+}
+
+// ================= ĐIỀU KHIỂN LẠNH (B4 / B5 / B6) =================
+function stopRamp() { rampToken++; if (rampTimer) { clearTimeout(rampTimer); rampTimer = null; } }
+function pollSoon(cmd = 'B1') {
+  setTimeout(() => {
+    if (cmd === 'B9') enqueueCmd(cfg.pollCmdB9, cfg.pollExtB9, { priority: true, quiet: true }).catch(() => {});
+    else enqueueCmd(cfg.pollCmdB1, cfg.pollExtB1, { priority: true, quiet: true }).catch(() => {});
+  }, 220);
+}
+window.manualPollPair = () => {
+  enqueueCmd(cfg.pollCmdB1, cfg.pollExtB1, { priority: true }).catch(() => {});
+  enqueueCmd(cfg.pollCmdB9, cfg.pollExtB9, { priority: true }).catch(() => {});
+  toast('Đã gửi hỏi B1 + B9');
+};
+
+window.onMainPowerToggle = () => {
+  if (!state.connected && !state.demo) { toast('Hãy bấm Kết nối trước nhé'); return; }
+  const nextOn = state.actual.hasB1 ? !state.actual.pwr : true;
+  reqPower(nextOn);
+};
+
+window.reqPower = on => {
+  stopRamp(); clearTimeout(nudgeTimer);
+  const label = on ? 'Bật nguồn' : 'Tắt nguồn';
+  startPending(label, a => a.hasB1 && a.pwr === on, () => reqPower(on), { btnId: 'bPwrToggle' });
+  enqueueCmd(0xB4, [on ? 1 : 0], { priority: true }).then(() => pollSoon('B1')).catch(() => {});
+};
+
+window.reqMode = modeCode => {
+  stopRamp(); clearTimeout(nudgeTimer);
+  state.inferred = null;
+  const label = `Chế độ ${MODE_NAME[modeCode] || h2(modeCode)}`;
+  startPending(label, a => a.hasB1 && a.pwr && a.mode === modeCode, () => reqMode(modeCode), { mode: modeCode });
+  (async () => {
+    if (state.actual.hasB1 && !state.actual.pwr) {
+      await enqueueCmd(0xB4, [1], { priority: true });
+      await sleep(120);
+    }
+    await enqueueCmd(0xB5, [modeCode & 0xFF], { priority: true });
+    pollSoon('B1');
+  })().catch(() => {});
+};
+
+window.reqLevel = (targetLvl, source = 'custom') => {
+  clearTimeout(nudgeTimer); stopRamp();
+  const tok = rampToken;
+  const lvl = clamp(targetLvl, 0, 100);
+
+  if (lvl === 0) {
+    state.inferred = null;
+    startPending('Tắt Turbo → AI', a => a.hasB1 && a.mode === 0x14, () => reqLevel(0, 'ai'), { btnId: 'bTurboOn', mode: 0x14 });
+    (async () => {
+      await enqueueCmd(0xB6, [0x03], { priority: true });
+      await sleep(140);
+      if (tok !== rampToken) return;
+      await enqueueCmd(0xB5, [0x14], { priority: true });
+      pollSoon('B1');
+    })().catch(() => {});
+    return;
+  }
+
+  state.inferred = lvl === 100 ? source : 'custom';
+  const curActual = (state.actual.hasB1 && state.actual.mode === 0x15) ? state.actual.lvl : 10;
+  const useRamp = $('chkRamp').checked && Math.abs(lvl - curActual) > 15;
+  const steps = useRamp ? Math.ceil(Math.abs(lvl - curActual) / 15) : 1;
+  const label = (lvl === 100 && source === 'turbo') ? 'Turbo (100%)' : `Mức tùy chỉnh ${lvl}%`;
+
+  startPending(
+    label,
+    a => a.hasB1 && a.pwr && a.mode === 0x15 && a.lvl === lvl,
+    () => reqLevel(lvl, source),
+    { btnId: source === 'turbo' ? 'bTurboOn' : null },
+    4500 + steps * 550
+  );
+
+  (async () => {
+    if (state.actual.hasB1 && !state.actual.pwr) {
+      await enqueueCmd(0xB4, [1], { priority: true });
+      await sleep(120);
+    }
+    if (!state.actual.hasB1 || state.actual.mode !== 0x15) {
+      await enqueueCmd(0xB5, [0x15], { priority: true });
+      await sleep(140);
+    }
+    if (tok !== rampToken) return;
+    if (!useRamp) {
+      $('wSub').textContent = `Đã gửi mức ${lvl}% — chờ B1 xác nhận…`;
+      await enqueueCmd(0xB6, [lvl], { priority: true });
+      pollSoon('B1');
+      return;
+    }
+    let cur = curActual;
+    const step = async () => {
+      if (tok !== rampToken) return;
+      const rem = lvl - cur;
+      cur += Math.sign(rem) * Math.min(15, Math.abs(rem));
+      $('wSub').textContent = `Tăng/giảm êm: ${cur}% → ${lvl}%`;
+      await enqueueCmd(0xB6, [cur], { priority: true }).catch(() => {});
+      if (cur !== lvl) rampTimer = setTimeout(step, 450);
+      else {
+        rampTimer = null;
+        $('wSub').textContent = `Đã gửi ${lvl}% — chờ B1 xác nhận…`;
+        pollSoon('B1');
+      }
+    };
+    step();
+  })().catch(() => {});
+};
+
+window.nudgeLvl = d => {
+  const base = Number($('lvlSlider').value) || 0;
+  const nx = clamp(base + d, 0, 100);
+  $('lvlSlider').value = nx;
+  paintRange($('lvlSlider'));
+  $('lvlVal').textContent = nx;
+  $('wSub').textContent = nx === 0 ? 'Sẽ chuyển về AI…' : `Sẽ gửi mức ${nx}%…`;
+  clearTimeout(nudgeTimer);
+  nudgeTimer = setTimeout(() => reqLevel(nx, 'custom'), 450);
+};
+$('lvlSlider').addEventListener('pointerdown', () => { state.sliderDragging = true; });
+$('lvlSlider').addEventListener('input', e => {
+  clearTimeout(nudgeTimer);
+  paintRange(e.target);
+  const n = Number(e.target.value);
+  $('lvlVal').textContent = n;
+  $('wSub').textContent = n === 0 ? 'Thả tay để Tắt Turbo → AI' : `Thả tay gửi mức ${n}%`;
+});
+$('lvlSlider').addEventListener('change', e => {
+  state.sliderDragging = false;
+  reqLevel(Number(e.target.value), 'custom');
+});
+
+// ================= ĐÈN LED RGB =================
+function buildLedButtons() {
+  $('ledPresetGrid').innerHTML = '';
+  $('ledCustomGrid').innerHTML = '';
+  LED_PRESETS.forEach(id => {
+    const b = document.createElement('button');
+    b.className = 'led-btn'; b.dataset.led = id;
+    b.innerHTML = `<b>${LED_META[id].name}</b><small>${LED_META[id].sub}</small>`;
+    b.onclick = () => selectLed(id);
+    $('ledPresetGrid').appendChild(b);
+  });
+  LED_CUSTOM.forEach(id => {
+    const b = document.createElement('button');
+    b.className = 'led-btn'; b.dataset.led = id;
+    b.innerHTML = `<b>${LED_META[id].name}</b><small>${LED_META[id].sub}</small>`;
+    b.onclick = () => selectLed(id);
+    $('ledCustomGrid').appendChild(b);
+  });
+}
+
+function hsvToRgb(h, s, v) {
+  const c = v * s, x = c * (1 - Math.abs((h / 60) % 2 - 1)), m = v - c;
+  let r = 0, g = 0, b = 0;
+  if (h < 60) [r, g, b] = [c, x, 0];
+  else if (h < 120) [r, g, b] = [x, c, 0];
+  else if (h < 180) [r, g, b] = [0, c, x];
+  else if (h < 240) [r, g, b] = [0, x, c];
+  else if (h < 300) [r, g, b] = [x, 0, c];
+  else [r, g, b] = [c, 0, x];
+  return [r, g, b].map(n => Math.round((n + m) * 255));
+}
+function rgbToHsv(r, g, b) {
+  r /= 255; g /= 255; b /= 255;
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
+  let h = 0;
+  if (d) {
+    if (mx === r) h = ((g - b) / d + 6) % 6;
+    else if (mx === g) h = (b - r) / d + 2;
+    else h = (r - g) / d + 4;
+    h *= 60;
+  }
+  return [h, mx ? d / mx : 0, mx];
+}
+
+const wc = $('colorWheel'), wx = wc.getContext('2d'), W = wc.width, CX = W / 2, CY = W / 2, R = W / 2 - 4;
+const wheelImg = wx.createImageData(W, W);
+for (let y = 0; y < W; y++) for (let x = 0; x < W; x++) {
+  const dx = x - CX, dy = y - CY, d = Math.hypot(dx, dy);
+  if (d > R) continue;
+  const h = (Math.atan2(dy, dx) * 180 / Math.PI + 360) % 360;
+  const [r, g, b] = hsvToRgb(h, d / R, 1), i = (y * W + x) * 4;
+  wheelImg.data[i] = r; wheelImg.data[i + 1] = g; wheelImg.data[i + 2] = b;
+  wheelImg.data[i + 3] = d > R - 1.5 ? Math.round((R - d) / 1.5 * 255) : 255;
+}
+function drawWheel() {
+  wx.putImageData(wheelImg, 0, 0);
+  const [h, s] = rgbToHsv(...state.ledUi.rgb);
+  const a = h * Math.PI / 180, d = s * R;
+  const px = CX + Math.cos(a) * d, py = CY + Math.sin(a) * d;
+  wx.beginPath(); wx.arc(px, py, 10, 0, Math.PI * 2); wx.lineWidth = 3; wx.strokeStyle = '#060608'; wx.stroke();
+  wx.beginPath(); wx.arc(px, py, 8, 0, Math.PI * 2); wx.lineWidth = 2.5; wx.strokeStyle = '#fff'; wx.stroke();
+  wx.fillStyle = rgbHex(state.ledUi.rgb); wx.fill();
+}
+function updColorUi() {
+  const hx = rgbHex(state.ledUi.rgb);
+  $('colorHex').textContent = hx;
+  $('colorDot').style.background = hx;
+  drawWheel();
+  applyAmbientLedTheme();
+}
+function buildLedExtra() {
+  const b0 = clamp($('b0Slider').value, 0, 100);
+  const b2 = clamp($('b2Slider').value, 0, 100);
+  const id = state.ledUi.id;
+  if (isLedCustom(id)) return [b0, id, b2, ...ordCol(state.ledUi.rgb, cfg.ord)];
+  return id === 1 ? [b0, 1, b2, 0x5C, 0x00, 0x00] : [b0, id, b2];
+}
+function updLedUi() {
+  const id = state.ledUi.id, c = isLedCustom(id);
+  document.querySelectorAll('[data-led]').forEach(el => {
+    const eid = Number(el.dataset.led), on = eid === id;
+    el.classList.toggle('active', on && !c);
+    el.classList.toggle('custom-on', on && c);
+  });
+  $('wheelArea').classList.toggle('locked', !c);
+  $('wheelNote').textContent = c
+    ? `Đang chỉnh màu LED ${id} — chạm hoặc kéo trên vòng màu`
+    : `LED ${id} màu cố định — chọn LED 3, 5 hoặc 6 để đổi màu`;
+  $('b0Val').textContent = $('b0Slider').value;
+  $('b2Val').textContent = $('b2Slider').value;
+  paintRange($('b0Slider'));
+  paintRange($('b2Slider'));
+  $('ledTx').textContent = 'TX B7: ' + toHex(buildLedExtra());
+  applyAmbientLedTheme();
+  syncPivaCards();
+}
+function sendLed(trackPending = true) {
+  updLedUi(); saveCfg();
+  const targetId = state.ledUi.id;
+  if (trackPending && (state.connected || state.demo)) {
+    startPending(`LED ${targetId}`, a => a.hasB9 && a.led === targetId, () => sendLed(true));
+  }
+  enqueueCmd(0xB7, buildLedExtra(), { priority: true })
+    .then(() => pollSoon('B9')).catch(() => {});
+}
+function schedLed() {
+  updLedUi();
+  const wait = 95 - (Date.now() - lastLedTx);
+  if (wait <= 0) {
+    clearTimeout(ledDebounce); ledDebounce = null;
+    lastLedTx = Date.now(); sendLed(false);
+  } else if (!ledDebounce) {
+    ledDebounce = setTimeout(() => { ledDebounce = null; lastLedTx = Date.now(); sendLed(false); }, wait);
+  }
+}
+function pickColor(ev, final) {
+  if (!isLedCustom(state.ledUi.id)) return;
+  const rc = wc.getBoundingClientRect();
+  const x = (ev.clientX - rc.left) * (W / rc.width) - CX;
+  const y = (ev.clientY - rc.top) * (W / rc.height) - CY;
+  const d = Math.min(R, Math.hypot(x, y));
+  const h = (Math.atan2(y, x) * 180 / Math.PI + 360) % 360;
+  state.ledUi.rgb = hsvToRgb(h, d / R, 1);
+  state.ledUi.lastInteract = Date.now();
+  updColorUi();
+  if (final) { clearTimeout(ledDebounce); ledDebounce = null; lastLedTx = Date.now(); sendLed(false); }
+  else schedLed();
+}
+wc.addEventListener('pointerdown', e => {
+  if (!isLedCustom(state.ledUi.id)) return;
+  state.ledUi.dragging = true;
+  try { wc.setPointerCapture(e.pointerId); } catch (_) {}
+  pickColor(e, false);
+});
+wc.addEventListener('pointermove', e => { if (state.ledUi.dragging) pickColor(e, false); });
+wc.addEventListener('pointerup', e => { if (!state.ledUi.dragging) return; state.ledUi.dragging = false; pickColor(e, true); });
+wc.addEventListener('pointercancel', () => { state.ledUi.dragging = false; });
+$('b0Slider').addEventListener('input', () => { state.ledUi.lastInteract = Date.now(); schedLed(); });
+$('b2Slider').addEventListener('input', () => { state.ledUi.lastInteract = Date.now(); schedLed(); });
+window.nudgeB = (i, d) => {
+  const s = $(i === 0 ? 'b0Slider' : 'b2Slider');
+  s.value = clamp(Number(s.value) + d, 0, 100);
+  state.ledUi.lastInteract = Date.now(); sendLed(false);
+};
+window.selectLed = id => { state.ledUi.id = id; state.ledUi.lastInteract = Date.now(); sendLed(true); };
+window.setRgbPreset = rgb => {
+  if (!isLedCustom(state.ledUi.id)) state.ledUi.id = 3;
+  state.ledUi.rgb = rgb.slice();
+  state.ledUi.lastInteract = Date.now();
+  updColorUi(); sendLed(false);
+};
+window.onOrdChange = () => {
+  cfg.ord = $('colorOrd').value;
+  state.ledUi.lastInteract = Date.now();
+  sendLed(false);
+};
+
+// ================= PRESETS =================
+const DEFAULT_PRESETS = [
+  { name: 'Chơi game (85%)', type: 'level', lvl: 85, source: 'custom', led: 3, b0: 80, b2: 74, rgb: [255, 42, 60] },
+  { name: 'Mát êm (AI)', type: 'mode', mode: 0x14, led: 1, b0: 50, b2: 50, rgb: [92, 0, 0] },
+  { name: 'Đóng băng (Turbo)', type: 'level', lvl: 100, source: 'turbo', led: 5, b0: 100, b2: 90, rgb: [0, 212, 255] }
+];
+let presets = [];
+
+function loadPresets() {
+  try {
+    const raw = localStorage.getItem('th28_presets_v2');
+    presets = raw ? JSON.parse(raw) : DEFAULT_PRESETS.slice();
+  } catch (_) { presets = DEFAULT_PRESETS.slice(); }
+  renderPresets();
+}
+function savePresets() {
+  try { localStorage.setItem('th28_presets_v2', JSON.stringify(presets)); } catch (_) {}
+  renderPresets();
+}
+function renderPresets() {
+  $('presetList').innerHTML = presets.map((p, i) =>
+    `<div class="preset-chip"><button class="p-apply" onclick="applyPreset(${i})">${escHtml(p.name)}</button><button class="p-del" onclick="delPreset(${i})" aria-label="Xóa">×</button></div>`
+  ).join('');
+}
+window.openPresetModal = () => {
+  $('presetNameInput').value = '';
+  $('presetModal').classList.add('show');
+  setTimeout(() => $('presetNameInput').focus(), 80);
+};
+window.closePresetModal = () => $('presetModal').classList.remove('show');
+window.confirmSavePreset = () => {
+  const name = $('presetNameInput').value.trim();
+  if (!name) { toast('Nhập tên preset trước nhé'); return; }
+  const a = state.actual;
+  presets.push({
+    name,
+    type: a.mode === 0x15 ? 'level' : 'mode',
+    mode: a.mode || 0x14,
+    lvl: a.lvl || 50,
+    source: state.inferred || 'custom',
+    led: state.ledUi.id,
+    b0: Number($('b0Slider').value),
+    b2: Number($('b2Slider').value),
+    rgb: state.ledUi.rgb.slice()
+  });
+  savePresets();
+  closePresetModal();
+  toast(`Đã lưu "${name}"`);
+};
+window.delPreset = i => { presets.splice(i, 1); savePresets(); };
+window.applyPreset = i => {
+  const p = presets[i]; if (!p) return;
+  log(`Áp dụng preset: ${p.name}`);
+  toast(`Preset: ${p.name}`);
+  if (p.type === 'level') reqLevel(p.lvl, p.source || 'custom');
+  else reqMode(p.mode);
+  if (p.led >= 1 && p.led <= 6) {
+    state.ledUi.id = p.led;
+    if (Array.isArray(p.rgb)) state.ledUi.rgb = p.rgb.slice();
+    $('b0Slider').value = clamp(p.b0 ?? 100, 0, 100);
+    $('b2Slider').value = clamp(p.b2 ?? 74, 0, 100);
+    updColorUi(); updLedUi();
+    setTimeout(() => sendLed(false), 350);
+  }
+};
+
+// ================= BẢNG SOI 22 BYTE B1 & SO SÁNH =================
+const B1_META = [
+  { idx:0,  st:'ok',  desc: () => 'Header khung gói (0x6A)' },
+  { idx:1,  st:'ok',  desc: () => 'Mã lệnh B1 (trạng thái)' },
+  { idx:2,  st:'ok',  desc: () => 'Device ID [0]' },
+  { idx:3,  st:'ok',  desc: () => 'Device ID [1]' },
+  { idx:4,  st:'ok',  desc: () => 'Device ID [2]' },
+  { idx:5,  st:'ok',  desc: () => 'Device ID [3]' },
+  { idx:6,  st:'ok',  desc: () => 'Device ID [4]' },
+  { idx:7,  st:'ok',  desc: () => 'Device ID [5]' },
+  { idx:8,  st:'ok',  desc: v => `Độ dài payload = ${v}B` },
+  { idx:9,  st:'ok',  desc: () => 'Echo version (0x01)' },
+  { idx:10, st:'ok',  desc: () => 'Echo seq từ TX' },
+  { idx:11, st:'ok',  desc: () => 'Echo timestamp cao' },
+  { idx:12, st:'ok',  desc: () => 'Echo timestamp thấp' },
+  { idx:13, st:'unk', desc: () => 'Chưa rõ (log thật 0x03)' },
+  { idx:14, st:'ok',  desc: v => `Nguồn: ${v === 1 ? 'BẬT' : v === 0 ? 'TẮT' : 'khác'}` },
+  { idx:15, st:'ok',  desc: v => `Chế độ: ${MODE_NAME[v] || 'khác'}` },
+  { idx:16, st:'ok',  desc: v => `Nhiệt độ: ${v - 64} °C` },
+  { idx:17, st:'ok',  desc: v => `Mức chạy: ${v}` },
+  { idx:18, st:'unc', desc: v => `Điện áp?: ${(v / 10).toFixed(1)} V` },
+  { idx:19, st:'unk', desc: () => 'Chưa rõ (log thật 0x00)' },
+  { idx:20, st:'ok',  desc: v => `Công suất: ${v} W` },
+  { idx:21, st:'ok',  desc: () => 'Checksum (0xFF−Σpl)' }
+];
+const ST_LABEL = { ok: ['hiểu','st-ok'], unc: ['chưa XN','st-unc'], unk: ['chưa rõ','st-unk'] };
+
+function initB1Table() {
+  $('b1Tbody').innerHTML = B1_META.map(m => {
+    const [txt, cls] = ST_LABEL[m.st];
+    return `<tr id="b1r_${m.idx}"><td class="mono">b${String(m.idx).padStart(2,'0')}</td><td class="mono" id="b1h_${m.idx}">--</td><td id="b1d_${m.idx}">--</td><td id="b1m_${m.idx}">${m.desc(0)}</td><td><span class="st ${cls}">${txt}</span></td></tr>`;
+  }).join('');
+}
+function renderB1Table() {
+  const cur = state.actual.b1, prev = state.actual.prevB1;
+  if (!cur) return;
+  $('rawB1').textContent = `B1 (${cur.length}B): ${toHex(cur)}`;
+  B1_META.forEach(m => {
+    const i = m.idx, v = cur[i];
+    const changed = prev && prev[i] !== v;
+    $('b1h_' + i).textContent = h2(v);
+    $('b1d_' + i).textContent = v;
+    $('b1m_' + i).textContent = m.desc(v) + (changed ? ` [${h2(prev[i])}→${h2(v)}]` : '');
+    $('b1r_' + i).classList.toggle('changed', !!changed);
+  });
+}
+window.snapB1 = key => {
+  if (!state.actual.b1) { toast('Chưa có gói B1 hợp lệ'); return; }
+  state.snaps[key] = new Uint8Array(state.actual.b1);
+  renderDiffBox();
+  log(`Đã chụp B1 [${key === 'c100' ? 'Mức 100' : 'Turbo'}]`);
+  toast(`Đã chụp ${key === 'c100' ? 'Mức 100' : 'Turbo'}`);
+};
+function renderDiffBox() {
+  const a = state.snaps.c100, b = state.snaps.turbo;
+  const fmt = (pkt, other) => {
+    if (!pkt) return '<span style="color:var(--dim)">chưa chụp</span>';
+    return Array.from(pkt).map((v, i) => {
+      const diff = other && other[i] !== v && !(i >= 10 && i <= 12) && i !== 21;
+      return diff ? `<span class="diff-hi">${h2(v)}</span>` : h2(v);
+    }).join(' ');
+  };
+  let summary = '';
+  if (a && b) {
+    const diffs = [];
+    for (let i = 0; i < 22; i++) {
+      if ((i >= 10 && i <= 12) || i === 21) continue;
+      if (a[i] !== b[i]) diffs.push(`b${i}: ${h2(a[i])} vs ${h2(b[i])}`);
+    }
+    summary = diffs.length
+      ? `<div style="margin-top:6px;color:#c2271c">Khác biệt: ${diffs.join(', ')}</div>`
+      : `<div style="margin-top:6px;color:#2c7a0c">Giống hệt nhau (trừ seq/ts/cs).</div>`;
+  }
+  $('diffBox').innerHTML = `<div><b>Mức 100:</b> ${fmt(a, b)}</div><div style="margin-top:4px"><b>Turbo  :</b> ${fmt(b, a)}</div>${summary}`;
+}
+window.copyDiff = () => {
+  const a = state.snaps.c100 ? toHex(state.snaps.c100) : '(chưa chụp)';
+  const b = state.snaps.turbo ? toHex(state.snaps.turbo) : '(chưa chụp)';
+  copyText(`B1 Custom 100: ${a}\nB1 Turbo     : ${b}`, 'Đã copy so sánh 100 vs Turbo');
+};
+
+// ================= BIỂU ĐỒ KÉP & CSV & CẢNH BÁO =================
+function drawChart() {
+  const cv = $('teleChart'), ctx = cv.getContext('2d');
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const cssW = cv.clientWidth || 320, cssH = 190;
+  if (cv.width !== Math.round(cssW * dpr) || cv.height !== Math.round(cssH * dpr)) {
+    cv.width = Math.round(cssW * dpr); cv.height = Math.round(cssH * dpr);
+  }
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, cssW, cssH);
+
+  const winSec = Number($('chartWin').value);
+  const now = Date.now();
+  const data = winSec > 0 ? state.history.filter(d => now - d.ts <= winSec * 1000) : state.history;
+  $('chartPts').textContent = `${data.length} mẫu`;
+
+  const pad = { l: 34, r: 34, t: 10, b: 18 };
+  const pw = cssW - pad.l - pad.r, ph = cssH - pad.t - pad.b;
+
+  ctx.strokeStyle = '#dfe2e6'; ctx.lineWidth = 1;
+  for (let i = 0; i <= 4; i++) {
+    const y = pad.t + (ph * i / 4);
+    ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(cssW - pad.r, y); ctx.stroke();
+  }
+  if (data.length < 2) {
+    ctx.fillStyle = '#8a9099'; ctx.font = '12px system-ui';
+    ctx.fillText('Chờ dữ liệu B1 để vẽ biểu đồ…', pad.l + 8, pad.t + ph / 2);
+    return;
+  }
+
+  const temps = data.map(d => d.temp), pwrs = data.map(d => d.pwrW);
+  const minT = Math.min(-20, Math.floor(Math.min(...temps) - 2));
+  const maxT = Math.max(25, Math.ceil(Math.max(...temps) + 2));
+  const maxW = Math.max(40, Math.ceil(Math.max(...pwrs) + 5));
+  const t0 = data[0].ts, tSpan = Math.max(1000, data[data.length - 1].ts - t0);
+  const xOf = ts => pad.l + ((ts - t0) / tSpan) * pw;
+  const yOfT = t => pad.t + (1 - (t - minT) / (maxT - minT)) * ph;
+  const yOfW = w => pad.t + (1 - w / maxW) * ph;
+
+  ctx.font = '10px monospace';
+  ctx.fillStyle = '#3aa512'; ctx.textAlign = 'right';
+  ctx.fillText(maxT + '°', pad.l - 4, pad.t + 8);
+  ctx.fillText(Math.round((maxT + minT) / 2) + '°', pad.l - 4, pad.t + ph / 2 + 3);
+  ctx.fillText(minT + '°', pad.l - 4, pad.t + ph);
+
+  ctx.fillStyle = '#3b82f6'; ctx.textAlign = 'left';
+  ctx.fillText(maxW + 'W', cssW - pad.r + 4, pad.t + 8);
+  ctx.fillText(Math.round(maxW / 2) + 'W', cssW - pad.r + 4, pad.t + ph / 2 + 3);
+  ctx.fillText('0W', cssW - pad.r + 4, pad.t + ph);
+
+  if ($('chkAlert').checked) {
+    ctx.save(); ctx.setLineDash([4, 4]); ctx.strokeStyle = 'rgba(255,42,60,.5)';
+    [Number($('thHot').value), Number($('thCold').value)].forEach(v => {
+      if (v >= minT && v <= maxT) {
+        const y = yOfT(v); ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(cssW - pad.r, y); ctx.stroke();
+      }
+    });
+    ctx.restore();
+  }
+
+  ctx.strokeStyle = '#3b82f6'; ctx.lineWidth = 2; ctx.beginPath();
+  data.forEach((d, i) => { const x = xOf(d.ts), y = yOfW(d.pwrW); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
+  ctx.stroke();
+
+  ctx.strokeStyle = '#3aa512'; ctx.lineWidth = 2.2; ctx.beginPath();
+  data.forEach((d, i) => { const x = xOf(d.ts), y = yOfT(d.temp); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
+  ctx.stroke();
+}
+
+window.resetStats = () => {
+  state.history = [];
+  Object.assign(state.stats, { minT: null, maxT: null, maxW: null, sumW: 0, cntW: 0 });
+  renderFromTruth(); drawChart();
+};
+
+function buildCsvString() {
+  const head = 'timestamp,power,mode,level,temp_c,power_w,b18_v_unconfirmed,inferred_flag,raw_b1_hex';
+  const body = state.csvRows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
+  return head + '\n' + body;
+}
+window.toggleRec = () => {
+  state.recording = !state.recording;
+  $('bRec').textContent = state.recording ? '■ Dừng ghi CSV' : '● Ghi CSV';
+  $('bRec').classList.toggle('pwr-off', state.recording);
+  log(state.recording ? 'Bắt đầu ghi CSV' : `Dừng ghi (${state.csvRows.length} mẫu)`);
+};
+window.clearRec = () => { state.csvRows = []; $('bCsv').textContent = 'Xuất CSV (0)'; toast('Đã xóa log CSV'); };
+window.copyCsv = () => {
+  if (!state.csvRows.length) { toast('Chưa có mẫu CSV'); return; }
+  copyText(buildCsvString(), `Đã copy ${state.csvRows.length} dòng CSV`);
+};
+window.exportCsv = () => {
+  if (!state.csvRows.length) { toast('Chưa có mẫu CSV'); return; }
+  const blob = new Blob([buildCsvString()], { type: 'text/csv;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = `th28_log_${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.csv`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2500);
+};
+
+function checkTempAlert(temp) {
+  if (!$('chkAlert').checked || Date.now() < state.alertMutedUntil) {
+    $('alertBar').classList.remove('show'); return;
+  }
+  const hot = Number($('thHot').value), cold = Number($('thCold').value);
+  let msg = '';
+  if (!Number.isNaN(hot) && temp > hot) msg = `CẢNH BÁO NÓNG: ${temp}°C > ${hot}°C`;
+  else if (!Number.isNaN(cold) && temp < cold) msg = `CẢNH BÁO LẠNH (đọng sương): ${temp}°C < ${cold}°C`;
+
+  if (msg) {
+    $('alertTxt').textContent = msg;
+    $('alertBar').classList.add('show');
+    if ($('chkBeep').checked && Date.now() - state.lastBeepAt > 4000) {
+      state.lastBeepAt = Date.now();
+      playBeep();
+      if (navigator.vibrate) navigator.vibrate([180, 90, 180]);
+    }
+  } else {
+    $('alertBar').classList.remove('show');
+  }
+}
+window.ackAlert = () => { state.alertMutedUntil = Date.now() + 60000; $('alertBar').classList.remove('show'); };
+window.testBeep = () => { playBeep(); if (navigator.vibrate) navigator.vibrate([120, 60, 120]); toast('Đã test bíp / rung'); };
+function playBeep() {
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    const ctx = new AC(), osc = ctx.createOscillator(), g = ctx.createGain();
+    osc.type = 'sine'; osc.frequency.value = 880; g.gain.value = 0.12;
+    osc.connect(g); g.connect(ctx.destination);
+    osc.start(); osc.stop(ctx.currentTime + 0.18);
+  } catch (_) {}
+}
+
+// ================= CHẾ ĐỘ XEM THỬ GIAO DIỆN =================
+function buildDemoB1(s) {
+  const ts = Date.now() & 0xFFFF;
+  const pl = [0x01, s & 0xFF, (ts >> 8) & 0xFF, ts & 0xFF, 0x03,
+    demoSim.pwr ? 1 : 0, demoSim.mode & 0xFF, clamp(Math.round(demoSim.temp + 64), 0, 255),
+    demoSim.lvl & 0xFF, demoSim.b18 & 0xFF, 0x00, demoSim.pwrW & 0xFF];
+  const cs = (0xFF - pl.reduce((a, b) => (a + b) & 0xFF, 0)) & 0xFF;
+  return new Uint8Array([0x6A, 0xB1, ...cfg.devId, pl.length, ...pl, cs]);
+}
+function buildDemoB9(s) {
+  const ts = Date.now() & 0xFFFF;
+  const c = ordCol(demoSim.rgb, cfg.ord);
+  const pl = [0x01, s & 0xFF, (ts >> 8) & 0xFF, ts & 0xFF, demoSim.b0 & 0xFF, demoSim.led & 0xFF, demoSim.b2 & 0xFF, c[0], c[1], c[2]];
+  const cs = (0xFF - pl.reduce((a, b) => (a + b) & 0xFF, 0)) & 0xFF;
+  return new Uint8Array([0x6A, 0xB9, ...cfg.devId, pl.length, ...pl, cs]);
+}
+function handleDemoTx(pkt) {
+  const cmd = pkt[1], s = pkt[10], extra = pkt.slice(13, pkt.length - 1);
+  if (cmd === 0xB1) {
+    setTimeout(() => onRxBytes(buildDemoB1(s)), 45);
+  } else if (cmd === 0xB9) {
+    setTimeout(() => onRxBytes(buildDemoB9(s)), 45);
+  } else if (cmd === 0xB4) {
+    demoSim.pwr = extra[0] === 1;
+    setTimeout(() => onRxBytes(buildDemoB1(s)), 70);
+  } else if (cmd === 0xB5) {
+    demoSim.mode = extra[0];
+    setTimeout(() => onRxBytes(buildDemoB1(s)), 70);
+  } else if (cmd === 0xB6) {
+    demoSim.lvl = clamp(extra[0], 0, 100);
+    setTimeout(() => onRxBytes(buildDemoB1(s)), 70);
+  } else if (cmd === 0xB7) {
+    demoSim.b0 = clamp(extra[0] ?? 100, 0, 100);
+    demoSim.led = clamp(extra[1] ?? 1, 1, 6);
+    demoSim.b2 = clamp(extra[2] ?? 74, 0, 100);
+    if (extra.length >= 6 && isLedCustom(demoSim.led)) {
+      demoSim.rgb = unOrdCol([extra[3], extra[4], extra[5]], cfg.ord);
+    }
+    setTimeout(() => onRxBytes(buildDemoB9(s)), 65);
+  }
+}
+function stepDemoPhysics() {
+  if (!state.demo) return;
+  if (!demoSim.pwr) { demoSim.targetTemp = 27; demoSim.pwrW = 0; demoSim.b18 = 122; }
+  else {
+    const map = { 0x11: [8, 12], 0x12: [1, 19], 0x13: [-6, 28], 0x14: [-2, 22] };
+    if (demoSim.mode === 0x15) {
+      const f = demoSim.lvl / 100;
+      demoSim.targetTemp = 16 - f * 24;
+      demoSim.pwrW = Math.round(6 + f * 30 + (Math.random() - 0.5) * 2);
+    } else {
+      const [tt, ww] = map[demoSim.mode] || [0, 18];
+      demoSim.targetTemp = tt;
+      demoSim.pwrW = Math.max(0, Math.round(ww + (Math.random() - 0.5) * 2));
+    }
+    demoSim.b18 = 118 + Math.round((Math.random() - 0.5) * 2);
+  }
+  demoSim.temp += (demoSim.targetTemp - demoSim.temp) * 0.22;
+}
+window.toggleDemo = () => {
+  if (state.demo) {
+    stopDemo();
+    toast('Đã tắt chế độ xem thử');
+    return;
+  }
+  if (state.connected && state.transport !== 'demo') disconnectBle();
+  state.demo = true;
+  state.transport = 'demo';
+  state.connected = true;
+  $('demoPill').style.display = 'inline-block';
+  $('bDemoBtn').textContent = 'Tắt xem thử giao diện';
+  $('bDemoBtn').classList.add('pwr-off');
+  $('bDemoTop').textContent = 'Tắt';
+  $('bDemoTop').classList.add('active');
+  setConnUi('Đang xem thử', 'demo', true);
+  refreshTransportBadge();
+  log('Bật chế độ Xem thử giao diện');
+  clearInterval(demoSim.timer);
+  demoSim.timer = setInterval(stepDemoPhysics, 850);
+  startPoll();
+  toast('Đang xem thử giao diện Piva');
+};
+function stopDemo() {
+  state.demo = false;
+  clearInterval(demoSim.timer); demoSim.timer = null;
+  stopPoll(); stopRamp(); clearPending();
+  state.connected = false;
+  state.transport = 'none';
+  txQueue.length = 0; rxBuf = [];
+  $('demoPill').style.display = 'none';
+  $('bDemoBtn').textContent = 'Xem thử giao diện';
+  $('bDemoBtn').classList.remove('pwr-off');
+  $('bDemoTop').textContent = 'Thử';
+  $('bDemoTop').classList.remove('active');
+  setConnUi('Chưa kết nối', '', false);
+  refreshTransportBadge();
+}
+
+// ================= KẾT NỐI BLE =================
+function setConnUi(txt, dotCls, isConn) {
+  $('badgeTxt').textContent = txt;
+  $('connDot').className = 'dot' + (dotCls ? ' ' + dotCls : '');
+  $('bConnTop').textContent = isConn && !state.demo ? 'Ngắt' : 'Kết nối';
+  $('bConnTop').classList.toggle('disc', isConn && !state.demo);
+}
+
+function startPoll() {
+  stopPoll();
+  if (!$('chkPoll').checked || (!state.connected && !state.demo)) return;
+  enqueueCmd(cfg.pollCmdB1, cfg.pollExtB1, { quiet: true }).catch(() => {});
+  enqueueCmd(cfg.pollCmdB9, cfg.pollExtB9, { quiet: true }).catch(() => {});
+  pollTimer = setInterval(() => {
+    if ((!state.connected && !state.demo) || !$('chkPoll').checked) return;
+    if (pollTog) enqueueCmd(cfg.pollCmdB9, cfg.pollExtB9, { quiet: true }).catch(() => {});
+    else enqueueCmd(cfg.pollCmdB1, cfg.pollExtB1, { quiet: true }).catch(() => {});
+    pollTog = !pollTog;
+  }, 850);
+}
+function stopPoll() { if (pollTimer) { clearInterval(pollTimer); pollTimer = null; } }
+window.onPollToggle = () => $('chkPoll').checked ? startPoll() : stopPoll();
+
+async function connectCustomBridge() {
+  const nb = window.KiriNativeBridge;
+  state.transport = 'custom';
+  setConnUi('Đang quét…', 'warn', false);
+  const res = await nb.connect({
+    service: cfg.svc, writeChar: cfg.wrt, notifyChar: cfg.ntf, scanAll: cfg.scanAll,
+    onNotify: data => onRxBytes(toUint8Array(data)),
+    onDisconnect: () => onUnexpectedDisconnect()
+  });
+  state.connected = true;
+  rxBuf = []; reconnAttempts = 0;
+  setConnUi('Đã kết nối', 'on', true);
+  log('Kết nối Native Bridge OK: ' + (res?.name || 'TH28 Pro Max'));
+  startPoll();
+}
+
+async function cleanupCapListeners() {
+  while (capListeners.length) {
+    const l = capListeners.pop();
+    try { await l?.remove?.(); } catch (_) {}
+  }
+}
+
+async function connectCapacitorBle() {
+  const ble = window.Capacitor.Plugins.BluetoothLe;
+  const svc = cfg.svc.toLowerCase();
+  const ntf = cfg.ntf.toLowerCase();
+  state.transport = 'capacitor';
+  setConnUi('Khởi tạo BLE…', 'warn', false);
+  await ble.initialize({ androidNeverForLocation: true });
+
+  const reqOpts = cfg.scanAll
+    ? { optionalServices: [svc] }
+    : { services: [svc], optionalServices: [svc] };
+  setConnUi('Đang quét…', 'warn', false);
+  const dev = await ble.requestDevice(reqOpts);
+  if (!dev || !dev.deviceId) throw new Error('Chưa chọn thiết bị');
+  capDeviceId = dev.deviceId;
+
+  await cleanupCapListeners();
+  if (typeof ble.addListener === 'function') {
+    const dl = await ble.addListener(`disconnected|${capDeviceId}`, () => onUnexpectedDisconnect());
+    capListeners.push(dl);
+    const nl = await ble.addListener(`notification|${capDeviceId}|${svc}|${ntf}`, ev => {
+      onRxBytes(toUint8Array(ev?.value ?? ev));
+    });
+    capListeners.push(nl);
+  }
+
+  setConnUi('Đang ghép…', 'warn', false);
+  await ble.connect({ deviceId: capDeviceId, timeout: 12000 });
+  try {
+    await ble.startNotifications({ deviceId: capDeviceId, service: svc, characteristic: ntf });
+  } catch (e) {
+    await ble.startNotifications({ deviceId: capDeviceId, service: svc, characteristic: ntf }, val => onRxBytes(toUint8Array(val)));
+  }
+
+  state.connected = true;
+  rxBuf = []; reconnAttempts = 0;
+  setConnUi('Đã kết nối', 'on', true);
+  log(`Kết nối Capacitor BLE OK: ${dev.name || capDeviceId}`);
+  startPoll();
+}
+
+async function attachWebGatt(device) {
+  const srv = await device.gatt.connect();
+  const svc = await srv.getPrimaryService(cfg.svc);
+  wChar = await svc.getCharacteristic(cfg.wrt);
+  nChar = await svc.getCharacteristic(cfg.ntf);
+  nChar.removeEventListener('characteristicvaluechanged', onWebNotify);
+  await nChar.startNotifications();
+  nChar.addEventListener('characteristicvaluechanged', onWebNotify);
+  state.connected = true;
+  state.transport = 'web';
+  rxBuf = []; reconnAttempts = 0;
+  setConnUi('Đã kết nối', 'on', true);
+  log('Kết nối Web BLE OK: ' + (device.name || 'TH28 Pro Max'));
+  startPoll();
+}
+function onWebNotify(ev) { onRxBytes(toUint8Array(ev.target.value)); }
+
+async function connectWebBle() {
+  if (!navigator.bluetooth) throw new Error('Không hỗ trợ Web Bluetooth — cài APK hoặc mở trên Chrome HTTPS');
+  setConnUi('Đang quét…', 'warn', false);
+  const reqOpts = cfg.scanAll
+    ? { acceptAllDevices: true, optionalServices: [cfg.svc] }
+    : { filters: [{ services: [cfg.svc] }], optionalServices: [cfg.svc] };
+  webDev = await navigator.bluetooth.requestDevice(reqOpts);
+  webDev.removeEventListener('gattserverdisconnected', onUnexpectedDisconnect);
+  webDev.addEventListener('gattserverdisconnected', onUnexpectedDisconnect);
+  await attachWebGatt(webDev);
+}
+
+function scheduleReconnect() {
+  if (userDisconnected || !cfg.autoReconn || state.demo) return;
+  const delays = [1500, 3000, 5000, 8000, 12000];
+  if (reconnAttempts >= delays.length) {
+    setConnUi('Mất kết nối', 'err', false);
+    log('Hết lượt tự kết nối lại — bấm Kết nối để chọn lại thiết bị.');
+    return;
+  }
+  const wait = delays[reconnAttempts++];
+  setConnUi(`Kết nối lại (${reconnAttempts}/${delays.length})…`, 'warn', false);
+  log(`Thử tự kết nối lại sau ${wait / 1000}s…`);
+  clearTimeout(reconnTimer);
+  reconnTimer = setTimeout(async () => {
+    try {
+      if (state.transport === 'web' && webDev) await attachWebGatt(webDev);
+      else if (state.transport === 'capacitor' && capDeviceId) {
+        const ble = window.Capacitor.Plugins.BluetoothLe;
+        await ble.connect({ deviceId: capDeviceId, timeout: 12000 });
+        await ble.startNotifications({ deviceId: capDeviceId, service: cfg.svc.toLowerCase(), characteristic: cfg.ntf.toLowerCase() });
+        state.connected = true; rxBuf = []; reconnAttempts = 0;
+        setConnUi('Đã kết nối', 'on', true);
+        startPoll();
+      } else if (state.transport === 'custom' && window.KiriNativeBridge?.reconnect) {
+        await window.KiriNativeBridge.reconnect();
+        state.connected = true; rxBuf = []; reconnAttempts = 0;
+        setConnUi('Đã kết nối', 'on', true);
+        startPoll();
+      }
+    } catch (e) {
+      log('Tự kết nối lại lỗi: ' + (e.message || e));
+      scheduleReconnect();
+    }
+  }, wait);
+}
+
+function onUnexpectedDisconnect() {
+  stopPoll(); stopRamp(); clearPending();
+  state.connected = false; wChar = null; nChar = null; txQueue.length = 0;
+  if (userDisconnected) {
+    setConnUi('Đã ngắt', '', false);
+    log('Đã ngắt kết nối.');
+  } else {
+    log('Rớt kết nối BLE ngoài ý muốn!');
+    scheduleReconnect();
+  }
+}
+
+async function disconnectBle() {
+  userDisconnected = true; clearTimeout(reconnTimer);
+  stopPoll(); stopRamp(); clearPending();
+  try {
+    if (state.transport === 'custom') await window.KiriNativeBridge?.disconnect?.();
+    else if (state.transport === 'capacitor' && capDeviceId) {
+      await cleanupCapListeners();
+      await window.Capacitor.Plugins.BluetoothLe.disconnect({ deviceId: capDeviceId });
+    } else if (webDev?.gatt?.connected) {
+      webDev.gatt.disconnect();
+    }
+  } catch (_) {}
+  state.connected = false; wChar = null; nChar = null; txQueue.length = 0;
+  setConnUi('Đã ngắt', '', false);
+  log('Đã ngắt kết nối theo yêu cầu.');
+}
+
+window.onConnectClick = async () => {
+  if (state.demo) stopDemo();
+  if (state.connected) { await disconnectBle(); return; }
+  userDisconnected = false; clearTimeout(reconnTimer);
+  const info = detectTransportLabel();
+  try {
+    if (info.type === 'custom') await connectCustomBridge();
+    else if (info.type === 'capacitor') await connectCapacitorBle();
+    else if (info.type === 'web') await connectWebBle();
+    else throw new Error('Chưa có BLE Bridge — mở bằng APK Android hoặc Chrome HTTPS');
+    toast('Kết nối sò lạnh thành công!');
+  } catch (e) {
+    setConnUi('Lỗi kết nối', 'err', false);
+    log('LỖI KẾT NỐI: ' + (e.message || e));
+    toast('Lỗi: ' + (e.message || e));
+  }
+};
+
+// ================= LƯU / KHÔI PHỤC CẤU HÌNH TX & LOG =================
+function applyCfgToForm() {
+  $('txWriteMode').value = cfg.txWriteMode;
+  $('chkAutoReconn').checked = !!cfg.autoReconn;
+  $('chkScanAll').checked = !!cfg.scanAll;
+  $('chkRamp').checked = !!cfg.ramp;
+  $('chkAlert').checked = !!cfg.alert;
+  $('chkBeep').checked = !!cfg.beep;
+  $('thHot').value = cfg.thHot;
+  $('thCold').value = cfg.thCold;
+  $('colorOrd').value = cfg.ord;
+  $('cfgDevId').value = toHex(cfg.devId);
+  $('cfgSvc').value = cfg.svc;
+  $('cfgWrt').value = cfg.wrt;
+  $('cfgNtf').value = cfg.ntf;
+  $('txCfgB1').value = h2(cfg.pollCmdB1) + (cfg.pollExtB1.length ? ' ' + toHex(cfg.pollExtB1) : '');
+  $('txCfgB9').value = h2(cfg.pollCmdB9) + (cfg.pollExtB9.length ? ' ' + toHex(cfg.pollExtB9) : '');
+}
+function parsePollField(str, defCmd) {
+  const bytes = parseHex(str);
+  if (!bytes.length) return { cmd: defCmd, ext: [] };
+  return { cmd: bytes[0], ext: bytes.slice(1) };
+}
+window.saveTxConfig = () => {
+  try {
+    const devId = parseHex($('cfgDevId').value);
+    if (devId.length !== 6) throw new Error('DEV_ID phải đúng 6 byte hex');
+    const b1 = parsePollField($('txCfgB1').value, 0xB1);
+    const b9 = parsePollField($('txCfgB9').value, 0xB9);
+    cfg.devId = devId;
+    cfg.svc = $('cfgSvc').value.trim() || DEFAULT_CFG.svc;
+    cfg.wrt = $('cfgWrt').value.trim() || DEFAULT_CFG.wrt;
+    cfg.ntf = $('cfgNtf').value.trim() || DEFAULT_CFG.ntf;
+    cfg.pollCmdB1 = b1.cmd; cfg.pollExtB1 = b1.ext;
+    cfg.pollCmdB9 = b9.cmd; cfg.pollExtB9 = b9.ext;
+    cfg.txWriteMode = $('txWriteMode').value;
+    saveCfg();
+    log(`Đã lưu cấu hình TX (mode=${cfg.txWriteMode}, DEV_ID=${toHex(cfg.devId)})`);
+    toast('Đã lưu cấu hình TX');
+  } catch (e) { toast(e.message); log('LỖI LƯU TX: ' + e.message); }
+};
+window.resetTxConfig = () => {
+  Object.assign(cfg, DEFAULT_CFG, { devId: DEFAULT_CFG.devId.slice(), pollExtB1: [], pollExtB9: [] });
+  applyCfgToForm(); saveCfg();
+  log('Đã khôi phục cấu hình mặc định Kiri TH28 Pro Max');
+  toast('Đã khôi phục mặc định');
+};
+
+window.sendCustomHex = () => {
+  try {
+    const cmd = parseInt($('cCmd').value.trim(), 16);
+    if (Number.isNaN(cmd)) throw new Error('CMD không hợp lệ');
+    enqueueCmd(cmd, parseHex($('cExt').value), { priority: true });
+    toast(`Đã gửi 0x${h2(cmd)}`);
+  } catch (e) { log('LỖI: ' + e.message); toast(e.message); }
+};
+
+function copyText(txt, msg) {
+  if (navigator.clipboard?.writeText) {
+    navigator.clipboard.writeText(txt).then(() => { toast(msg); log(msg); }).catch(() => fallbackCopy(txt, msg));
+  } else {
+    fallbackCopy(txt, msg);
+  }
+}
+function fallbackCopy(txt, msg) {
+  const ta = document.createElement('textarea');
+  ta.value = txt; ta.style.position = 'fixed'; ta.style.opacity = '0';
+  document.body.appendChild(ta); ta.select();
+  try { document.execCommand('copy'); toast(msg); log(msg); } catch (_) { toast('Không copy được'); }
+  ta.remove();
+}
+
+function log(s) {
+  const t = new Date().toTimeString().slice(0, 8), el = $('log');
+  el.textContent = `[${t}] ${s}\n` + el.textContent.slice(0, 6500);
+}
+function updateMetaStrip() {
+  $('stOk').textContent = state.stats.ok;
+  $('stBad').textContent = state.stats.badCs;
+  $('stFrag').textContent = state.stats.frag;
+  $('stQ').textContent = txQueue.length;
+}
+setInterval(() => {
+  if (!state.actual.lastB1At) return;
+  const sec = Math.floor((Date.now() - state.actual.lastB1At) / 1000);
+  $('stAge').textContent = sec + 's';
+  $('heroAge').textContent = `B1: ${sec}s trước`;
+}, 1000);
+
+function loadCfg() {
+  try {
+    const old = JSON.parse(localStorage.getItem('th28_cfg_v2') || '{}');
+    const cur = JSON.parse(localStorage.getItem('th28_cfg_v3') || '{}');
+    const s = { ...old, ...cur };
+    if (s.led >= 1 && s.led <= 6) state.ledUi.id = s.led;
+    if (Array.isArray(s.rgb) && s.rgb.length === 3) state.ledUi.rgb = s.rgb.map(v => clamp(v, 0, 255));
+    if (s.b0 !== undefined) $('b0Slider').value = clamp(s.b0, 0, 100);
+    if (s.b2 !== undefined) $('b2Slider').value = clamp(s.b2, 0, 100);
+    if (['RGB', 'GRB', 'BGR', 'RBG'].includes(s.ord)) cfg.ord = s.ord;
+    if (typeof s.ramp === 'boolean') cfg.ramp = s.ramp;
+    if (typeof s.autoReconn === 'boolean') cfg.autoReconn = s.autoReconn;
+    if (typeof s.scanAll === 'boolean') cfg.scanAll = s.scanAll;
+    if (typeof s.alert === 'boolean') cfg.alert = s.alert;
+    if (s.thHot !== undefined) cfg.thHot = s.thHot;
+    if (s.thCold !== undefined) cfg.thCold = s.thCold;
+    if (typeof s.beep === 'boolean') cfg.beep = s.beep;
+    if (['writeWithoutResponse', 'writeWithResponse', 'auto'].includes(s.txWriteMode)) cfg.txWriteMode = s.txWriteMode;
+    if (typeof s.svc === 'string' && s.svc) cfg.svc = s.svc;
+    if (typeof s.wrt === 'string' && s.wrt) cfg.wrt = s.wrt;
+    if (typeof s.ntf === 'string' && s.ntf) cfg.ntf = s.ntf;
+    if (Array.isArray(s.devId) && s.devId.length === 6) cfg.devId = s.devId;
+    if (typeof s.pollCmdB1 === 'number') cfg.pollCmdB1 = s.pollCmdB1;
+    if (Array.isArray(s.pollExtB1)) cfg.pollExtB1 = s.pollExtB1;
+    if (typeof s.pollCmdB9 === 'number') cfg.pollCmdB9 = s.pollCmdB9;
+    if (Array.isArray(s.pollExtB9)) cfg.pollExtB9 = s.pollExtB9;
+  } catch (_) {}
+  applyCfgToForm();
+}
+window.saveCfg = () => {
+  try {
+    cfg.txWriteMode = $('txWriteMode').value;
+    cfg.ord = $('colorOrd').value;
+    cfg.ramp = $('chkRamp').checked;
+    cfg.autoReconn = $('chkAutoReconn').checked;
+    cfg.scanAll = $('chkScanAll').checked;
+    cfg.alert = $('chkAlert').checked;
+    cfg.thHot = Number($('thHot').value);
+    cfg.thCold = Number($('thCold').value);
+    cfg.beep = $('chkBeep').checked;
+    localStorage.setItem('th28_cfg_v3', JSON.stringify({
+      ...cfg,
+      led: state.ledUi.id,
+      rgb: state.ledUi.rgb,
+      b0: Number($('b0Slider').value),
+      b2: Number($('b2Slider').value)
+    }));
+  } catch (_) {}
+};
+
+let deferredPrompt = null;
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault(); deferredPrompt = e;
+  $('bInstall').style.display = 'block';
+});
+window.installPwa = async () => {
+  if (!deferredPrompt) return;
+  deferredPrompt.prompt();
+  await deferredPrompt.userChoice;
+  deferredPrompt = null; $('bInstall').style.display = 'none';
+};
+const isCapacitorNative = !!(window.Capacitor?.isNativePlatform?.());
+if (!isCapacitorNative && 'serviceWorker' in navigator && /^https?:/.test(location.protocol) && !location.hostname.includes('localhost')) {
+  navigator.serviceWorker.register('./sw.js').then(() => log('PWA offline sẵn sàng')).catch(() => {});
+}
+
+// ================= v5.1: LỚP ĐỒNG BỘ GIAO DIỆN PIVA =================
+let lastB0On = 100;
+window.toggleTurbo = () => {
+  const a = state.actual;
+  if (a.hasB1 && a.pwr && a.mode === 0x15 && a.lvl === 100) reqLevel(0, 'ai');
+  else reqLevel(100, 'turbo');
+};
+window.toggleLedPower = () => {
+  if (!state.connected && !state.demo) { toast('Hãy bấm Kết nối trước nhé'); return; }
+  const s = $('b0Slider'), cur = clamp(s.value, 0, 100);
+  if (cur > 0) { lastB0On = cur; s.value = 0; } else { s.value = lastB0On || 100; }
+  state.ledUi.lastInteract = Date.now();
+  sendLed(false);
+};
+window.toggleAlertCard = () => {
+  $('chkAlert').checked = !$('chkAlert').checked;
+  saveCfg(); syncPivaCards();
+  if (typeof drawChart === 'function' && curTab === 'chart') drawChart();
+};
+window.toggleAutoReconnCard = () => {
+  $('chkAutoReconn').checked = !$('chkAutoReconn').checked;
+  saveCfg(); syncPivaCards();
+  toast($('chkAutoReconn').checked ? 'Đã bật tự kết nối lại' : 'Đã tắt tự kết nối lại');
+};
+function syncPivaCards() {
+  const a = state.actual, st = state.stats;
+  const id = state.ledUi.id, b0 = clamp($('b0Slider').value, 0, 100);
+  const ledDesc = b0 === 0
+    ? 'Đã tắt đèn (độ sáng 0)'
+    : `LED ${id} · ${isLedCustom(id) ? rgbHex(state.ledUi.rgb) : 'hiệu ứng nhiều màu'}`;
+  $('ledCardSub').textContent = ledDesc;
+  if ($('ledHeroCap')) $('ledHeroCap').textContent = ledDesc;
+  $('ledSwitch').classList.toggle('is-on', b0 > 0);
+  if ($('ledMasterSwitch')) $('ledMasterSwitch').classList.toggle('is-on', b0 > 0);
+
+  const on = $('chkAlert').checked;
+  $('alertSwitch').classList.toggle('is-on', on);
+  $('alertCardSub').textContent = on ? `Nóng > ${$('thHot').value}° · Lạnh < ${$('thCold').value}°` : 'Đang tắt';
+
+  const autoR = $('chkAutoReconn').checked;
+  if ($('reconnCardSwitch')) $('reconnCardSwitch').classList.toggle('is-on', autoR);
+  if ($('reconnCardSub')) $('reconnCardSub').textContent = autoR ? 'Đang bật tự nối lại · TX' : 'Đang tắt tự nối lại · TX';
+
+  $('heroMinT').textContent = (st.minT !== null && st.minT !== undefined) ? `${st.minT}°C` : '--';
+  const is100 = a.hasB1 && a.pwr && a.mode === 0x15 && a.lvl === 100;
+  $('turboSub').textContent = is100 ? 'Đang chạy tối đa 100%' : 'Siêu tốc 100% · bật nhanh';
+  if ($('turboSwitch')) $('turboSwitch').classList.toggle('is-on', is100);
+
+  const isRb = LED_PRESETS.includes(id) && b0 > 0 && (!a.hasB1 || a.pwr);
+  if ($('coolerSvg')) $('coolerSvg').classList.toggle('rb', isRb);
+  if ($('ledCoolerSvg')) $('ledCoolerSvg').classList.toggle('rb', LED_PRESETS.includes(id) && b0 > 0);
+}
+{
+  const _rft = renderFromTruth;
+  renderFromTruth = function () { _rft.apply(this, arguments); syncPivaCards(); };
+  const _amb = applyAmbientLedTheme;
+  applyAmbientLedTheme = function () { _amb.apply(this, arguments); syncPivaCards(); };
+  const _save = window.saveCfg;
+  window.saveCfg = function () { _save.apply(this, arguments); syncPivaCards(); };
+}
+
+// Khởi tạo
+buildRainbowRing('rainbowRing');
+buildRainbowRing('ledRainbowRing');
+buildFanBlades('fanBlades');
+buildFanBlades('ledFanBlades');
+initB1Table();
+buildLedButtons();
+loadCfg();
+loadPresets();
+refreshTransportBadge();
+paintRange($('lvlSlider'));
+updColorUi();
+updLedUi();
+renderFromTruth();
+showTab('ctrl');
+syncPivaCards();
+log('Khởi động Kiri TH28 Pro Max (Piva UI v5.1 - [XuanKhanh]) — DEV_ID: ' + toHex(cfg.devId));
+</script>
+</body>
+</html>
 
