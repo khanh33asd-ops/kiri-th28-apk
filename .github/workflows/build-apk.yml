@@ -85,17 +85,18 @@ jobs:
               }
             }
             if (!xml.includes("KiriKeepAliveService")) {
-              const svc = `
-        <service
-            android:name="com.khanh33asd.kirith28ble.KiriKeepAliveService"
-            android:enabled="true"
-            android:exported="false"
-            android:stopWithTask="false"
-            android:foregroundServiceType="connectedDevice" />
-        <receiver
-            android:name="com.khanh33asd.kirith28ble.TimerAlarmReceiver"
-            android:exported="false" />`;
-              xml = xml.replace("</application>", svc + "\n    </application>");
+                            const svc = [
+                "        <service",
+                "            android:name=\"com.khanh33asd.kirith28ble.KiriKeepAliveService\"",
+                "            android:enabled=\"true\"",
+                "            android:exported=\"false\"",
+                "            android:stopWithTask=\"false\"",
+                "            android:foregroundServiceType=\"connectedDevice\" />",
+                "        <receiver",
+                "            android:name=\"com.khanh33asd.kirith28ble.TimerAlarmReceiver\"",
+                "            android:exported=\"false\" />"
+              ].join("\n");
+
             }
             fs.writeFileSync(p, xml, "utf8");
           '
