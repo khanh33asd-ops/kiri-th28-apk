@@ -2,7 +2,7 @@
    KIRI TH28 PRO MAX — led.js (v1.0.3 · [XuanKhanh])
    Điều khiển đèn LED RGB, vòng màu 60fps, mở khóa chế độ ẩn 00 / 07,
    3 màn Hybrid Show & bàn giao chạy cứng trên chip sò khi ẩn App.
-   ===================================================================== */
+   ==================================================================== */
 
 const MODE_LED_RGB = {
   0x11: [34, 197, 94],
