@@ -1,12 +1,11 @@
 /* =====================================================================
    KIRI TH28 PRO MAX — core.js (v1.0.3 · [XuanKhanh])
    Cấu hình, tiện ích, giao diện, vận hành lạnh, Soft Stop,
-   Hẹn giờ tắt bền bỉ (localStorage + Web Worker + xác nhận B1),
+   Hẹn giờ tắt bền bỉ (localStorage + Web Worker + xác nhận B1 + Native hook),
    Preset, bảng B1, biểu đồ, 4 lớp bảo vệ, phiên chơi & khởi tạo app.
    ===================================================================== */
 
 const APP_VERSION = '1.0.3';
-
 
 const DEFAULT_CFG = {
   svc: '6e400001-b5a3-f393-e0a9-e50e24dcca9e',
@@ -17,7 +16,7 @@ const DEFAULT_CFG = {
   pollCmdB1: 0xB1, pollExtB1: [],
   pollCmdB9: 0xB9, pollExtB9: [],
   ord: 'RGB', ramp: true, autoReconn: true, scanAll: true,
-  modeLedSync: true, theme: 'auto', lang: 'vi',
+  modeLedSync: true, bgLedShow: true, theme: 'auto', lang: 'vi',
   alert: false, thHot: 20, thCold: -15, beep: true,
   voltGuard: true, voltAutoDrop: false,
   softStop: true, fanGuard: true, fanAutoCut: true,
@@ -41,6 +40,31 @@ const escHtml = s => String(s).replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;
 
 window.haptic = (ms = 12) => { try { if (navigator.vibrate) navigator.vibrate(ms); } catch (_) {} };
 
+// ================= HOOK NATIVE ANDROID (AN TOÀN KHI KHÔNG CÓ) =================
+function nativeScheduleSleepTimer(endAtMs, mins) {
+  try {
+    if (typeof window.KiriAndroid?.scheduleSleepTimer === 'function') {
+      window.KiriAndroid.scheduleSleepTimer(Number(endAtMs), Number(mins || 0));
+    }
+  } catch (_) {}
+}
+function nativeCancelSleepTimer() {
+  try {
+    if (typeof window.KiriAndroid?.cancelSleepTimer === 'function') {
+      window.KiriAndroid.cancelSleepTimer();
+    }
+  } catch (_) {}
+}
+function nativeConsumeTimerFired() {
+  try {
+    const fn = window.KiriAndroid?.consumeTimerFired;
+    if (typeof fn !== 'function') return null;
+    const raw = fn.call(window.KiriAndroid);
+    if (!raw) return null;
+    return typeof raw === 'string' ? JSON.parse(raw) : raw;
+  } catch (_) { return null; }
+}
+
 // ================= THEME (SÁNG / TỐI / THEO HỆ THỐNG) =================
 const sysDarkMq = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
 function isDarkActive() {
@@ -50,9 +74,13 @@ function applyTheme() {
   const dark = isDarkActive();
   document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
   document.querySelectorAll('#themeSeg button').forEach(b => b.classList.toggle('active', b.dataset.themeOpt === cfg.theme));
-  const lbl = cfg.theme === 'light' ? 'Sáng' : cfg.theme === 'dark' ? 'Tối' : `Hệ thống (${dark ? 'Tối' : 'Sáng'})`;
+  const lbl = cfg.theme === 'light'
+    ? t('thLight')
+    : cfg.theme === 'dark'
+      ? t('thDark')
+      : t('thAutoBadge', { mode: dark ? t('thDark') : t('thLight') });
   if ($('themeNowBadge')) $('themeNowBadge').textContent = lbl;
-  paintRange($('lvlSlider')); paintRange($('b0Slider')); paintRange($('b2Slider'));
+  paintRange($('lvlSlider')); paintRange($('b0Slider')); paintRange($('b2Slider')); paintRange($('showSpeedSlider'));
   if (curTab === 'chart') drawChart();
 }
 window.setThemeMode = mode => {
@@ -63,47 +91,358 @@ window.setThemeMode = mode => {
 // ================= NGÔN NGỮ (VI / EN) =================
 const I18N = {
   vi: {
+    // Tabs & Header
     tabCtrl: 'Kiri TH28 Pro Max', tabLed: 'Điều chỉnh màu', tabChart: 'Biểu đồ & Bảo vệ', tabTx: 'Cài đặt & Kết nối',
-    heroVoltLbl: 'Điện áp (b18)', cardProtect: 'Bảo vệ & Cảnh báo',
-    rtTitle: 'Thông số thời gian thực (B1)', sTemp: 'Nhiệt độ sò (b16)', sPwr: 'Công suất (b20)', sVolt: 'Điện áp USB-C (b18)', sMode: 'Chế độ / Mức thật',
-    protTitle: 'Bảo vệ sò & Cảnh báo', protTempT: 'Cảnh báo ngưỡng nhiệt độ', protTempS: 'Báo khi mặt lạnh quá nóng hoặc quá lạnh',
+    ariaBack: 'Quay lại', ariaMenu: 'Cài đặt & kết nối', ariaClose: 'Đóng', ariaDel: 'Xóa',
+    ariaPwrToggle: 'Bật / tắt nguồn sò', ariaTurboToggle: 'Bật / tắt Siêu tốc 100%', ariaLedToggle: 'Bật / tắt đèn LED',
+    ariaTimerToggle: 'Bật / tắt hẹn giờ', ariaAlertToggle: 'Bật / tắt bảo vệ & cảnh báo',
+    ariaDec1: 'Giảm 1', ariaInc1: 'Tăng 1', ariaAutoReconn: 'Tự kết nối lại', ariaDemo: 'Bật / tắt xem thử',
+    // Banners
+    pendingWait: 'Đang chuyển: {label}…', pendingFail: 'Không thấy sò xác nhận: {label}', pendingDefault: 'Đang chuyển…',
+    btnRetry: 'Thử lại', btnDismiss: 'Đóng', bForceOff: 'Tắt ngay', bAckAlert: 'Tắt báo',
+    softStopDefault: 'Đang tắt êm xả nhiệt…', softStopStep: 'Tắt êm xả nhiệt: {lv}% (bước {step}/3)…',
+    alertDefault: 'Cảnh báo bảo vệ!',
+    // Hero & Tab 1
+    heroTempLbl: 'Nhiệt độ mặt lạnh', heroPwrLbl: 'Công suất hiện tại', heroModeWait: 'Chờ gói B1',
+    demoPillTxt: 'XEM THỬ', heroAge: 'B1: {sec}s trước', heroAgeWait: 'B1: --',
+    heroLvlLbl: 'Mức hiện tại', heroVoltLbl: 'Điện áp (b18)', heroMinTLbl: 'Lạnh nhất', heroSwLbl: 'Công tắc sò',
+    pwrWaitB1: 'Chờ B1', pwrNotConn: 'Chưa nối', pwrOn: 'Đang bật', pwrOff: 'Đang tắt',
+    heroOff: 'Đã tắt nguồn', heroCustomPct: 'Tùy chỉnh {lvl}%', heroModeFmt: 'Chế độ {name}', modeCustom: 'Tùy chỉnh',
+    mL1Sub: 'Im lặng', mL2Sub: 'Trung bình', mL3Sub: 'Cực nhanh', mAiSub: 'Tự động',
+    cardTurboTitle: 'Làm mát cực mạnh', turboSubOn: 'Đang chạy tối đa 100%', turboSubOff: 'Siêu tốc 100% · Cánh bướm',
+    cardLedTitle: 'Điều chỉnh màu', cardLedSubDef: 'Hiệu ứng ánh sáng LED',
+    cardTimerTitle: 'Hẹn giờ tắt', cardProtect: 'Bảo vệ & Cảnh báo',
+    customCardTitle: 'Điều chỉnh tự do', lvlInfoReal: 'Mức thật: {lvl}%', lvlInfoMode: 'Đang ở {name}', lvlInfoWait: 'Mức thật: --',
+    wSubDefault: 'Kéo thanh để chọn 1–100% (0 = về AI), thả tay để gửi',
+    wSubSent: 'Đã gửi {lvl}% — chờ B1 xác nhận…', wSubRamp: 'Tăng/giảm êm: {cur}% → {target}%',
+    wSubWillAi: 'Sẽ chuyển về AI…', wSubWillLvl: 'Sẽ gửi mức {lvl}%…',
+    wSubRelAi: 'Thả tay để Tắt Turbo → AI', wSubRelLvl: 'Thả tay gửi mức {lvl}%',
+    rampLbl: 'Tăng/giảm êm (bậc ≤15 mỗi 0.45s)',
+    presetTitle: 'Cấu hình nhanh (Preset)', presetSaveBtn: '+ Lưu',
+    cardChartTitle: 'Biểu đồ & CSV', cardChartSub: 'Nhiệt độ, công suất & log',
+    cardSettingsTitle: 'Cài đặt & BLE', reconnOnSub: 'Tự nối lại: Bật · Giao diện', reconnOffSub: 'Tự nối lại: Tắt · Giao diện',
+    // LED Tab
+    ledMasterTitle: 'Công tắc đèn LED', ledWaitB9: 'chờ B9', ledBrightShort: 'Sáng', ledSpeedShort: 'Tốc',
+    ledOffZero: 'Đã tắt đèn (độ sáng 0)', ledMultiShort: 'đa sắc', showPrefix: 'Show',
+    modeLedTitle: 'Đổi màu theo chế độ', modeLedSub: 'L1 Lục · L2 Lam · L3 Đỏ · AI Trắng (1,5s → tĩnh) · Turbo Cánh bướm',
+    ledSecMulti: 'Hiệu ứng đa sắc', ledSecCustom: 'Tự chỉnh màu (RGB)', ledSecHidden: 'Chế độ ẩn (firmware)',
+    showTitle: 'Hybrid LED Show (Đa bóng + chớp)', noStrobeLbl: 'Tắt chớp gắt (dịu mắt)',
+    bgShowLbl: 'Giữ nhịp Show khi ẩn App', bgShowSub: 'Dùng Web Worker / Native; tắt để bàn giao chạy cứng trên chip',
+    showSpeedLbl: 'Tốc độ Show', bStopShow: 'Dừng Show',
+    colorLbl: 'Màu:', b0Lbl: 'Độ sáng (b0)', b2Lbl: 'Tốc độ hiệu ứng (b2)', colorOrdLbl: 'Thứ tự byte màu',
+    swRed: 'Đỏ', swIce: 'Xanh băng', swBlue: 'Xanh biển', swPurple: 'Tím', swOrange: 'Cam', swYellow: 'Vàng', swGreen: 'Xanh lá', swPink: 'Hồng', swWhite: 'Trắng',
+    // LED keys (called from led.js)
+    stateOff: 'Đang tắt',
+    showBadgeNative: 'Chạy nền (Native)', showBadgeChip: 'Chạy cứng nền', showBadgeBgWorker: 'Chạy nền (Worker)',
+    logShowHandoff: 'Ẩn App -> bàn giao LED {led} chạy cứng trên sò',
+    logShowNativeBg: 'Ẩn App -> chạy nền Native Show: {name}',
+    logShowWorkerBg: 'Ẩn App -> giữ nhịp Show nền (Worker): {name}',
+    logShowResume: 'Mở lại App -> tiếp tục Show {name}',
+    logShowStart: 'Bật Hybrid Show: {name}', logShowStop: 'Dừng Hybrid Show',
+    toastShowRun: 'Đang chạy: {name}', toastShowPreview: 'Xem trước 3D: {name}', toastShowStop: 'Đã dừng LED Show',
+    wheelNoteShow: 'Đang chạy Hybrid Show — chọn hiệu ứng bất kỳ hoặc kéo vòng màu để dừng Show',
+    wheelNoteCustom: 'Đang chỉnh màu {name} (LED {hex}) — chạm hoặc kéo trên vòng màu',
+    wheelNoteFixed: '{name} (LED {hex}) cố định — chọn Xoay nhịp / Nhịp thở / Đơn sắc để đổi màu',
+    // Chart & Protection Tab
+    rtTitle: 'Thông số thời gian thực (B1)', chargerWait: 'Chờ nguồn', chargerIdle: '{v}V · Chờ tải',
+    chargerWeak: 'Củ sạc / Cáp yếu ({v}V · {w}W)', chargerOk: 'Nguồn ổn định ({v}V)',
+    sTemp: 'Nhiệt độ sò (b16)', sPwr: 'Công suất (b20)', sVolt: 'Điện áp USB-C (b18)', sMode: 'Chế độ / Mức thật',
+    subVoltWait: 'Dòng ~-- A · -- Wh', subModeWait: 'chờ B1 hợp lệ', subPwrAvg: 'TB',
+    protTitle: 'Bảo vệ sò & Cảnh báo', protGuardsBadge: '{n}/4 Bật', guardsActiveSub: 'Đang bật {n}/4 lớp bảo vệ',
+    protTempT: 'Cảnh báo ngưỡng nhiệt độ', protTempS: 'Báo khi mặt lạnh quá nóng hoặc quá lạnh',
     hotLbl: 'Nóng >', coldLbl: 'Lạnh <', beepLbl: 'Bíp / Rung khi báo', testBeepBtn: 'Test bíp',
     protVoltT: 'Cảnh báo sụt áp bất thường', protVoltS: 'Phát hiện củ sạc / cáp tụt áp sâu khi tải cao (b18)', voltDropLbl: 'Tự hạ về 70% nếu sụt áp nặng',
     protSoftT: 'Tắt êm chống sốc nhiệt (Soft Stop)', protSoftS: 'Hạ bậc 60% → 30% → 15% (~10s) để xả nhiệt trước khi cắt nguồn',
     protFanT: 'Chống quá nhiệt / kẹt quạt', protFanS: 'Báo động khi ăn ≥20W liên tục 45s mà nhiệt tăng ngược hoặc >38°C', fanCutLbl: 'Tự ngắt nguồn (B4 00) khi quá nhiệt',
-    chartTitle: 'Biểu đồ Nhiệt độ & Công suất', legTemp: '● Nhiệt độ (°C)', legPwr: '● Công suất (W)',
+    alertHot: 'CẢNH BÁO NÓNG: {t}°C > {th}°C', alertCold: 'CẢNH BÁO LẠNH: {t}°C < {th}°C',
+    alertVolt: 'SỤT ÁP BẤT THƯỜNG: {v}V (đỉnh {pk}V)', alertOverheat: 'QUÁ NHIỆT NGUY HIỂM: {t}°C!',
+    alertFan: 'NGHI KẸT QUẠT / BÍ GIÓ: {w}W nhưng tăng +{dt}°C!',
+    chartTitle: 'Biểu đồ Nhiệt độ & Công suất', win2m: '2 phút', win10m: '10 phút', winAll: 'Tất cả',
+    chartPts: '{n} mẫu', chartWait: 'Chờ dữ liệu B1 để vẽ biểu đồ…', legTemp: '● Nhiệt độ (°C)', legPwr: '● Công suất (W)',
+    btnRecStart: '● Ghi CSV', btnRecStop: '■ Dừng ghi CSV', csvExport: 'Xuất CSV', btnClear: 'Xóa',
+    toastCsvCleared: 'Đã xóa log CSV', toastCsvEmpty: 'Chưa có mẫu CSV', toastCsvCopied: 'Đã copy {n} dòng CSV',
     sessTitle: 'Báo cáo phiên & So sánh hạ nhiệt', sessNew: 'Phiên mới', sessDur: 'Thời lượng', sessRange: 'Bắt đầu → Min',
     sessRate: 'Tốc độ hạ', sessT0: 'Chạm 0°C', sessT10: 'Chạm -10°C', sessWh: 'Điện năng', sessSave: 'Lưu phiên',
-    themeTitle: 'Giao diện hiển thị', thLight: 'Sáng', thDark: 'Tối', thAuto: 'Hệ thống', langTitle: 'Ngôn ngữ / Language',
-    bForceOff: 'Tắt ngay', bAckAlert: 'Tắt báo'
+    sessPlaceholder: 'Nhãn phiên (vd: Củ 120W cáp zin)', sessUnitRate: '°C/p', sessAvgShort: 'TB',
+    // Settings Tab
+    themeTitle: 'Giao diện hiển thị', thLight: 'Sáng', thDark: 'Tối', thAuto: 'Hệ thống', thAutoBadge: 'Hệ thống ({mode})',
+    langTitle: 'Ngôn ngữ / Language',
+    connSecTitle: 'Kết nối & Chế độ thử',
+    demoTitle: 'Chế độ xem thử (Demo)', demoSub: 'Mô phỏng số liệu & LED không cần nối sò',
+    autoReconnTitle: 'Tự kết nối lại', autoReconnSub: 'Tự ghép lại khi rớt sóng Bluetooth',
+    autoPollTitle: 'Tự động hỏi B1 / B9', autoPollSub: 'Cập nhật nhiệt độ, công suất & LED định kỳ',
+    btnPwrOnRaw: 'Bật nguồn (B4 01)', btnPwrOffRaw: 'Tắt hẳn (B4 00)',
+    btnPollPair: 'Hỏi B1 + B9 ngay', btnInstallPwa: 'Cài PWA offline',
+    updTitle: 'Phiên bản & Cập nhật', repoLbl: 'Kho GitHub phát hành (owner/repo)', repoPh: 'vd: khanh33asd-ops/kiri-th28-apk',
+    btnCheckUpd: 'Kiểm tra cập nhật', btnCheckingUpd: 'Đang kiểm tra…', btnOpenRel: 'Mở trang tải', btnDlApk: 'Tải APK mới',
+    updInit: 'Đang chạy phiên bản <b>{ver}</b> · [XuanKhanh].',
+    updRepoErr: 'Nhập đúng dạng owner/repo', updChecking: 'Đang kiểm tra phát hành từ {repo}…',
+    updNotFound: 'Không thấy kho GitHub hoặc chưa có Release', updNone: 'Chưa có bản Release nào trên <b>{repo}</b>. Hiện tại: <b>v{ver}</b>.',
+    updHasNew: 'Có bản mới <b>{tag}</b> (hiện tại v{ver}).', updLatest: 'Bạn đang ở bản mới nhất (<b>v{ver}</b> · GitHub: {tag}).',
+    updFail: 'Không kiểm tra được cập nhật: {msg}', updCheckNet: 'Kiểm tra kết nối mạng',
+    toastNewVer: 'Có bản mới {tag}!', toastLatest: 'Đã là bản mới nhất', toastUpdErr: 'Lỗi kiểm tra cập nhật',
+    accBleTitle: 'Cấu hình BLE & TX nâng cao', txWriteLbl: 'Kiểu ghi BLE (TX)', txWriteAuto: 'Tự chọn theo characteristic',
+    chkScanAllLbl: 'Quét mọi thiết bị BLE', txB1Lbl: 'TX hỏi B1', txB9Lbl: 'TX hỏi B9',
+    btnSaveCfg: 'Lưu cấu hình', btnDefault: 'Mặc định',
+    accB1Title: 'Soi gói B1 / B9 & So sánh Turbo',
+    mOk: 'B1 OK:', mBad: 'Lỗi CS:', mFrag: 'Ghép mảnh:', mQ: 'Hàng đợi:', mAge: 'Gần nhất:',
+    b1Title: 'Gói B1 (22 byte)', b1Wait: 'Chờ gói B1 hợp lệ…', b9Title: 'Gói B9 gần nhất (LED — 20 byte)', b9Wait: 'Chờ gói B9…',
+    thDesc: 'Diễn giải', thSt: 'TT', diffTitle: 'So sánh Mức 100 vs Turbo',
+    btnSnap100: 'Chụp Mức 100', btnSnapTurbo: 'Chụp Turbo', diffHint: 'Chụp 2 trạng thái để so sánh từng byte.',
+    diffCopyBtn: 'Copy kết quả so sánh', diffNotSnapped: 'chưa chụp', diffSame: 'Giống hệt nhau (trừ seq/ts/cs).', diffFound: 'Khác biệt: {d}',
+    accCmdTitle: 'Gửi lệnh tay & Nhật ký TX/RX', cmdPh: 'CMD (vd B7)', extPh: 'Hex phụ',
+    btnSendCustom: 'Gửi lệnh tùy chỉnh', logTitle: 'Nhật ký TX/RX',
+    // Modals & BLE Sheet
+    bleSheetTitle: 'Kết nối Bluetooth', bleReadyTitle: 'Sẵn sàng tìm sò lạnh',
+    bleReadySub: 'Đặt điện thoại gần sò để hiện lên đầu danh sách', bleSavedTitle: 'Thiết bị đã kết nối trước đó',
+    bleNearbyTitle: 'Thiết bị xung quanh', bleHideWeak: 'Ẩn sóng yếu', bleSysScanBtn: 'Dùng trình quét hệ thống (dự phòng)',
+    timerSheetTitle: 'Hẹn giờ tắt sò lạnh',
+    timerBatNote: '<b>Bật cho phép quyền sử dụng pin ngầm</b> cho ứng dụng trong Cài đặt điện thoại để hẹn giờ chạy chính xác khi tắt màn hình hoặc vào game.',
+    timerLiveTitle: 'Đang đếm ngược tự động tắt', timerEtaTpl: 'Tắt lúc {eta}', timerEtaEst: 'Dự kiến tắt lúc {eta}',
+    timerPendingTxt: 'Đang tắt…', timerPendingSub: 'Chờ B1 xác nhận tắt nguồn…',
+    timerSendingOff: 'Đang gửi lệnh tắt nguồn…', timerWaitBleOff: 'Chờ kết nối BLE để gửi lệnh tắt…',
+    timerRemainSub: 'Còn {str} (tắt {eta})',
+    t15m: '15 phút', t30m: '30 phút', t1h: '1 giờ', tCustom: 'Tùy chọn', tUnitH: 'giờ', tUnitM: 'phút',
+    tPreviewHint: 'Ví dụ: 1 giờ 11 phút = 71 phút', tPreviewFmt: '= {dur} · Dự kiến tắt lúc {eta}',
+    btnCancelTimer: 'Hủy hẹn giờ', btnStartTimer: 'Bắt đầu hẹn giờ',
+    toastTimerSet: 'Đã hẹn tắt sau {dur}', toastTimerCancel: 'Đã hủy hẹn giờ tắt', toastTimerExpired: 'Hết giờ hẹn — đang tắt sò lạnh',
+    toastTimerMinErr: 'Nhập số phút lớn hơn 0 trước nhé', toastTimerDone: 'Sò lạnh đã tắt theo hẹn giờ',
+    logTimerNativeConfirmed: 'Xác nhận Native: Đã tắt sò lạnh theo hẹn giờ',
+    presetModalTitle: 'Lưu cấu hình hiện tại làm Preset', presetModalPh: 'Ví dụ: Chơi game tối',
+    btnCancel: 'Hủy', btnSavePreset: 'Lưu Preset',
+    // Toast / Misc
+    toastConnectFirst: 'Hãy bấm Kết nối trước nhé', toastPollSent: 'Đã gửi hỏi B1 + B9',
+    toastReconnOn: 'Đã bật tự kết nối lại', toastReconnOff: 'Đã tắt tự kết nối lại',
+    toastPresetEmpty: 'Nhập tên preset trước nhé', toastPresetSaved: 'Đã lưu "{name}"',
+    toastNoB1: 'Chưa có gói B1 hợp lệ', toastSnapped: 'Đã chụp {lbl}', toastCopied: 'Đã copy',
+    toastCopyFail: 'Không copy được', toastTxSaved: 'Đã lưu cấu hình TX', toastResetDef: 'Đã khôi phục mặc định',
+    toastSentCmd: 'Đã gửi 0x{cmd}', errDevIdLen: 'DEV_ID phải đúng 6 byte hex', errCmdBad: 'CMD không hợp lệ',
+    // BLE keys (called from ble.js)
+    noBleLabel: 'Không có BLE', demoBadge: 'Xem thử (Demo)', errHexEven: 'Chuỗi hex phải có số ký tự chẵn',
+    errNotConn: 'Chưa kết nối sò lạnh!', errNoBridge: 'Chưa có BLE Bridge — mở bằng APK Android hoặc Chrome HTTPS',
+    connNone: 'Chưa kết nối', connDemo: 'Đang xem thử', connScanning: 'Đang quét…', connPairing: 'Đang ghép…',
+    connOk: 'Đã kết nối', connLost: 'Mất kết nối', connReconn: 'Kết nối lại ({a}/{b})…', connDisc: 'Đã ngắt', connErr: 'Lỗi kết nối',
+    btnConnect: 'Kết nối', btnDisc: 'Ngắt', btnConfirmDisc: 'Chắc chắn?',
+    toastDemoOff: 'Đã tắt chế độ xem thử', toastDemoOn: 'Đã bật xem thử giao diện',
+    bleQuickTag: 'Nối nhanh', bleConnectNow: 'Nối ngay →', bleQuickConnecting: 'Đang nối nhanh thiết bị đã lưu…',
+    toastQuickConn: 'Đã nối nhanh {name}', logQuickFail: 'Nối nhanh chưa thấy sò: {msg}', toastQuickRetry: 'Chưa thấy sò — đang quét lại…',
+    bleScanningTitle: 'Đang quét thiết bị Bluetooth…', bleScanningSub: 'Tự dừng sau 10 giây · Chạm vào sò để kết nối', bleScanningBtn: 'Đang quét',
+    bleScanFailTitle: 'Không quét trực tiếp được', bleScanFailSub: 'Hãy bấm "Dùng trình quét hệ thống" bên dưới',
+    bleRescan: 'Quét lại', bleFoundCount: 'Tìm thấy {n} thiết bị',
+    bleEmptyScanning: 'Đang tìm sò lạnh xung quanh…', bleEmptyIdle: 'Chưa thấy thiết bị nào. Bấm Quét lại hoặc đưa sò gần máy hơn.',
+    bleGenericDev: 'Thiết bị BLE ({tail})', blePairing: 'Đang ghép nối {name}…',
+    toastConnOk: 'Kết nối sò lạnh thành công!', logPairErr: 'LỖI GHÉP NỐI: {msg}', toastPairErr: 'Lỗi ghép nối: {msg}',
+    blePairFail: 'Ghép nối thất bại — thử lại nhé', logConnErr: 'LỖI KẾT NỐI: {msg}', toastErr: 'Lỗi: {msg}',
+    logBleDropped: 'Rớt kết nối BLE ngoài ý muốn!', logBleDiscUser: 'Đã ngắt kết nối theo yêu cầu.', toastDisc: 'Đã ngắt kết nối',
+    // B1 Table labels
+    stOk: 'hiểu', stUnc: 'chưa XN', stUnk: 'chưa rõ', b1On: 'BẬT', b1Off: 'TẮT', b1Other: 'khác',
+    b1dCmd: 'Lệnh B1', b1dFlag: 'Cờ firmware', b1dPwr: 'Nguồn', b1dMode: 'Chế độ', b1dTemp: 'Nhiệt độ',
+    b1dLvl: 'Mức chạy', b1dVolt: 'Điện áp USB-C', b1dRsvOk: 'Dự phòng / Lỗi = 0', b1dRsvErr: 'Cờ/Lỗi', b1dPwrW: 'Công suất',
+    b1dTsHi: 'TS cao', b1dTsLo: 'TS thấp'
   },
   en: {
+    // Tabs & Header
     tabCtrl: 'Kiri TH28 Pro Max', tabLed: 'LED Lighting', tabChart: 'Charts & Protection', tabTx: 'Settings & BLE',
-    heroVoltLbl: 'Input Volt (b18)', cardProtect: 'Protection & Alerts',
-    rtTitle: 'Real-time Telemetry (B1)', sTemp: 'Cold Plate (b16)', sPwr: 'Power (b20)', sVolt: 'USB-C Voltage (b18)', sMode: 'Mode / Actual Level',
-    protTitle: 'Cooler Protection & Alerts', protTempT: 'Temperature Threshold Alert', protTempS: 'Alert when cold plate is too hot or too cold',
+    ariaBack: 'Back', ariaMenu: 'Settings & BLE', ariaClose: 'Close', ariaDel: 'Delete',
+    ariaPwrToggle: 'Toggle cooler power', ariaTurboToggle: 'Toggle Turbo 100%', ariaLedToggle: 'Toggle LED light',
+    ariaTimerToggle: 'Toggle sleep timer', ariaAlertToggle: 'Toggle protection & alerts',
+    ariaDec1: 'Decrease by 1', ariaInc1: 'Increase by 1', ariaAutoReconn: 'Auto reconnect', ariaDemo: 'Toggle demo mode',
+    // Banners
+    pendingWait: 'Switching: {label}…', pendingFail: 'No confirmation from cooler: {label}', pendingDefault: 'Switching…',
+    btnRetry: 'Retry', btnDismiss: 'Dismiss', bForceOff: 'Cut Now', bAckAlert: 'Mute',
+    softStopDefault: 'Soft Stop cooling down…', softStopStep: 'Soft Stop: cooling down ({lv}%) — step {step}/3…',
+    alertDefault: 'Protection alert!',
+    // Hero & Tab 1
+    heroTempLbl: 'Cold Plate Temp', heroPwrLbl: 'Current Power', heroModeWait: 'Waiting for B1',
+    demoPillTxt: 'DEMO', heroAge: 'B1: {sec}s ago', heroAgeWait: 'B1: --',
+    heroLvlLbl: 'Current Level', heroVoltLbl: 'Input Volt (b18)', heroMinTLbl: 'Coldest', heroSwLbl: 'Cooler Switch',
+    pwrWaitB1: 'Wait B1', pwrNotConn: 'Offline', pwrOn: 'On', pwrOff: 'Off',
+    heroOff: 'Powered Off', heroCustomPct: 'Custom {lvl}%', heroModeFmt: 'Mode {name}', modeCustom: 'Custom',
+    mL1Sub: 'Silent', mL2Sub: 'Balanced', mL3Sub: 'Max Cool', mAiSub: 'Auto',
+    cardTurboTitle: 'Turbo Cooling', turboSubOn: 'Running at max 100%', turboSubOff: 'Turbo 100% · Butterfly',
+    cardLedTitle: 'LED Lighting', cardLedSubDef: 'RGB lighting effects',
+    cardTimerTitle: 'Sleep Timer', cardProtect: 'Protection & Alerts',
+    customCardTitle: 'Custom Control', lvlInfoReal: 'Actual: {lvl}%', lvlInfoMode: 'Mode: {name}', lvlInfoWait: 'Actual: --',
+    wSubDefault: 'Drag to pick 1–100% (0 = AI mode), release to send',
+    wSubSent: 'Sent {lvl}% — awaiting B1…', wSubRamp: 'Smooth ramp: {cur}% → {target}%',
+    wSubWillAi: 'Switching to AI…', wSubWillLvl: 'Sending {lvl}%…',
+    wSubRelAi: 'Release to exit Turbo → AI', wSubRelLvl: 'Release to send {lvl}%',
+    rampLbl: 'Smooth ramp (step ≤15 every 0.45s)',
+    presetTitle: 'Quick Presets', presetSaveBtn: '+ Save',
+    cardChartTitle: 'Charts & CSV', cardChartSub: 'Temp, power & logs',
+    cardSettingsTitle: 'Settings & BLE', reconnOnSub: 'Auto reconnect: On · Theme', reconnOffSub: 'Auto reconnect: Off · Theme',
+    // LED Tab
+    ledMasterTitle: 'LED Master Switch', ledWaitB9: 'wait B9', ledBrightShort: 'Bri', ledSpeedShort: 'Spd',
+    ledOffZero: 'LED off (brightness 0)', ledMultiShort: 'multi', showPrefix: 'Show',
+    modeLedTitle: 'Mode-reactive LED', modeLedSub: 'L1 Green · L2 Blue · L3 Red · AI White (1.5s → solid) · Turbo Butterfly',
+    ledSecMulti: 'Multi-color Effects', ledSecCustom: 'Custom Color (RGB)', ledSecHidden: 'Hidden Firmware Modes',
+    showTitle: 'Hybrid LED Show (Multi-frame + strobe)', noStrobeLbl: 'Soften strobe (eye comfort)',
+    bgShowLbl: 'Keep Show alive in background', bgShowSub: 'Uses Web Worker / Native; off hands off to hardware mode',
+    showSpeedLbl: 'Show Speed', bStopShow: 'Stop Show',
+    colorLbl: 'Color:', b0Lbl: 'Brightness (b0)', b2Lbl: 'Effect Speed (b2)', colorOrdLbl: 'Color Byte Order',
+    swRed: 'Red', swIce: 'Ice Blue', swBlue: 'Blue', swPurple: 'Purple', swOrange: 'Orange', swYellow: 'Yellow', swGreen: 'Green', swPink: 'Pink', swWhite: 'White',
+    // LED keys (called from led.js)
+    stateOff: 'Off',
+    showBadgeNative: 'BG (Native)', showBadgeChip: 'Chip Handoff', showBadgeBgWorker: 'BG (Worker)',
+    logShowHandoff: 'App hidden -> handed off LED {led} to hardware',
+    logShowNativeBg: 'App hidden -> Native BG Show: {name}',
+    logShowWorkerBg: 'App hidden -> keeping Show alive (Worker): {name}',
+    logShowResume: 'App resumed -> continuing Show {name}',
+    logShowStart: 'Started Hybrid Show: {name}', logShowStop: 'Stopped Hybrid Show',
+    toastShowRun: 'Running: {name}', toastShowPreview: '3D Preview: {name}', toastShowStop: 'LED Show stopped',
+    wheelNoteShow: 'Hybrid Show running — pick any effect or drag the wheel to stop Show',
+    wheelNoteCustom: 'Adjusting {name} (LED {hex}) — tap or drag on the color wheel',
+    wheelNoteFixed: '{name} (LED {hex}) is fixed — select Beat Spin / Breathing / Solid to pick color',
+    // Chart & Protection Tab
+    rtTitle: 'Real-time Telemetry (B1)', chargerWait: 'Waiting', chargerIdle: '{v}V · Idle',
+    chargerWeak: 'Weak Charger ({v}V · {w}W)', chargerOk: 'Power OK ({v}V)',
+    sTemp: 'Cold Plate (b16)', sPwr: 'Power (b20)', sVolt: 'USB-C Voltage (b18)', sMode: 'Mode / Actual Level',
+    subVoltWait: 'Current ~-- A · -- Wh', subModeWait: 'awaiting valid B1', subPwrAvg: 'Avg',
+    protTitle: 'Cooler Protection & Alerts', protGuardsBadge: '{n}/4 On', guardsActiveSub: '{n}/4 guards active',
+    protTempT: 'Temperature Threshold Alert', protTempS: 'Alert when cold plate is too hot or too cold',
     hotLbl: 'Hot >', coldLbl: 'Cold <', beepLbl: 'Beep / Vibrate', testBeepBtn: 'Test Beep',
     protVoltT: 'Voltage Sag Guard', protVoltS: 'Detect weak charger/cable voltage drop under load (b18)', voltDropLbl: 'Auto drop to 70% on severe sag',
     protSoftT: 'Soft Stop (Anti Thermal Shock)', protSoftS: 'Step down 60% → 30% → 15% (~10s) to vent heat before power off',
     protFanT: 'Overheat / Fan Stall Guard', protFanS: 'Alarm if ≥20W for 45s with rising temp or >38°C', fanCutLbl: 'Auto cut power (B4 00) on overheat',
-    chartTitle: 'Temperature & Power Chart', legTemp: '● Temp (°C)', legPwr: '● Power (W)',
+    alertHot: 'HIGH TEMP ALERT: {t}°C > {th}°C', alertCold: 'LOW TEMP ALERT: {t}°C < {th}°C',
+    alertVolt: 'VOLTAGE SAG: {v}V (peak {pk}V)', alertOverheat: 'DANGER OVERHEAT: {t}°C!',
+    alertFan: 'FAN STALL / BLOCKED: {w}W but +{dt}°C rise!',
+    chartTitle: 'Temperature & Power Chart', win2m: '2 min', win10m: '10 min', winAll: 'All',
+    chartPts: '{n} pts', chartWait: 'Waiting for B1 data to draw chart…', legTemp: '● Temp (°C)', legPwr: '● Power (W)',
+    btnRecStart: '● Rec CSV', btnRecStop: '■ Stop CSV', csvExport: 'Export CSV', btnClear: 'Clear',
+    toastCsvCleared: 'CSV log cleared', toastCsvEmpty: 'No CSV rows yet', toastCsvCopied: 'Copied {n} CSV rows',
     sessTitle: 'Session Report & Cooling Speed', sessNew: 'New', sessDur: 'Duration', sessRange: 'Start → Min',
     sessRate: 'Cool Rate', sessT0: 'Time to 0°C', sessT10: 'Time to -10°C', sessWh: 'Energy', sessSave: 'Save',
-    themeTitle: 'Appearance', thLight: 'Light', thDark: 'Dark', thAuto: 'System', langTitle: 'Language / Ngôn ngữ',
-    bForceOff: 'Cut Now', bAckAlert: 'Mute'
+    sessPlaceholder: 'Label (e.g. 120W charger)', sessUnitRate: '°C/m', sessAvgShort: 'Avg',
+    // Settings Tab
+    themeTitle: 'Appearance', thLight: 'Light', thDark: 'Dark', thAuto: 'System', thAutoBadge: 'System ({mode})',
+    langTitle: 'Language / Ngôn ngữ',
+    connSecTitle: 'Connection & Demo',
+    demoTitle: 'Demo Mode', demoSub: 'Simulate telemetry & LED without cooler',
+    autoReconnTitle: 'Auto Reconnect', autoReconnSub: 'Reconnect automatically if BLE drops',
+    autoPollTitle: 'Auto Poll B1 / B9', autoPollSub: 'Refresh temp, power & LED periodically',
+    btnPwrOnRaw: 'Power On (B4 01)', btnPwrOffRaw: 'Power Off (B4 00)',
+    btnPollPair: 'Poll B1 + B9 Now', btnInstallPwa: 'Install Offline PWA',
+    updTitle: 'Version & Updates', repoLbl: 'GitHub Releases repo (owner/repo)', repoPh: 'e.g. khanh33asd-ops/kiri-th28-apk',
+    btnCheckUpd: 'Check Updates', btnCheckingUpd: 'Checking…', btnOpenRel: 'Open Release', btnDlApk: 'Download APK',
+    updInit: 'Running version <b>{ver}</b> · [XuanKhanh].',
+    updRepoErr: 'Enter valid owner/repo', updChecking: 'Checking releases on {repo}…',
+    updNotFound: 'Repo not found or no releases yet', updNone: 'No releases on <b>{repo}</b> yet. Current: <b>v{ver}</b>.',
+    updHasNew: 'New version <b>{tag}</b> available (current v{ver}).', updLatest: 'You are up to date (<b>v{ver}</b> · GitHub: {tag}).',
+    updFail: 'Update check failed: {msg}', updCheckNet: 'Check network connection',
+    toastNewVer: 'New version {tag}!', toastLatest: 'Already up to date', toastUpdErr: 'Update check failed',
+    accBleTitle: 'Advanced BLE & TX Config', txWriteLbl: 'BLE Write Mode (TX)', txWriteAuto: 'Auto by characteristic',
+    chkScanAllLbl: 'Scan all BLE devices', txB1Lbl: 'TX poll B1', txB9Lbl: 'TX poll B9',
+    btnSaveCfg: 'Save Config', btnDefault: 'Defaults',
+    accB1Title: 'B1 / B9 Inspector & Turbo Diff',
+    mOk: 'B1 OK:', mBad: 'Bad CS:', mFrag: 'Frag:', mQ: 'Queue:', mAge: 'Last:',
+    b1Title: 'B1 Packet (22 bytes)', b1Wait: 'Waiting for valid B1…', b9Title: 'Latest B9 Packet (LED — 20 bytes)', b9Wait: 'Waiting for B9…',
+    thDesc: 'Description', thSt: 'St', diffTitle: 'Compare Level 100 vs Turbo',
+    btnSnap100: 'Snap Level 100', btnSnapTurbo: 'Snap Turbo', diffHint: 'Capture both states to diff byte-by-byte.',
+    diffCopyBtn: 'Copy Diff Result', diffNotSnapped: 'not captured', diffSame: 'Identical (excluding seq/ts/cs).', diffFound: 'Differences: {d}',
+    accCmdTitle: 'Manual Hex & TX/RX Log', cmdPh: 'CMD (e.g. B7)', extPh: 'Extra hex',
+    btnSendCustom: 'Send Custom Packet', logTitle: 'TX/RX Log',
+    // Modals & BLE Sheet
+    bleSheetTitle: 'Connect Bluetooth', bleReadyTitle: 'Ready to scan for cooler',
+    bleReadySub: 'Keep phone close so the cooler appears first', bleSavedTitle: 'Previously connected device',
+    bleNearbyTitle: 'Nearby devices', bleHideWeak: 'Hide weak', bleSysScanBtn: 'Use system scanner (fallback)',
+    timerSheetTitle: 'Cooler Sleep Timer',
+    timerBatNote: '<b>Allow background battery usage</b> in phone settings so the sleep timer fires reliably when locked or gaming.',
+    timerLiveTitle: 'Auto power-off countdown', timerEtaTpl: 'Off at {eta}', timerEtaEst: 'Estimated off at {eta}',
+    timerPendingTxt: 'Turning off…', timerPendingSub: 'Waiting for B1 power-off confirm…',
+    timerSendingOff: 'Sending power-off command…', timerWaitBleOff: 'Waiting for BLE to send power-off…',
+    timerRemainSub: '{str} left (off {eta})',
+    t15m: '15 min', t30m: '30 min', t1h: '1 hour', tCustom: 'Custom', tUnitH: 'h', tUnitM: 'm',
+    tPreviewHint: 'Example: 1h 11m = 71 min', tPreviewFmt: '= {dur} · Off at {eta}',
+    btnCancelTimer: 'Cancel Timer', btnStartTimer: 'Start Timer',
+    toastTimerSet: 'Timer set for {dur}', toastTimerCancel: 'Sleep timer cancelled', toastTimerExpired: 'Time up — powering off cooler',
+    toastTimerMinErr: 'Enter minutes greater than 0', toastTimerDone: 'Cooler turned off by sleep timer',
+    logTimerNativeConfirmed: 'Native confirm: cooler turned off by timer',
+    presetModalTitle: 'Save Current Settings as Preset', presetModalPh: 'Example: Night Gaming',
+    btnCancel: 'Cancel', btnSavePreset: 'Save Preset',
+    // Toast / Misc
+    toastConnectFirst: 'Please connect first', toastPollSent: 'Polled B1 + B9',
+    toastReconnOn: 'Auto reconnect enabled', toastReconnOff: 'Auto reconnect disabled',
+    toastPresetEmpty: 'Enter a preset name first', toastPresetSaved: 'Saved "{name}"',
+    toastNoB1: 'No valid B1 packet yet', toastSnapped: 'Captured {lbl}', toastCopied: 'Copied',
+    toastCopyFail: 'Copy failed', toastTxSaved: 'TX config saved', toastResetDef: 'Restored defaults',
+    toastSentCmd: 'Sent 0x{cmd}', errDevIdLen: 'DEV_ID must be exactly 6 hex bytes', errCmdBad: 'Invalid CMD',
+    // BLE keys (called from ble.js)
+    noBleLabel: 'No BLE', demoBadge: 'Demo Mode', errHexEven: 'Hex string must have an even length',
+    errNotConn: 'Cooler not connected!', errNoBridge: 'No BLE Bridge — open in Android APK or Chrome HTTPS',
+    connNone: 'Disconnected', connDemo: 'Demo Mode', connScanning: 'Scanning…', connPairing: 'Pairing…',
+    connOk: 'Connected', connLost: 'Connection lost', connReconn: 'Reconnecting ({a}/{b})…', connDisc: 'Disconnected', connErr: 'Connection error',
+    btnConnect: 'Connect', btnDisc: 'Disconnect', btnConfirmDisc: 'Sure?',
+    toastDemoOff: 'Demo mode disabled', toastDemoOn: 'Demo mode enabled',
+    bleQuickTag: 'Quick Connect', bleConnectNow: 'Connect →', bleQuickConnecting: 'Quick connecting saved device…',
+    toastQuickConn: 'Quick connected to {name}', logQuickFail: 'Quick connect failed: {msg}', toastQuickRetry: 'Cooler not found — rescanning…',
+    bleScanningTitle: 'Scanning Bluetooth devices…', bleScanningSub: 'Auto-stops in 10s · Tap cooler to connect', bleScanningBtn: 'Scanning',
+    bleScanFailTitle: 'Direct scan failed', bleScanFailSub: 'Tap "Use system scanner" below',
+    bleRescan: 'Rescan', bleFoundCount: 'Found {n} device(s)',
+    bleEmptyScanning: 'Searching for nearby coolers…', bleEmptyIdle: 'No devices found. Tap Rescan or move closer.',
+    bleGenericDev: 'BLE Device ({tail})', blePairing: 'Pairing {name}…',
+    toastConnOk: 'Cooler connected!', logPairErr: 'PAIR ERROR: {msg}', toastPairErr: 'Pair failed: {msg}',
+    blePairFail: 'Pairing failed — please retry', logConnErr: 'CONNECT ERROR: {msg}', toastErr: 'Error: {msg}',
+    logBleDropped: 'Unexpected BLE disconnect!', logBleDiscUser: 'Disconnected by user.', toastDisc: 'Disconnected',
+    // B1 Table labels
+    stOk: 'ok', stUnc: 'unconf', stUnk: 'unk', b1On: 'ON', b1Off: 'OFF', b1Other: 'other',
+    b1dCmd: 'B1 Command', b1dFlag: 'Firmware flag', b1dPwr: 'Power', b1dMode: 'Mode', b1dTemp: 'Temp',
+    b1dLvl: 'Level', b1dVolt: 'USB-C Voltage', b1dRsvOk: 'Reserved / Error = 0', b1dRsvErr: 'Flag/Error', b1dPwrW: 'Power Draw',
+    b1dTsHi: 'TS High', b1dTsLo: 'TS Low'
   }
 };
-function t(key) { return (I18N[cfg.lang] && I18N[cfg.lang][key]) || I18N.vi[key] || key; }
+
+function t(key, vars = null) {
+  let s = (I18N[cfg.lang] && I18N[cfg.lang][key]) || I18N.vi[key] || key;
+  if (vars && typeof s === 'string') {
+    s = s.replace(/\{(\w+)\}/g, (_, k) => (vars[k] !== undefined && vars[k] !== null ? String(vars[k]) : ''));
+  }
+  return s;
+}
+const modeLabel = code => code === 0x15 ? t('modeCustom') : (MODE_NAME[code] || ('0x' + h2(code)));
+
 function applyLang() {
   const isEn = cfg.lang === 'en';
   document.documentElement.lang = isEn ? 'en' : 'vi';
   TAB_TITLES.ctrl = t('tabCtrl'); TAB_TITLES.led = t('tabLed'); TAB_TITLES.chart = t('tabChart'); TAB_TITLES.tx = t('tabTx');
   if ($('hTitle')) $('hTitle').textContent = TAB_TITLES[curTab] || TAB_TITLES.ctrl;
   document.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = t(el.dataset.i18n); });
+  document.querySelectorAll('[data-i18n-html]').forEach(el => { el.innerHTML = t(el.dataset.i18nHtml); });
+  document.querySelectorAll('[data-i18n-ph]').forEach(el => { el.placeholder = t(el.dataset.i18nPh); });
+  document.querySelectorAll('[data-i18n-aria]').forEach(el => { el.setAttribute('aria-label', t(el.dataset.i18nAria)); });
+  document.querySelectorAll('[data-i18n-title]').forEach(el => { el.title = t(el.dataset.i18nTitle); });
   if ($('bForceOff')) $('bForceOff').textContent = t('bForceOff');
   if ($('bAckAlert')) $('bAckAlert').textContent = t('bAckAlert');
+  if ($('bRec')) $('bRec').textContent = state.recording ? t('btnRecStop') : t('btnRecStart');
+  if ($('bCsv')) $('bCsv').textContent = `${t('csvExport')} (${state.csvRows.length})`;
+  if ($('updStatus') && !latestReleaseUrl) $('updStatus').innerHTML = t('updInit', { ver: APP_VERSION });
   document.querySelectorAll('#langSeg button').forEach(b => b.classList.toggle('active', b.dataset.langOpt === cfg.lang));
   if ($('langNowBadge')) $('langNowBadge').textContent = isEn ? 'English' : 'Tiếng Việt';
+
+  applyTheme();
+  if (typeof buildLedButtons === 'function' && $('ledPresetGrid')) buildLedButtons();
+  if (typeof renderConnUi === 'function') renderConnUi();
+  if (typeof refreshTransportBadge === 'function') refreshTransportBadge();
+  if (typeof updLedUi === 'function') updLedUi();
+  if ($('b1Tbody')) { initB1Table(); if (state.actual.b1) renderB1Table(); }
+  if ($('diffBox')) renderDiffBox();
+  if ($('presetList')) renderPresets();
+  if ($('sessList')) renderSessionList();
+  renderSessionLive();
+  renderPendingBar();
+  renderFromTruth();
+  renderTimerUi();
+  updateTimerPreview();
+  if (state.actual.hasB9 && $('ledSyncBadge')) {
+    const lName = (typeof ledName === 'function') ? ledName(state.actual.led) : ('LED ' + state.actual.led);
+    $('ledSyncBadge').textContent = `${lName} · ${t('ledBrightShort')} ${state.actual.b0} · ${t('ledSpeedShort')} ${state.actual.b2}`;
+  }
+  if ($('heroAge')) {
+    $('heroAge').textContent = state.actual.lastB1At
+      ? t('heroAge', { sec: Math.floor((Date.now() - state.actual.lastB1At) / 1000) })
+      : t('heroAgeWait');
+  }
+  if ($('teleChart') && curTab === 'chart') drawChart();
   syncPivaCards();
 }
 window.setLang = lang => {
@@ -184,6 +523,7 @@ const state = {
 let toastTimer = null;
 function toast(msg) {
   const el = $('toast');
+  if (!el) return;
   el.textContent = msg; el.classList.add('show');
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
@@ -195,9 +535,9 @@ function showTab(name) {
   if (!TAB_TITLES[name]) name = 'ctrl';
   curTab = name;
   document.querySelectorAll('.tab-pane').forEach(p => p.classList.toggle('active', p.id === 'tab-' + name));
-  $('hTitle').textContent = TAB_TITLES[name];
-  $('bBack').classList.toggle('hide', name === 'ctrl');
-  $('bMenu').classList.toggle('hide', name === 'tx');
+  if ($('hTitle')) $('hTitle').textContent = TAB_TITLES[name];
+  if ($('bBack')) $('bBack').classList.toggle('hide', name === 'ctrl');
+  if ($('bMenu')) $('bMenu').classList.toggle('hide', name === 'tx');
   if (name === 'led') { updColorUi(); updLedUi(); }
   if (name === 'chart') drawChart();
   if (name === 'tx' && $('accB1')?.open) renderB1Table();
@@ -245,20 +585,20 @@ function clearPending() {
 }
 function renderPendingBar() {
   const bar = $('pendingBar'), p = state.pending;
+  if (!bar) return;
   if (!p) { bar.className = 'banner'; return; }
   if (p.failed) {
     bar.className = 'banner show error';
     $('pendingSpin').style.display = 'none';
-    $('pendingTxt').textContent = `Không thấy sò xác nhận: ${p.label}`;
+    $('pendingTxt').textContent = t('pendingFail', { label: p.label });
     $('bRetry').style.display = 'inline-block'; $('bDismiss').style.display = 'inline-block';
   } else {
     bar.className = 'banner show pending';
     $('pendingSpin').style.display = 'block';
-    $('pendingTxt').textContent = `Đang chuyển: ${p.label}…`;
+    $('pendingTxt').textContent = t('pendingWait', { label: p.label });
     $('bRetry').style.display = 'none'; $('bDismiss').style.display = 'none';
   }
 }
-// (bRetry / bDismiss được gắn trong initApp())
 
 // ================= RENDER UI =================
 function renderFromTruth() {
@@ -275,16 +615,21 @@ function renderFromTruth() {
 
   const fans = [$('fanBlades'), $('ledFanBlades')];
   if (!eff.hasB1) {
-    $('pwrBadge').textContent = state.connected ? 'Chờ B1' : 'Chưa nối';
-    $('pwrBadge').className = 'badge';
+    if ($('pwrBadge')) {
+      $('pwrBadge').textContent = state.connected ? t('pwrWaitB1') : t('pwrNotConn');
+      $('pwrBadge').className = 'badge';
+    }
+    if ($('heroMode')) $('heroMode').textContent = t('heroModeWait');
+    if ($('chargerBadge')) $('chargerBadge').textContent = t('chargerWait');
+    if ($('subMode')) $('subMode').textContent = t('subModeWait');
     fans.forEach(f => f && f.classList.remove('spinning'));
     return;
   }
 
-  $('pwrBadge').textContent = eff.pwr ? 'Đang bật' : 'Đang tắt';
+  $('pwrBadge').textContent = eff.pwr ? t('pwrOn') : t('pwrOff');
   $('pwrBadge').className = 'badge ' + (eff.pwr ? 'on' : 'err');
 
-  const mName = MODE_NAME[eff.mode] || ('0x' + h2(eff.mode));
+  const mName = modeLabel(eff.mode);
   const avgW = st.cntW ? (st.sumW / st.cntW).toFixed(1) : '--';
 
   if (a.hasB1) {
@@ -296,14 +641,16 @@ function renderFromTruth() {
     $('valTemp').textContent = `${a.temp} °C`;
     $('subTemp').textContent = `Min ${st.minT ?? '--'}° | Max ${st.maxT ?? '--'}°`;
     $('valPwr').textContent = `${a.pwrW} W`;
-    $('subPwr').textContent = `Max ${st.maxW ?? '--'}W | TB ${avgW}W`;
+    $('subPwr').textContent = `Max ${st.maxW ?? '--'}W | ${t('subPwrAvg')} ${avgW}W`;
     $('valVolt').textContent = `${v.toFixed(1)} V`;
     $('subVolt').textContent = `~${amp} A · ${st.wh.toFixed(2)} Wh`;
     updateChargerBadge(a, v);
   }
 
   $('heroLvl').textContent = eff.mode === 0x15 ? `${eff.lvl}%` : mName;
-  $('heroMode').textContent = !eff.pwr ? 'Đã tắt nguồn' : (eff.mode === 0x15 ? `Tùy chỉnh ${eff.lvl}%` : `Chế độ ${mName}`);
+  $('heroMode').textContent = !eff.pwr
+    ? t('heroOff')
+    : (eff.mode === 0x15 ? t('heroCustomPct', { lvl: eff.lvl }) : t('heroModeFmt', { name: mName }));
   $('modeDot').style.background = eff.pwr ? 'var(--acc)' : '#52525b';
   $('valLvl').textContent = eff.mode === 0x15 ? `${eff.lvl}%` : mName;
   $('subMode').textContent = `mode=0x${h2(eff.mode)} | b17=${eff.lvl}`;
@@ -344,7 +691,7 @@ function renderFromTruth() {
     $('lvlSlider').value = eff.mode === 0x15 ? eff.lvl : 0;
     paintRange($('lvlSlider'));
     $('lvlVal').textContent = eff.mode === 0x15 ? eff.lvl : mName;
-    $('lvlInfo').textContent = eff.mode === 0x15 ? `Mức thật: ${eff.lvl}%` : `Đang ở ${mName}`;
+    $('lvlInfo').textContent = eff.mode === 0x15 ? t('lvlInfoReal', { lvl: eff.lvl }) : t('lvlInfoMode', { name: mName });
   }
   if (typeof applyAmbientLedTheme === 'function') applyAmbientLedTheme();
 }
@@ -360,10 +707,10 @@ function pollSoon(cmd = 'B1') {
 window.manualPollPair = () => {
   enqueueCmd(cfg.pollCmdB1, cfg.pollExtB1, { priority: true }).catch(() => {});
   enqueueCmd(cfg.pollCmdB9, cfg.pollExtB9, { priority: true }).catch(() => {});
-  toast('Đã gửi hỏi B1 + B9');
+  toast(t('toastPollSent'));
 };
 window.onMainPowerToggle = () => {
-  if (!state.connected && !state.demo) { toast('Hãy bấm Kết nối trước nhé'); return; }
+  if (!state.connected && !state.demo) { toast(t('toastConnectFirst')); return; }
   const eff = getEffectiveB1();
   reqPower(eff.hasB1 ? !eff.pwr : true);
 };
@@ -395,7 +742,7 @@ window.reqPower = (on, opts = {}) => {
     cancelSoftStop();
   }
   setOptimistic({ pwr: on }, 800);
-  startPending(on ? 'Bật nguồn' : 'Tắt nguồn', a => a.hasB1 && a.pwr === on, () => reqPower(on, { forceImmediate: true }), { btnId: 'bPwrToggle' });
+  startPending(on ? t('pwrOn') : t('pwrOff'), a => a.hasB1 && a.pwr === on, () => reqPower(on, { forceImmediate: true }), { btnId: 'bPwrToggle' });
   enqueueCmd(0xB4, [on ? 1 : 0], { priority: true, coalesce: false }).then(() => pollSoon('B1')).catch(() => {});
 };
 function startSoftStop() {
@@ -405,7 +752,7 @@ function startSoftStop() {
   const steps = [60, 30, 15];
   const bar = $('softStopBar'), txt = $('softStopTxt');
   if (bar) bar.classList.add('show');
-  log('Bắt đầu Tắt êm (Soft Stop): 60% → 30% → 15% → Tắt');
+  log('Soft Stop: 60% → 30% → 15% → OFF');
   (async () => {
     try {
       if (!state.actual.hasB1 || state.actual.mode !== 0x15) {
@@ -415,9 +762,7 @@ function startSoftStop() {
       for (let i = 0; i < steps.length; i++) {
         if (tok !== state.softStop.token || (!state.connected && !state.demo)) return;
         const lv = steps[i];
-        if (txt) txt.textContent = cfg.lang === 'en'
-          ? `Soft Stop: cooling down (${lv}%) — step ${i + 1}/3…`
-          : `Tắt êm xả nhiệt: ${lv}% (bước ${i + 1}/3)…`;
+        if (txt) txt.textContent = t('softStopStep', { lv, step: i + 1 });
         await enqueueCmd(0xB6, [lv], { priority: true });
         await new Promise(r => { state.softStop.timer = setTimeout(r, 3400); });
       }
@@ -430,7 +775,7 @@ function startSoftStop() {
 window.reqMode = (modeCode, opts = {}) => {
   stopRamp(); clearTimeout(nudgeTimer); state.inferred = null;
   setOptimistic({ pwr: true, mode: modeCode }, 800);
-  const label = `Chế độ ${MODE_NAME[modeCode] || h2(modeCode)}`;
+  const label = t('heroModeFmt', { name: modeLabel(modeCode) });
   startPending(label, a => a.hasB1 && a.pwr && a.mode === modeCode, () => reqMode(modeCode, opts), { mode: modeCode });
   (async () => {
     if (state.actual.hasB1 && !state.actual.pwr) { await enqueueCmd(0xB4, [1], { priority: true, coalesce: false }); await sleep(110); }
@@ -445,7 +790,7 @@ window.reqLevel = (targetLvl, source = 'custom', opts = {}) => {
   if (lvl === 0) {
     state.inferred = null;
     setOptimistic({ pwr: true, mode: 0x14 }, 850);
-    startPending('Tắt Turbo → AI', a => a.hasB1 && a.mode === 0x14, () => reqLevel(0, 'ai', opts), { btnId: 'bTurboOn', mode: 0x14 });
+    startPending('Turbo → AI', a => a.hasB1 && a.mode === 0x14, () => reqLevel(0, 'ai', opts), { btnId: 'bTurboOn', mode: 0x14 });
     (async () => {
       await enqueueCmd(0xB6, [0x03], { priority: true }); await sleep(120);
       if (tok !== rampToken) return;
@@ -460,7 +805,7 @@ window.reqLevel = (targetLvl, source = 'custom', opts = {}) => {
   const curActual = (state.actual.hasB1 && state.actual.mode === 0x15) ? state.actual.lvl : 10;
   const useRamp = $('chkRamp').checked && Math.abs(lvl - curActual) > 15;
   const steps = useRamp ? Math.ceil(Math.abs(lvl - curActual) / 15) : 1;
-  const label = (lvl === 100 && source === 'turbo') ? 'Turbo (100%)' : `Mức tùy chỉnh ${lvl}%`;
+  const label = (lvl === 100 && source === 'turbo') ? 'Turbo (100%)' : t('heroCustomPct', { lvl });
 
   startPending(label, a => a.hasB1 && a.pwr && a.mode === 0x15 && a.lvl === lvl, () => reqLevel(lvl, source, opts), { btnId: source === 'turbo' ? 'bTurboOn' : null }, 4500 + steps * 550);
   if (lvl === 100 && source === 'turbo' && !opts.skipModeLed) triggerModeLed('turbo');
@@ -469,15 +814,15 @@ window.reqLevel = (targetLvl, source = 'custom', opts = {}) => {
     if (state.actual.hasB1 && !state.actual.pwr) { await enqueueCmd(0xB4, [1], { priority: true, coalesce: false }); await sleep(110); }
     if (!state.actual.hasB1 || state.actual.mode !== 0x15) { await enqueueCmd(0xB5, [0x15], { priority: true }); await sleep(120); }
     if (tok !== rampToken) return;
-    if (!useRamp) { $('wSub').textContent = `Đã gửi mức ${lvl}% — chờ B1 xác nhận…`; await enqueueCmd(0xB6, [lvl], { priority: true }); pollSoon('B1'); return; }
+    if (!useRamp) { $('wSub').textContent = t('wSubSent', { lvl }); await enqueueCmd(0xB6, [lvl], { priority: true }); pollSoon('B1'); return; }
     let cur = curActual;
     const step = async () => {
       if (tok !== rampToken) return;
       const rem = lvl - cur; cur += Math.sign(rem) * Math.min(15, Math.abs(rem));
-      $('wSub').textContent = `Tăng/giảm êm: ${cur}% → ${lvl}%`;
+      $('wSub').textContent = t('wSubRamp', { cur, target: lvl });
       await enqueueCmd(0xB6, [cur], { priority: true }).catch(() => {});
       if (cur !== lvl) rampTimer = setTimeout(step, 450);
-      else { rampTimer = null; $('wSub').textContent = `Đã gửi ${lvl}% — chờ B1 xác nhận…`; pollSoon('B1'); }
+      else { rampTimer = null; $('wSub').textContent = t('wSubSent', { lvl }); pollSoon('B1'); }
     };
     step();
   })().catch(() => {});
@@ -485,11 +830,11 @@ window.reqLevel = (targetLvl, source = 'custom', opts = {}) => {
 window.nudgeLvl = d => {
   const nx = clamp((Number($('lvlSlider').value) || 0) + d, 0, 100);
   $('lvlSlider').value = nx; paintRangeRaf($('lvlSlider'));
-  $('lvlVal').textContent = nx; $('wSub').textContent = nx === 0 ? 'Sẽ chuyển về AI…' : `Sẽ gửi mức ${nx}%…`;
+  $('lvlVal').textContent = nx; $('wSub').textContent = nx === 0 ? t('wSubWillAi') : t('wSubWillLvl', { lvl: nx });
   clearTimeout(nudgeTimer); nudgeTimer = setTimeout(() => reqLevel(nx, 'custom'), 420);
 };
 
-// ================= HẸN GIỜ TẮT BỀN BỈ (LOCALSTORAGE + WEB WORKER + XÁC NHẬN B1) =================
+// ================= HẸN GIỜ TẮT BỀN BỈ (LOCALSTORAGE + WEB WORKER + NATIVE + XÁC NHẬN B1) =================
 const TIMER_KEY = 'th28_sleep_timer_v1';
 let timerTick = null, timerWorker = null, timerWorkerUrl = null;
 let lastOffRetryAt = 0;
@@ -501,8 +846,8 @@ function fmtDuration(totalSec) {
 }
 function fmtMinsVi(mins) {
   const m = Math.max(1, Math.round(mins)), h = Math.floor(m / 60), rem = m % 60;
-  if (h > 0 && rem > 0) return `${h} giờ ${rem} phút`;
-  return h > 0 ? `${h} giờ` : `${rem} phút`;
+  if (h > 0 && rem > 0) return `${h} ${t('tUnitH')} ${rem} ${t('tUnitM')}`;
+  return h > 0 ? `${h} ${t('tUnitH')}` : `${rem} ${t('tUnitM')}`;
 }
 function fmtEta(ms) { const d = new Date(ms); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; }
 
@@ -551,23 +896,24 @@ window.nudgeTimerMin = d => {
   updateTimerPreview();
 };
 window.updateTimerPreview = () => {
-  const raw = Number($('tCustomMin').value);
-  const pv = $('tCustomPreview');
+  const el = $('tCustomMin'), pv = $('tCustomPreview');
+  if (!el || !pv) return;
+  const raw = Number(el.value);
   if (!raw || raw <= 0) {
     pv.className = 't-preview hint';
-    pv.textContent = 'Ví dụ: 1 giờ 11 phút = 71 phút';
+    pv.textContent = t('tPreviewHint');
     return;
   }
   const m = clamp(raw, 1, 720);
   pv.className = 't-preview';
-  pv.textContent = `= ${fmtMinsVi(m)} · Dự kiến tắt lúc ${fmtEta(Date.now() + m * 60000)}`;
+  pv.textContent = t('tPreviewFmt', { dur: fmtMinsVi(m), eta: fmtEta(Date.now() + m * 60000) });
 };
 window.confirmSleepTimer = () => {
-  if (!state.connected && !state.demo) { toast('Hãy kết nối sò lạnh trước nhé'); return; }
+  if (!state.connected && !state.demo) { toast(t('toastConnectFirst')); return; }
   let mins = Number(state.timer.choice);
   if (state.timer.choice === 'custom') {
     const raw = Number($('tCustomMin').value);
-    if (!raw || raw <= 0) { toast('Nhập số phút lớn hơn 0 trước nhé'); $('tCustomMin').focus(); return; }
+    if (!raw || raw <= 0) { toast(t('toastTimerMinErr')); $('tCustomMin').focus(); return; }
     mins = clamp(raw, 1, 720);
   }
   startSleepTimer(mins);
@@ -584,10 +930,12 @@ function startSleepTimer(mins) {
   state.timer.endAt = Date.now() + mins * 60000;
   lastOffRetryAt = 0;
   persistTimer();
+  nativeScheduleSleepTimer(state.timer.endAt, mins);
   startTimerLoop();
   renderTimerUi();
-  toast(`Đã hẹn tắt sau ${fmtMinsVi(mins)}`);
-  log(`Bật hẹn giờ tắt: ${fmtMinsVi(mins)} (lúc ${fmtEta(state.timer.endAt)})`);
+  const dur = fmtMinsVi(mins);
+  toast(t('toastTimerSet', { dur }));
+  log(`Sleep timer set: ${dur} (${fmtEta(state.timer.endAt)})`);
 }
 window.cancelSleepTimer = (silent = false) => {
   state.timer.active = false;
@@ -595,23 +943,33 @@ window.cancelSleepTimer = (silent = false) => {
   state.timer.endAt = 0;
   lastOffRetryAt = 0;
   persistTimer();
+  nativeCancelSleepTimer();
   stopTimerLoop();
   renderTimerUi();
-  if (!silent) toast('Đã hủy hẹn giờ tắt');
+  if (!silent) toast(t('toastTimerCancel'));
 };
 function restoreSleepTimer() {
   try {
+    const nf = nativeConsumeTimerFired();
+    if (nf?.confirmed) {
+      localStorage.removeItem(TIMER_KEY);
+      toast(t('toastTimerDone'));
+      return;
+    }
     const raw = localStorage.getItem(TIMER_KEY);
     if (!raw) return;
     const saved = JSON.parse(raw);
     if (saved && (saved.active || saved.pendingOff) && Number(saved.endAt) > 0) {
-      state.timer.active = !!saved.active;
-      state.timer.pendingOff = !!saved.pendingOff;
+      state.timer.active = nf?.fired ? false : !!saved.active;
+      state.timer.pendingOff = nf?.fired ? true : !!saved.pendingOff;
       state.timer.endAt = Number(saved.endAt);
       state.timer.lastMins = Number(saved.lastMins) || 15;
+      if (state.timer.active && state.timer.endAt > Date.now()) {
+        nativeScheduleSleepTimer(state.timer.endAt, state.timer.lastMins);
+      }
       startTimerLoop();
       renderTimerUi();
-      log(`Khôi phục hẹn giờ tắt (mốc ${fmtEta(state.timer.endAt)})`);
+      log(`Restored sleep timer (${fmtEta(state.timer.endAt)})`);
       if (state.timer.pendingOff || state.timer.endAt <= Date.now()) onTimerTick();
     }
   } catch (_) {}
@@ -620,8 +978,8 @@ function checkSleepTimerConfirm(a) {
   if (!state.timer.pendingOff) return;
   if (a.hasB1 && a.pwr === false) {
     cancelSleepTimer(true);
-    log('Xác nhận B1: Đã tắt sò lạnh theo hẹn giờ');
-    toast('Sò lạnh đã tắt theo hẹn giờ');
+    log('B1 confirm: sleep timer turned cooler OFF');
+    toast(t('toastTimerDone'));
   }
 }
 function onTimerTick() {
@@ -632,9 +990,9 @@ function onTimerTick() {
       state.timer.pendingOff = true;
       state.timer.active = false;
       persistTimer();
-      log('HẾT GIỜ HẸN -> Gửi lệnh tắt nguồn đến khi B1 xác nhận');
-      toast('Hết giờ hẹn — đang tắt sò lạnh');
-      if ($('chkBeep').checked) { playBeep(); haptic(180); }
+      log('Sleep timer expired -> sending OFF until B1 confirms');
+      toast(t('toastTimerExpired'));
+      if ($('chkBeep')?.checked) { playBeep(); haptic(180); }
     }
     const overdueMs = Math.max(0, now - state.timer.endAt);
     if ((state.connected || state.demo) && now - lastOffRetryAt >= 1500) {
@@ -643,7 +1001,7 @@ function onTimerTick() {
         lastOffRetryAt = now;
         const forceImmediate = document.hidden || overdueMs >= 18000 || (!cfg.softStop);
         reqPower(false, { forceImmediate, fromTimer: true });
-        if (!$('chkPoll').checked || document.hidden) {
+        if (!$('chkPoll')?.checked || document.hidden) {
           enqueueCmd(cfg.pollCmdB1, cfg.pollExtB1, { quiet: true }).catch(() => {});
         }
       }
@@ -657,30 +1015,34 @@ function renderTimerUi() {
   const on = state.timer.active || state.timer.pendingOff;
   const pending = !!state.timer.pendingOff;
   const str = pending
-    ? 'Đang tắt…'
+    ? t('timerPendingTxt')
     : fmtDuration(on ? Math.max(0, (state.timer.endAt - Date.now()) / 1000) : 0);
-  $('timerSwitch').classList.toggle('is-on', on);
-  $('timerCard').classList.toggle('active', on);
-  $('timerCardSub').textContent = pending
-    ? 'Chờ B1 xác nhận tắt nguồn…'
-    : (on ? `Còn ${str} (tắt ${fmtEta(state.timer.endAt)})` : 'Đang tắt');
-  $('heroTimerPill').classList.toggle('show', on);
-  $('heroTimerTxt').textContent = str;
-  $('tLiveBox').classList.toggle('show', on);
-  $('tLiveClock').textContent = pending ? '00:00:00' : str;
-  $('tLiveEta').textContent = pending
-    ? (state.connected || state.demo ? 'Đang gửi lệnh tắt nguồn…' : 'Chờ kết nối BLE để gửi lệnh tắt…')
-    : (on ? `Dự kiến tắt lúc ${fmtEta(state.timer.endAt)}` : '');
-  $('bCancelTimer').disabled = !on;
+  if ($('timerSwitch')) $('timerSwitch').classList.toggle('is-on', on);
+  if ($('timerCard')) $('timerCard').classList.toggle('active', on);
+  if ($('timerCardSub')) {
+    $('timerCardSub').textContent = pending
+      ? t('timerPendingSub')
+      : (on ? t('timerRemainSub', { str, eta: fmtEta(state.timer.endAt) }) : t('stateOff'));
+  }
+  if ($('heroTimerPill')) $('heroTimerPill').classList.toggle('show', on);
+  if ($('heroTimerTxt')) $('heroTimerTxt').textContent = str;
+  if ($('tLiveBox')) $('tLiveBox').classList.toggle('show', on);
+  if ($('tLiveClock')) $('tLiveClock').textContent = pending ? '00:00:00' : str;
+  if ($('tLiveEta')) {
+    $('tLiveEta').textContent = pending
+      ? (state.connected || state.demo ? t('timerSendingOff') : t('timerWaitBleOff'))
+      : (on ? t('timerEtaEst', { eta: fmtEta(state.timer.endAt) }) : '');
+  }
+  if ($('bCancelTimer')) $('bCancelTimer').disabled = !on;
 }
-
 
 // ================= PRESETS =================
 const DEFAULT_PRESETS = [
-  { name: 'Chơi game (85%)', type: 'level', lvl: 85, source: 'custom', led: 6, b0: 85, b2: 74, rgb: [255, 42, 60] },
-  { name: 'Mát êm (AI)', type: 'mode', mode: 0x14, led: 1, b0: 55, b2: 50, rgb: [92, 0, 0] },
-  { name: 'Đóng băng (Turbo)', type: 'level', lvl: 100, source: 'turbo', led: 2, b0: 100, b2: 85, rgb: [0, 212, 255] }
+  { name: 'Chơi game (85%)', nameEn: 'Gaming (85%)', type: 'level', lvl: 85, source: 'custom', led: 6, b0: 85, b2: 74, rgb: [255, 42, 60] },
+  { name: 'Mát êm (AI)', nameEn: 'Quiet Cool (AI)', type: 'mode', mode: 0x14, led: 1, b0: 55, b2: 50, rgb: [92, 0, 0] },
+  { name: 'Đóng băng (Turbo)', nameEn: 'Deep Freeze (Turbo)', type: 'level', lvl: 100, source: 'turbo', led: 2, b0: 100, b2: 85, rgb: [0, 212, 255] }
 ];
+const presetDisplayName = p => (cfg.lang === 'en' ? (p?.nameEn || DEFAULT_PRESETS.find(d => d.name === p?.name)?.nameEn || p?.name) : p?.name) || '';
 let presets = [];
 function loadPresets() {
   try { const raw = localStorage.getItem('th28_presets_v2'); presets = raw ? JSON.parse(raw) : DEFAULT_PRESETS.slice(); }
@@ -689,30 +1051,31 @@ function loadPresets() {
 }
 function savePresets() { try { localStorage.setItem('th28_presets_v2', JSON.stringify(presets)); } catch (_) {} renderPresets(); }
 function renderPresets() {
+  if (!$('presetList')) return;
   $('presetList').innerHTML = presets.map((p, i) =>
-    `<div class="preset-chip"><button class="p-apply" onclick="haptic();applyPreset(${i})">${escHtml(p.name)}</button><button class="p-del" onclick="delPreset(${i})" aria-label="Xóa">×</button></div>`
+    `<div class="preset-chip"><button class="p-apply" onclick="haptic();applyPreset(${i})">${escHtml(presetDisplayName(p))}</button><button class="p-del" onclick="delPreset(${i})" aria-label="${escHtml(t('ariaDel'))}">×</button></div>`
   ).join('');
 }
 window.openPresetModal = () => { $('presetNameInput').value = ''; $('presetModal').classList.add('show'); setTimeout(() => $('presetNameInput').focus(), 80); };
 window.closePresetModal = () => $('presetModal').classList.remove('show');
 window.confirmSavePreset = () => {
   const name = $('presetNameInput').value.trim();
-  if (!name) { toast('Nhập tên preset trước nhé'); return; }
+  if (!name) { toast(t('toastPresetEmpty')); return; }
   const a = state.actual;
   presets.push({
     name, type: a.mode === 0x15 ? 'level' : 'mode',
     mode: a.mode || 0x14, lvl: a.lvl || 50, source: state.inferred || 'custom',
     led: state.ledUi.id, b0: Number($('b0Slider').value), b2: Number($('b2Slider').value), rgb: state.ledUi.rgb.slice()
   });
-  savePresets(); closePresetModal(); toast(`Đã lưu "${name}"`);
+  savePresets(); closePresetModal(); toast(t('toastPresetSaved', { name }));
 };
 window.delPreset = i => { presets.splice(i, 1); savePresets(); };
 window.applyPreset = i => {
   const p = presets[i]; if (!p) return;
-  cancelModeLedSeq(); log(`Áp dụng preset: ${p.name}`); toast(`Preset: ${p.name}`);
+  cancelModeLedSeq(); log(`Preset: ${p.name}`); toast(`Preset: ${presetDisplayName(p)}`);
   if (p.type === 'level') reqLevel(p.lvl, p.source || 'custom', { skipModeLed: true });
   else reqMode(p.mode, { skipModeLed: true });
-  if (typeof stopLedShow === "function") stopLedShow(true);
+  if (typeof stopLedShow === 'function') stopLedShow(true);
   if (p.led >= 0 && p.led <= 7) {
     state.ledUi.id = p.led;
     if (Array.isArray(p.rgb)) state.ledUi.rgb = p.rgb.slice();
@@ -726,27 +1089,28 @@ window.applyPreset = i => {
 
 // ================= BẢNG SOI 22 BYTE B1 =================
 const B1_META = [
-  { idx:0, st:'ok', desc: () => 'Header (0x6A)' }, { idx:1, st:'ok', desc: () => 'Lệnh B1' },
+  { idx:0, st:'ok', desc: () => 'Header (0x6A)' }, { idx:1, st:'ok', desc: () => t('b1dCmd') },
   { idx:2, st:'ok', desc: () => 'DEV_ID [0]' }, { idx:3, st:'ok', desc: () => 'DEV_ID [1]' },
   { idx:4, st:'ok', desc: () => 'DEV_ID [2]' }, { idx:5, st:'ok', desc: () => 'DEV_ID [3]' },
   { idx:6, st:'ok', desc: () => 'DEV_ID [4]' }, { idx:7, st:'ok', desc: () => 'DEV_ID [5]' },
   { idx:8, st:'ok', desc: v => `Payload = ${v}B` }, { idx:9, st:'ok', desc: () => 'Version (0x01)' },
-  { idx:10, st:'ok', desc: () => 'Echo seq' }, { idx:11, st:'ok', desc: () => 'TS cao' },
-  { idx:12, st:'ok', desc: () => 'TS thấp' }, { idx:13, st:'ok', desc: v => `Cờ firmware (0x${h2(v)})` },
-  { idx:14, st:'ok', desc: v => `Nguồn: ${v === 1 ? 'BẬT' : v === 0 ? 'TẮT' : 'khác'}` },
-  { idx:15, st:'ok', desc: v => `Chế độ: ${MODE_NAME[v] || 'khác'}` },
-  { idx:16, st:'ok', desc: v => `Nhiệt độ: ${v - 64} °C` },
-  { idx:17, st:'ok', desc: v => `Mức chạy: ${v}` },
-  { idx:18, st:'ok', desc: v => `Điện áp USB-C: ${(v / 10).toFixed(1)} V` },
-  { idx:19, st:'ok', desc: v => v === 0 ? 'Dự phòng / Lỗi = 0' : `Cờ/Lỗi (0x${h2(v)})` },
-  { idx:20, st:'ok', desc: v => `Công suất: ${v} W` },
+  { idx:10, st:'ok', desc: () => 'Echo seq' }, { idx:11, st:'ok', desc: () => t('b1dTsHi') },
+  { idx:12, st:'ok', desc: () => t('b1dTsLo') }, { idx:13, st:'ok', desc: v => `${t('b1dFlag')} (0x${h2(v)})` },
+  { idx:14, st:'ok', desc: v => `${t('b1dPwr')}: ${v === 1 ? t('b1On') : v === 0 ? t('b1Off') : t('b1Other')}` },
+  { idx:15, st:'ok', desc: v => `${t('b1dMode')}: ${v === 0x15 ? t('modeCustom') : (MODE_NAME[v] || t('b1Other'))}` },
+  { idx:16, st:'ok', desc: v => `${t('b1dTemp')}: ${v - 64} °C` },
+  { idx:17, st:'ok', desc: v => `${t('b1dLvl')}: ${v}` },
+  { idx:18, st:'ok', desc: v => `${t('b1dVolt')}: ${(v / 10).toFixed(1)} V` },
+  { idx:19, st:'ok', desc: v => v === 0 ? t('b1dRsvOk') : `${t('b1dRsvErr')} (0x${h2(v)})` },
+  { idx:20, st:'ok', desc: v => `${t('b1dPwrW')}: ${v} W` },
   { idx:21, st:'ok', desc: () => 'Checksum' }
 ];
-const ST_LABEL = { ok: ['hiểu','st-ok'], unc: ['chưa XN','st-unc'], unk: ['chưa rõ','st-unk'] };
+const ST_CLASS = { ok: ['stOk', 'st-ok'], unc: ['stUnc', 'st-unc'], unk: ['stUnk', 'st-unk'] };
 function initB1Table() {
+  if (!$('b1Tbody')) return;
   $('b1Tbody').innerHTML = B1_META.map(m => {
-    const [txt, cls] = ST_LABEL[m.st];
-    return `<tr id="b1r_${m.idx}"><td class="mono">b${String(m.idx).padStart(2,'0')}</td><td class="mono" id="b1h_${m.idx}">--</td><td id="b1d_${m.idx}">--</td><td id="b1m_${m.idx}">${m.desc(0)}</td><td><span class="st ${cls}">${txt}</span></td></tr>`;
+    const [k, cls] = ST_CLASS[m.st];
+    return `<tr id="b1r_${m.idx}"><td class="mono">b${String(m.idx).padStart(2,'0')}</td><td class="mono" id="b1h_${m.idx}">--</td><td id="b1d_${m.idx}">--</td><td id="b1m_${m.idx}">${m.desc(0)}</td><td><span class="st ${cls}">${escHtml(t(k))}</span></td></tr>`;
   }).join('');
 }
 function renderB1Table() {
@@ -761,29 +1125,35 @@ function renderB1Table() {
   });
 }
 window.snapB1 = key => {
-  if (!state.actual.b1) { toast('Chưa có gói B1 hợp lệ'); return; }
+  if (!state.actual.b1) { toast(t('toastNoB1')); return; }
   state.snaps[key] = new Uint8Array(state.actual.b1);
-  renderDiffBox(); toast(`Đã chụp ${key === 'c100' ? 'Mức 100' : 'Turbo'}`);
+  renderDiffBox(); toast(t('toastSnapped', { lbl: key === 'c100' ? '100%' : 'Turbo' }));
 };
 function renderDiffBox() {
+  const el = $('diffBox'); if (!el) return;
   const a = state.snaps.c100, b = state.snaps.turbo;
-  const fmt = (pkt, other) => !pkt ? '<span style="color:var(--dim)">chưa chụp</span>' :
+  const ns = escHtml(t('diffNotSnapped'));
+  const fmt = (pkt, other) => !pkt ? `<span style="color:var(--dim)">${ns}</span>` :
     Array.from(pkt).map((v, i) => (other && other[i] !== v && !(i >= 10 && i <= 12) && i !== 21) ? `<span class="diff-hi">${h2(v)}</span>` : h2(v)).join(' ');
   let summary = '';
   if (a && b) {
     const diffs = [];
     for (let i = 0; i < 22; i++) { if ((i >= 10 && i <= 12) || i === 21) continue; if (a[i] !== b[i]) diffs.push(`b${i}: ${h2(a[i])} vs ${h2(b[i])}`); }
-    summary = diffs.length ? `<div style="margin-top:6px;color:#ef4444">Khác biệt: ${diffs.join(', ')}</div>` : `<div style="margin-top:6px;color:var(--acc-ink)">Giống hệt nhau (trừ seq/ts/cs).</div>`;
+    summary = diffs.length
+      ? `<div style="margin-top:6px;color:#ef4444">${escHtml(t('diffFound', { d: diffs.join(', ') }))}</div>`
+      : `<div style="margin-top:6px;color:var(--acc-ink)">${escHtml(t('diffSame'))}</div>`;
   }
-  $('diffBox').innerHTML = `<div><b>Mức 100:</b> ${fmt(a, b)}</div><div style="margin-top:4px"><b>Turbo  :</b> ${fmt(b, a)}</div>${summary}`;
+  el.innerHTML = `<div><b>100%  :</b> ${fmt(a, b)}</div><div style="margin-top:4px"><b>Turbo :</b> ${fmt(b, a)}</div>${summary}`;
 }
 window.copyDiff = () => {
-  copyText(`B1 Custom 100: ${state.snaps.c100 ? toHex(state.snaps.c100) : '(chưa chụp)'}\nB1 Turbo     : ${state.snaps.turbo ? toHex(state.snaps.turbo) : '(chưa chụp)'}`, 'Đã copy so sánh');
+  const ns = t('diffNotSnapped');
+  copyText(`B1 Custom 100: ${state.snaps.c100 ? toHex(state.snaps.c100) : `(${ns})`}\nB1 Turbo     : ${state.snaps.turbo ? toHex(state.snaps.turbo) : `(${ns})`}`, t('toastCopied'));
 };
 
 // ================= BIỂU ĐỒ & CSV & CẢNH BÁO =================
 function drawChart() {
-  const cv = $('teleChart'), ctx = cv.getContext('2d');
+  const cv = $('teleChart'); if (!cv) return;
+  const ctx = cv.getContext('2d');
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   const cssW = cv.clientWidth || 320, cssH = 190;
   if (cv.width !== Math.round(cssW * dpr) || cv.height !== Math.round(cssH * dpr)) {
@@ -795,18 +1165,18 @@ function drawChart() {
   const dark = isDarkActive();
   const winSec = Number($('chartWin').value), now = Date.now();
   const data = winSec > 0 ? state.history.filter(d => now - d.ts <= winSec * 1000) : state.history;
-  $('chartPts').textContent = `${data.length} mẫu`;
+  $('chartPts').textContent = t('chartPts', { n: data.length });
 
   const pad = { l: 34, r: 34, t: 10, b: 18 }, pw = cssW - pad.l - pad.r, ph = cssH - pad.t - pad.b;
   ctx.strokeStyle = dark ? '#2d3545' : '#dfe2e6'; ctx.lineWidth = 1;
   for (let i = 0; i <= 4; i++) { const y = pad.t + (ph * i / 4); ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(cssW - pad.r, y); ctx.stroke(); }
-  if (data.length < 2) { ctx.fillStyle = dark ? '#8d96a5' : '#8a9099'; ctx.font = '12px system-ui'; ctx.fillText('Chờ dữ liệu B1 để vẽ biểu đồ…', pad.l + 8, pad.t + ph / 2); return; }
+  if (data.length < 2) { ctx.fillStyle = dark ? '#8d96a5' : '#8a9099'; ctx.font = '12px system-ui'; ctx.fillText(t('chartWait'), pad.l + 8, pad.t + ph / 2); return; }
 
   const temps = data.map(d => d.temp), pwrs = data.map(d => d.pwrW);
   const minT = Math.min(-20, Math.floor(Math.min(...temps) - 2)), maxT = Math.max(25, Math.ceil(Math.max(...temps) + 2));
   const maxW = Math.max(40, Math.ceil(Math.max(...pwrs) + 5));
   const t0 = data[0].ts, tSpan = Math.max(1000, data[data.length - 1].ts - t0);
-  const xOf = ts => pad.l + ((ts - t0) / tSpan) * pw, yOfT = t => pad.t + (1 - (t - minT) / (maxT - minT)) * ph, yOfW = w => pad.t + (1 - w / maxW) * ph;
+  const xOf = ts => pad.l + ((ts - t0) / tSpan) * pw, yOfT = tmp => pad.t + (1 - (tmp - minT) / (maxT - minT)) * ph, yOfW = w => pad.t + (1 - w / maxW) * ph;
 
   ctx.font = '10px monospace';
   ctx.fillStyle = '#4cc91f'; ctx.textAlign = 'right';
@@ -829,11 +1199,15 @@ function buildCsvString() {
   return 'timestamp,power,mode,level,temp_c,power_w,input_voltage_v,inferred_flag,raw_b1_hex\n' +
     state.csvRows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
 }
-window.toggleRec = () => { state.recording = !state.recording; $('bRec').textContent = state.recording ? '■ Dừng ghi CSV' : '● Ghi CSV'; $('bRec').classList.toggle('pwr-off', state.recording); };
-window.clearRec = () => { state.csvRows = []; $('bCsv').textContent = 'Xuất CSV (0)'; toast('Đã xóa log CSV'); };
-window.copyCsv = () => { if (!state.csvRows.length) { toast('Chưa có mẫu CSV'); return; } copyText(buildCsvString(), `Đã copy ${state.csvRows.length} dòng CSV`); };
+window.toggleRec = () => {
+  state.recording = !state.recording;
+  $('bRec').textContent = state.recording ? t('btnRecStop') : t('btnRecStart');
+  $('bRec').classList.toggle('pwr-off', state.recording);
+};
+window.clearRec = () => { state.csvRows = []; $('bCsv').textContent = `${t('csvExport')} (0)`; toast(t('toastCsvCleared')); };
+window.copyCsv = () => { if (!state.csvRows.length) { toast(t('toastCsvEmpty')); return; } copyText(buildCsvString(), t('toastCsvCopied', { n: state.csvRows.length })); };
 window.exportCsv = () => {
-  if (!state.csvRows.length) { toast('Chưa có mẫu CSV'); return; }
+  if (!state.csvRows.length) { toast(t('toastCsvEmpty')); return; }
   const blob = new Blob([buildCsvString()], { type: 'text/csv;charset=utf-8' }), url = URL.createObjectURL(blob);
   const a = document.createElement('a'); a.href = url; a.download = `th28_log_${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.csv`;
   document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 2500);
@@ -866,17 +1240,17 @@ function triggerAlertBanner(msg) {
 function updateChargerBadge(a, volt) {
   const el = $('chargerBadge'); if (!el) return;
   if (!a.pwr) {
-    el.textContent = `${volt.toFixed(1)}V · Chờ tải`;
+    el.textContent = t('chargerIdle', { v: volt.toFixed(1) });
     el.className = 'badge info';
     return;
   }
   const highDemand = a.mode === 0x13 || (a.mode === 0x15 && a.lvl >= 85);
   const weak = highDemand && (volt <= 9.5 || a.pwrW < 22);
   if (weak) {
-    el.textContent = cfg.lang === 'en' ? `Weak Charger (${volt.toFixed(1)}V · ${a.pwrW}W)` : `Củ sạc / Cáp yếu (${volt.toFixed(1)}V · ${a.pwrW}W)`;
+    el.textContent = t('chargerWeak', { v: volt.toFixed(1), w: a.pwrW });
     el.className = 'badge warn';
   } else {
-    el.textContent = cfg.lang === 'en' ? `Power OK (${volt.toFixed(1)}V)` : `Nguồn ổn định (${volt.toFixed(1)}V)`;
+    el.textContent = t('chargerOk', { v: volt.toFixed(1) });
     el.className = 'badge on';
   }
 }
@@ -885,24 +1259,22 @@ function runProtectionGuards(a, volt) {
   let msg = '';
   const now = Date.now();
 
-  // 1. Ngưỡng nhiệt độ
   if ($('chkAlert').checked) {
     const hot = Number($('thHot').value), cold = Number($('thCold').value);
-    if (!Number.isNaN(hot) && a.temp > hot) msg = `CẢNH BÁO NÓNG: ${a.temp}°C > ${hot}°C`;
-    else if (!Number.isNaN(cold) && a.temp < cold) msg = `CẢNH BÁO LẠNH: ${a.temp}°C < ${cold}°C`;
+    if (!Number.isNaN(hot) && a.temp > hot) msg = t('alertHot', { t: a.temp, th: hot });
+    else if (!Number.isNaN(cold) && a.temp < cold) msg = t('alertCold', { t: a.temp, th: cold });
   }
 
-  // 2. Sụt áp bất thường (b18)
   if (cfg.voltGuard && a.pwr && a.pwrW >= 12) {
     const sagDrop = state.stats.peakV >= 11 && (state.stats.peakV - volt) >= 1.5;
     const lowRail = state.stats.peakV >= 11 && volt <= 8.2;
     if (sagDrop || lowRail) {
       state.stats.lowVoltTicks++;
       if (state.stats.lowVoltTicks >= 3) {
-        if (!msg) msg = `SỤT ÁP BẤT THƯỜNG: ${volt.toFixed(1)}V (đỉnh ${state.stats.peakV.toFixed(1)}V)`;
+        if (!msg) msg = t('alertVolt', { v: volt.toFixed(1), pk: state.stats.peakV.toFixed(1) });
         if (cfg.voltAutoDrop && (a.mode === 0x13 || (a.mode === 0x15 && a.lvl > 70))) {
           state.stats.lowVoltTicks = 0;
-          log(`BẢO VỆ SỤT ÁP (${volt.toFixed(1)}V) -> Tự hạ về 70%`);
+          log(`VOLT GUARD (${volt.toFixed(1)}V) -> Drop to 70%`);
           reqLevel(70, 'custom');
         }
       }
@@ -913,7 +1285,6 @@ function runProtectionGuards(a, volt) {
     state.stats.lowVoltTicks = 0;
   }
 
-  // 3. Chống quá nhiệt / kẹt quạt
   const fg = state.fanGuard;
   if (cfg.fanGuard && a.pwr && a.pwrW >= 20) {
     if (!fg.highWStartAt) { fg.highWStartAt = now; fg.baseTemp = a.temp; fg.tripped = false; }
@@ -922,10 +1293,12 @@ function runProtectionGuards(a, volt) {
       const risingAnomaly = elapsed >= 45 && (a.temp - fg.baseTemp >= 4);
       const overheat = a.temp > 38;
       if (risingAnomaly || overheat) {
-        msg = overheat ? `QUÁ NHIỆT NGUY HIỂM: ${a.temp}°C!` : `NGHI KẸT QUẠT / BÍ GIÓ: ${a.pwrW}W nhưng tăng +${a.temp - fg.baseTemp}°C!`;
+        msg = overheat
+          ? t('alertOverheat', { t: a.temp })
+          : t('alertFan', { w: a.pwrW, dt: a.temp - fg.baseTemp });
         if (cfg.fanAutoCut && !fg.tripped) {
           fg.tripped = true;
-          log('BẢO VỆ QUÁ NHIỆT/KẸT QUẠT -> Tự ngắt nguồn (B4 00)');
+          log('FAN/OVERHEAT GUARD -> Auto cut power (B4 00)');
           reqPower(false, { forceImmediate: true });
         }
       }
@@ -968,8 +1341,11 @@ function updateSessionMetrics(a, volt, dWh) {
 }
 function renderSessionLive() {
   const s = state.session;
+  if (!$('ssDur')) return;
   if (!s.active || !s.startedAt) {
-    if ($('ssDur')) { $('ssDur').textContent = '00:00'; $('ssRange').textContent = '-- → --'; $('ssRate').textContent = '-- °C/p'; $('ssT0').textContent = '--'; $('ssT10').textContent = '--'; $('ssWh').textContent = '0.00 Wh'; }
+    $('ssDur').textContent = '00:00'; $('ssRange').textContent = '-- → --';
+    $('ssRate').textContent = `-- ${t('sessUnitRate')}`; $('ssT0').textContent = '--';
+    $('ssT10').textContent = '--'; $('ssWh').textContent = '0.00 Wh';
     return;
   }
   const sec = Math.max(1, Math.round((Date.now() - s.startedAt) / 1000));
@@ -977,7 +1353,7 @@ function renderSessionLive() {
   const rate = sec >= 10 ? (drop / (sec / 60)).toFixed(1) : '--';
   $('ssDur').textContent = fmtDuration(sec);
   $('ssRange').textContent = `${s.startTemp}° → ${s.minTemp}°`;
-  $('ssRate').textContent = `${rate} °C/p`;
+  $('ssRate').textContent = `${rate} ${t('sessUnitRate')}`;
   $('ssT0').textContent = s.t0Sec !== null ? `${s.t0Sec}s` : '--';
   $('ssT10').textContent = s.t10Sec !== null ? `${s.t10Sec}s` : '--';
   $('ssWh').textContent = `${s.wh.toFixed(2)} Wh`;
@@ -992,7 +1368,8 @@ window.saveCurrentSession = () => {
   if (!s.active || !s.cnt) { toast(cfg.lang === 'en' ? 'No active session data' : 'Chưa có dữ liệu phiên để lưu'); return; }
   const sec = Math.max(1, Math.round((Date.now() - s.startedAt) / 1000));
   const avgW = (s.sumW / s.cnt).toFixed(1), avgV = (s.sumV / s.cnt).toFixed(1);
-  const label = ($('sessLabelInput').value || '').trim() || `Phiên ${new Date().toTimeString().slice(0, 5)} (${avgV}V)`;
+  const pfx = cfg.lang === 'en' ? 'Session' : 'Phiên';
+  const label = ($('sessLabelInput').value || '').trim() || `${pfx} ${new Date().toTimeString().slice(0, 5)} (${avgV}V)`;
   savedSessions.unshift({
     label, dur: fmtDuration(sec), startT: s.startTemp, minT: s.minTemp,
     t0: s.t0Sec, t10: s.t10Sec, avgW, maxW: s.maxW, avgV, wh: s.wh.toFixed(2)
@@ -1008,9 +1385,9 @@ function renderSessionList() {
   el.innerHTML = savedSessions.map((x, i) => `<div class="sess-item">
     <div style="min-width:0">
       <b>${escHtml(x.label)} · ${x.dur}</b>
-      <small>${x.startT}°→${x.minT}° · 0°C:${x.t0 ?? '--'}s · -10°C:${x.t10 ?? '--'}s · ${x.avgV}V · TB ${x.avgW}W · ${x.wh}Wh</small>
+      <small>${x.startT}°→${x.minT}° · 0°C:${x.t0 ?? '--'}s · -10°C:${x.t10 ?? '--'}s · ${x.avgV}V · ${t('sessAvgShort')} ${x.avgW}W · ${x.wh}Wh</small>
     </div>
-    <button class="sm ghost" onclick="delSession(${i})" aria-label="Xóa">×</button>
+    <button class="sm ghost" onclick="delSession(${i})" aria-label="${escHtml(t('ariaDel'))}">×</button>
   </div>`).join('');
 }
 
@@ -1031,37 +1408,37 @@ function isNewerVersion(remote, local) {
 }
 window.checkUpdates = async () => {
   const repo = $('cfgRepo').value.trim().replace(/^https?:\/\/github\.com\//i, '').replace(/\/+$/, '');
-  if (!repo || !repo.includes('/')) { toast('Nhập đúng dạng owner/repo'); return; }
+  if (!repo || !repo.includes('/')) { toast(t('updRepoErr')); return; }
   cfg.githubRepo = repo; saveCfg();
   const btn = $('bCheckUpd'), box = $('updStatus');
-  btn.disabled = true; btn.textContent = 'Đang kiểm tra…';
-  box.className = 'upd-box'; box.textContent = `Đang kiểm tra phát hành từ ${repo}…`;
+  btn.disabled = true; btn.textContent = t('btnCheckingUpd');
+  box.className = 'upd-box'; box.textContent = t('updChecking', { repo });
   $('bOpenRel').style.display = 'none';
   try {
     const res = await fetch(`https://api.github.com/repos/${repo}/releases`, { headers: { Accept: 'application/vnd.github+json' } });
-    if (!res.ok) throw new Error(res.status === 404 ? 'Không thấy kho GitHub hoặc chưa có Release' : `HTTP ${res.status}`);
+    if (!res.ok) throw new Error(res.status === 404 ? t('updNotFound') : `HTTP ${res.status}`);
     const list = await res.json();
     if (!Array.isArray(list) || !list.length) {
-      box.innerHTML = `Chưa có bản Release nào trên <b>${escHtml(repo)}</b>. Hiện tại: <b>v${APP_VERSION}</b>.`;
+      box.innerHTML = t('updNone', { repo: escHtml(repo), ver: APP_VERSION });
     } else {
       const latest = list[0], tag = latest.tag_name || latest.name || '';
       const apk = (latest.assets || []).find(a => /\.apk$/i.test(a.name || ''));
       latestReleaseUrl = apk?.browser_download_url || latest.html_url || `https://github.com/${repo}/releases`;
       if (isNewerVersion(tag, APP_VERSION)) {
         box.className = 'upd-box has-new';
-        box.innerHTML = `Có bản mới <b>${escHtml(tag)}</b> (hiện tại v${APP_VERSION}).${latest.body ? '<br>' + escHtml(latest.body.slice(0, 140)) : ''}`;
-        $('bOpenRel').textContent = apk ? 'Tải APK mới' : 'Mở trang phát hành';
+        box.innerHTML = `${t('updHasNew', { tag: escHtml(tag), ver: APP_VERSION })}${latest.body ? '<br>' + escHtml(latest.body.slice(0, 140)) : ''}`;
+        $('bOpenRel').textContent = apk ? t('btnDlApk') : t('btnOpenRel');
         $('bOpenRel').style.display = 'block';
-        toast(`Có bản mới ${tag}!`);
+        toast(t('toastNewVer', { tag }));
       } else {
-        box.innerHTML = `Bạn đang ở bản mới nhất (<b>v${APP_VERSION}</b> · GitHub: ${escHtml(tag)}).`;
-        toast('Đã là bản mới nhất');
+        box.innerHTML = t('updLatest', { ver: APP_VERSION, tag: escHtml(tag) });
+        toast(t('toastLatest'));
       }
     }
   } catch (e) {
-    box.textContent = 'Không kiểm tra được cập nhật: ' + (e.message || 'Kiểm tra kết nối mạng');
-    toast('Lỗi kiểm tra cập nhật');
-  } finally { btn.disabled = false; btn.textContent = 'Kiểm tra cập nhật'; }
+    box.textContent = t('updFail', { msg: e.message || t('updCheckNet') });
+    toast(t('toastUpdErr'));
+  } finally { btn.disabled = false; btn.textContent = t('btnCheckUpd'); }
 };
 window.openReleaseUrl = () => { if (latestReleaseUrl) window.open(latestReleaseUrl, '_blank', 'noopener'); };
 
@@ -1072,6 +1449,7 @@ function applyCfgToForm() {
   $('chkScanAll').checked = !!cfg.scanAll;
   $('chkRamp').checked = !!cfg.ramp;
   $('chkModeLed').checked = cfg.modeLedSync !== false;
+  if ($('chkBgLedShow')) $('chkBgLedShow').checked = cfg.bgLedShow !== false;
   $('chkAlert').checked = !!cfg.alert;
   $('chkBeep').checked = !!cfg.beep;
   $('chkVoltGuard').checked = cfg.voltGuard !== false;
@@ -1090,7 +1468,7 @@ function parsePollField(str, defCmd) { const b = parseHex(str); return b.length 
 window.saveTxConfig = () => {
   try {
     const devId = parseHex($('cfgDevId').value);
-    if (devId.length !== 6) throw new Error('DEV_ID phải đúng 6 byte hex');
+    if (devId.length !== 6) throw new Error(t('errDevIdLen'));
     const b1 = parsePollField($('txCfgB1').value, 0xB1), b9 = parsePollField($('txCfgB9').value, 0xB9);
     cfg.devId = devId;
     cfg.svc = $('cfgSvc').value.trim() || DEFAULT_CFG.svc;
@@ -1098,20 +1476,20 @@ window.saveTxConfig = () => {
     cfg.ntf = $('cfgNtf').value.trim() || DEFAULT_CFG.ntf;
     cfg.pollCmdB1 = b1.cmd; cfg.pollExtB1 = b1.ext; cfg.pollCmdB9 = b9.cmd; cfg.pollExtB9 = b9.ext;
     cfg.txWriteMode = $('txWriteMode').value;
-    saveCfg(); toast('Đã lưu cấu hình TX');
-  } catch (e) { toast(e.message); log('LỖI LƯU TX: ' + e.message); }
+    saveCfg(); toast(t('toastTxSaved'));
+  } catch (e) { toast(e.message); log('TX SAVE ERR: ' + e.message); }
 };
 window.resetTxConfig = () => {
   Object.assign(cfg, DEFAULT_CFG, { devId: DEFAULT_CFG.devId.slice(), pollExtB1: [], pollExtB9: [] });
-  applyCfgToForm(); applyTheme(); saveCfg(); toast('Đã khôi phục mặc định');
+  applyCfgToForm(); applyTheme(); applyLang(); saveCfg(); toast(t('toastResetDef'));
 };
 window.sendCustomHex = () => {
   try {
     const cmd = parseInt($('cCmd').value.trim(), 16);
-    if (Number.isNaN(cmd)) throw new Error('CMD không hợp lệ');
+    if (Number.isNaN(cmd)) throw new Error(t('errCmdBad'));
     enqueueCmd(cmd, parseHex($('cExt').value), { priority: true, coalesce: false });
-    toast(`Đã gửi 0x${h2(cmd)}`);
-  } catch (e) { log('LỖI: ' + e.message); toast(e.message); }
+    toast(t('toastSentCmd', { cmd: h2(cmd) }));
+  } catch (e) { log('ERR: ' + e.message); toast(e.message); }
 };
 function copyText(txt, msg) {
   if (navigator.clipboard?.writeText) navigator.clipboard.writeText(txt).then(() => toast(msg)).catch(() => fallbackCopy(txt, msg));
@@ -1123,12 +1501,20 @@ function fallbackCopy(txt, msg) {
   ta.style.cssText = 'position:fixed;top:-9999px;left:-9999px;opacity:0';
   document.body.appendChild(ta); ta.focus(); ta.select();
   try { ta.setSelectionRange(0, txt.length); } catch (_) {}
-  try { const ok = document.execCommand('copy'); toast(ok ? msg : 'Không copy được'); } catch (_) { toast('Không copy được'); }
+  try { const ok = document.execCommand('copy'); toast(ok ? msg : t('toastCopyFail')); } catch (_) { toast(t('toastCopyFail')); }
   ta.remove();
 }
-function log(s) { const t = new Date().toTimeString().slice(0, 8), el = $('log'); el.textContent = `[${t}] ${s}\n` + el.textContent.slice(0, 6000); }
-function updateMetaStrip() { $('stOk').textContent = state.stats.ok; $('stBad').textContent = state.stats.badCs; $('stFrag').textContent = state.stats.frag; $('stQ').textContent = txQueue.length; }
-// (B1 age ticker khởi chạy trong initApp())
+function log(s) {
+  const ts = new Date().toTimeString().slice(0, 8), el = $('log');
+  if (!el) return;
+  el.textContent = `[${ts}] ${s}\n` + el.textContent.slice(0, 6000);
+}
+function updateMetaStrip() {
+  if ($('stOk')) $('stOk').textContent = state.stats.ok;
+  if ($('stBad')) $('stBad').textContent = state.stats.badCs;
+  if ($('stFrag')) $('stFrag').textContent = state.stats.frag;
+  if ($('stQ')) $('stQ').textContent = txQueue.length;
+}
 
 function loadCfg() {
   try {
@@ -1144,7 +1530,7 @@ function loadCfg() {
     if (['RGB', 'GRB', 'BGR', 'RBG'].includes(s.ord)) cfg.ord = s.ord;
     if (['light', 'dark', 'auto'].includes(s.theme)) cfg.theme = s.theme;
     if (s.lang === 'en' || s.lang === 'vi') cfg.lang = s.lang;
-    ['ramp', 'autoReconn', 'scanAll', 'modeLedSync', 'alert', 'beep', 'voltGuard', 'voltAutoDrop', 'softStop', 'fanGuard', 'fanAutoCut'].forEach(k => { if (typeof s[k] === 'boolean') cfg[k] = s[k]; });
+    ['ramp', 'autoReconn', 'scanAll', 'modeLedSync', 'bgLedShow', 'alert', 'beep', 'voltGuard', 'voltAutoDrop', 'softStop', 'fanGuard', 'fanAutoCut'].forEach(k => { if (typeof s[k] === 'boolean') cfg[k] = s[k]; });
     if (s.thHot !== undefined) cfg.thHot = s.thHot;
     if (s.thCold !== undefined) cfg.thCold = s.thCold;
     if (['writeWithoutResponse', 'writeWithResponse', 'auto'].includes(s.txWriteMode)) cfg.txWriteMode = s.txWriteMode;
@@ -1164,6 +1550,7 @@ window.saveCfg = () => {
   try {
     cfg.txWriteMode = $('txWriteMode').value; cfg.ord = $('colorOrd').value;
     cfg.ramp = $('chkRamp').checked; cfg.modeLedSync = $('chkModeLed').checked;
+    if ($('chkBgLedShow')) cfg.bgLedShow = $('chkBgLedShow').checked;
     cfg.autoReconn = $('chkAutoReconn').checked; cfg.scanAll = $('chkScanAll').checked;
     cfg.alert = $('chkAlert').checked; cfg.thHot = Number($('thHot').value);
     cfg.thCold = Number($('thCold').value); cfg.beep = $('chkBeep').checked;
@@ -1197,41 +1584,42 @@ window.toggleTurbo = () => {
 window.toggleAlertCard = () => { $('chkAlert').checked = !$('chkAlert').checked; saveCfg(); if (curTab === 'chart') drawChart(); };
 window.toggleAutoReconnCard = () => {
   $('chkAutoReconn').checked = !$('chkAutoReconn').checked; saveCfg();
-  toast($('chkAutoReconn').checked ? 'Đã bật tự kết nối lại' : 'Đã tắt tự kết nối lại');
+  toast($('chkAutoReconn').checked ? t('toastReconnOn') : t('toastReconnOff'));
 };
 function syncPivaCards() {
   const eff = getEffectiveB1(), st = state.stats;
-  const id = state.ledUi.id, b0 = clamp($('b0Slider').value, 0, 100);
-  const name = LED_META[id]?.name || ('LED ' + id);
+  const id = state.ledUi.id, b0 = clamp($('b0Slider')?.value ?? 100, 0, 100);
+  const name = (typeof ledName === 'function') ? ledName(id) : (LED_META[id]?.name || ('LED ' + id));
   const showActive = (typeof getActiveShow === 'function') ? getActiveShow() : null;
+  const sName = showActive ? ((typeof showName === 'function') ? showName(showActive) : showActive.name) : '';
   const ledDesc = showActive
-    ? `Show: ${showActive.name}`
-    : (b0 === 0 ? 'Đã tắt đèn (độ sáng 0)' : `${name} · ${isLedCustom(id) ? rgbHex(state.ledUi.rgb) : 'đa sắc'}`);
-  $('ledCardSub').textContent = ledDesc;
+    ? `${t('showPrefix')}: ${sName}`
+    : (b0 === 0 ? t('ledOffZero') : `${name} · ${isLedCustom(id) ? rgbHex(state.ledUi.rgb) : t('ledMultiShort')}`);
+  if ($('ledCardSub')) $('ledCardSub').textContent = ledDesc;
   if ($('ledHeroCap')) $('ledHeroCap').textContent = ledDesc;
   const ledOnUi = b0 > 0 || !!showActive;
-  $('ledSwitch').classList.toggle('is-on', ledOnUi);
+  if ($('ledSwitch')) $('ledSwitch').classList.toggle('is-on', ledOnUi);
   if ($('ledMasterSwitch')) $('ledMasterSwitch').classList.toggle('is-on', ledOnUi);
 
   const activeGuards = [
-    $('chkAlert').checked, $('chkVoltGuard').checked, $('chkSoftStop').checked, $('chkFanGuard').checked
+    $('chkAlert')?.checked, $('chkVoltGuard')?.checked, $('chkSoftStop')?.checked, $('chkFanGuard')?.checked
   ].filter(Boolean).length;
-  $('alertSwitch').classList.toggle('is-on', activeGuards > 0);
-  $('alertCardSub').textContent = activeGuards > 0
-    ? (cfg.lang === 'en' ? `${activeGuards}/4 guards active` : `Đang bật ${activeGuards}/4 lớp bảo vệ`)
-    : (cfg.lang === 'en' ? 'All off' : 'Đang tắt');
+  if ($('alertSwitch')) $('alertSwitch').classList.toggle('is-on', activeGuards > 0);
+  if ($('alertCardSub')) {
+    $('alertCardSub').textContent = activeGuards > 0 ? t('guardsActiveSub', { n: activeGuards }) : t('stateOff');
+  }
   if ($('protStateBadge')) {
-    $('protStateBadge').textContent = activeGuards > 0 ? `${activeGuards}/4 Bật` : 'Đang tắt';
+    $('protStateBadge').textContent = activeGuards > 0 ? t('protGuardsBadge', { n: activeGuards }) : t('stateOff');
     $('protStateBadge').className = 'badge ' + (activeGuards > 0 ? 'on' : '');
   }
 
-  const autoR = $('chkAutoReconn').checked;
+  const autoR = !!$('chkAutoReconn')?.checked;
   if ($('reconnCardSwitch')) $('reconnCardSwitch').classList.toggle('is-on', autoR);
-  if ($('reconnCardSub')) $('reconnCardSub').textContent = autoR ? 'Tự nối lại: Bật · Giao diện' : 'Tự nối lại: Tắt · Giao diện';
+  if ($('reconnCardSub')) $('reconnCardSub').textContent = autoR ? t('reconnOnSub') : t('reconnOffSub');
 
-  $('heroMinT').textContent = (st.minT !== null && st.minT !== undefined) ? `${st.minT}°C` : '--';
+  if ($('heroMinT')) $('heroMinT').textContent = (st.minT !== null && st.minT !== undefined) ? `${st.minT}°C` : '--';
   const is100 = eff.hasB1 && eff.pwr && eff.mode === 0x15 && eff.lvl === 100;
-  $('turboSub').textContent = is100 ? 'Đang chạy tối đa 100%' : 'Siêu tốc 100% · Cánh bướm';
+  if ($('turboSub')) $('turboSub').textContent = is100 ? t('turboSubOn') : t('turboSubOff');
   if ($('turboSwitch')) $('turboSwitch').classList.toggle('is-on', is100);
 }
 
@@ -1262,15 +1650,15 @@ function initTouchGestures() {
 function bindCoreControls() {
   $('bRetry').onclick = () => { if (state.pending?.retryFn) { const fn = state.pending.retryFn; clearPending(); fn(); } };
   $('bDismiss').onclick = clearPending;
-$('lvlSlider').addEventListener('pointerdown', () => { state.sliderDragging = true; });
-$('lvlSlider').addEventListener('input', e => {
-  clearTimeout(nudgeTimer); paintRangeRaf(e.target);
-  const n = Number(e.target.value);
-  $('lvlVal').textContent = n; $('wSub').textContent = n === 0 ? 'Thả tay để Tắt Turbo → AI' : `Thả tay gửi mức ${n}%`;
-});
-$('lvlSlider').addEventListener('change', e => { state.sliderDragging = false; reqLevel(Number(e.target.value), 'custom'); });
-$('lvlSlider').addEventListener('pointercancel', () => { state.sliderDragging = false; });
-$('lvlSlider').addEventListener('blur', () => { state.sliderDragging = false; });
+  $('lvlSlider').addEventListener('pointerdown', () => { state.sliderDragging = true; });
+  $('lvlSlider').addEventListener('input', e => {
+    clearTimeout(nudgeTimer); paintRangeRaf(e.target);
+    const n = Number(e.target.value);
+    $('lvlVal').textContent = n; $('wSub').textContent = n === 0 ? t('wSubRelAi') : t('wSubRelLvl', { lvl: n });
+  });
+  $('lvlSlider').addEventListener('change', e => { state.sliderDragging = false; reqLevel(Number(e.target.value), 'custom'); });
+  $('lvlSlider').addEventListener('pointercancel', () => { state.sliderDragging = false; });
+  $('lvlSlider').addEventListener('blur', () => { state.sliderDragging = false; });
 }
 
 let b1AgeTimer = null;
@@ -1284,17 +1672,13 @@ function initApp() {
   initB1Table();
   loadCfg();
   if (typeof initLedUi === 'function') initLedUi();
-  applyTheme();
-  applyLang();
   loadPresets();
   loadSessions();
   bindCoreControls();
   initTouchGestures();
-  refreshTransportBadge();
+  applyLang();
   if (typeof updColorUi === 'function') updColorUi();
   if (typeof updLedUi === 'function') updLedUi();
-  renderFromTruth();
-  renderTimerUi();
   restoreSleepTimer();
   showTab('ctrl');
   syncPivaCards();
@@ -1302,12 +1686,15 @@ function initApp() {
   b1AgeTimer = setInterval(() => {
     if (!state.actual.lastB1At) return;
     const sec = Math.floor((Date.now() - state.actual.lastB1At) / 1000);
-    $('stAge').textContent = sec + 's';
-    const hAge = $('heroAge'); hAge.textContent = `B1: ${sec}s trước`;
-    hAge.classList.toggle('stale-warn', state.connected && sec >= 6 && sec < 12);
-    hAge.classList.toggle('stale-err', state.connected && sec >= 12);
+    if ($('stAge')) $('stAge').textContent = sec + 's';
+    const hAge = $('heroAge');
+    if (hAge) {
+      hAge.textContent = t('heroAge', { sec });
+      hAge.classList.toggle('stale-warn', state.connected && sec >= 6 && sec < 12);
+      hAge.classList.toggle('stale-err', state.connected && sec >= 12);
+    }
   }, 1000);
-  log(`Khởi động Kiri TH28 Pro Max v${APP_VERSION} [XuanKhanh] — DEV_ID: ${toHex(cfg.devId)}`);
+  log(`Boot Kiri TH28 Pro Max v${APP_VERSION} [XuanKhanh] — DEV_ID: ${toHex(cfg.devId)}`);
 }
 
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initApp);
