@@ -511,6 +511,7 @@ input[type=number]{width:68px;text-align:center}
 </defs></svg>
 
 <div id="app">
+  <div id="app">
 <!-- HEADER -->
 <header class="phdr">
   <div class="sig-row">
@@ -518,9 +519,9 @@ input[type=number]{width:68px;text-align:center}
     <span class="ver-pill" id="hdrVer">v1.0.3</span>
   </div>
   <div class="phdr-main">
-    <button class="hbtn hide" id="bBack" onclick="goBack()" aria-label="Quay lại"><svg class="i"><use href="#i-back"/></svg></button>
+    <button class="hbtn hide" id="bBack" onclick="goBack()" aria-label="Quay lại" data-i18n-aria="ariaBack"><svg class="i"><use href="#i-back"/></svg></button>
     <div class="htitle"><h1 id="hTitle">Kiri TH28 Pro Max</h1><i class="hline"></i></div>
-    <button class="hbtn" id="bMenu" onclick="switchTab('tx')" aria-label="Cài đặt & kết nối"><svg class="i"><use href="#i-menu"/></svg></button>
+    <button class="hbtn" id="bMenu" onclick="switchTab('tx')" aria-label="Cài đặt & kết nối" data-i18n-aria="ariaMenu"><svg class="i"><use href="#i-menu"/></svg></button>
   </div>
 </header>
 
@@ -528,20 +529,20 @@ input[type=number]{width:68px;text-align:center}
 <div class="banner" id="pendingBar">
   <div style="display:flex;align-items:center;gap:8px;min-width:0">
     <div class="spin" id="pendingSpin"></div>
-    <span id="pendingTxt" style="overflow:hidden;text-overflow:ellipsis">Đang chuyển…</span>
+    <span id="pendingTxt" style="overflow:hidden;text-overflow:ellipsis" data-i18n="pendingDefault">Đang chuyển…</span>
   </div>
   <div style="display:flex;gap:6px;flex-shrink:0">
-    <button class="sm" id="bRetry" style="display:none;background:#d92d20;border-color:#b42318;color:#fff">Thử lại</button>
-    <button class="sm ghost" id="bDismiss" style="display:none">Đóng</button>
+    <button class="sm" id="bRetry" style="display:none;background:#d92d20;border-color:#b42318;color:#fff" data-i18n="btnRetry">Thử lại</button>
+    <button class="sm ghost" id="bDismiss" style="display:none" data-i18n="btnDismiss">Đóng</button>
   </div>
 </div>
 <div class="banner soft" id="softStopBar">
-  <span id="softStopTxt">Đang tắt êm xả nhiệt…</span>
-  <button class="sm" style="background:#d92d20;border-color:#b42318;color:#fff" onclick="forcePowerOffNow()" id="bForceOff">Tắt ngay</button>
+  <span id="softStopTxt" data-i18n="softStopDefault">Đang tắt êm xả nhiệt…</span>
+  <button class="sm" style="background:#d92d20;border-color:#b42318;color:#fff" onclick="forcePowerOffNow()" id="bForceOff" data-i18n="bForceOff">Tắt ngay</button>
 </div>
 <div class="banner alert" id="alertBar">
-  <span id="alertTxt">Cảnh báo bảo vệ!</span>
-  <button class="sm ghost" onclick="ackAlert()" id="bAckAlert">Tắt báo</button>
+  <span id="alertTxt" data-i18n="alertDefault">Cảnh báo bảo vệ!</span>
+  <button class="sm ghost" onclick="ackAlert()" id="bAckAlert" data-i18n="bAckAlert">Tắt báo</button>
 </div>
 
 <!-- ==================== TAB 1: TRANG CHÍNH ==================== -->
@@ -550,16 +551,16 @@ input[type=number]{width:68px;text-align:center}
     <div class="ro-col">
       <div class="ro">
         <div class="ro-v"><span id="heroTemp">--</span><small>°C</small></div>
-        <div class="ro-l">Nhiệt độ mặt lạnh</div>
+        <div class="ro-l" data-i18n="heroTempLbl">Nhiệt độ mặt lạnh</div>
       </div>
       <div class="ro">
         <div class="ro-v"><span id="heroPwr">--</span><small>W</small></div>
-        <div class="ro-l">Công suất hiện tại</div>
+        <div class="ro-l" data-i18n="heroPwrLbl">Công suất hiện tại</div>
       </div>
       <div class="hero-meta">
-        <span class="mode-pill-center"><span class="m-dot" id="modeDot"></span><span id="heroMode">Chờ gói B1</span><span id="inferWrap"></span></span>
+        <span class="mode-pill-center"><span class="m-dot" id="modeDot"></span><span id="heroMode" data-i18n="heroModeWait">Chờ gói B1</span><span id="inferWrap"></span></span>
         <span class="timer-pill" id="heroTimerPill"><svg class="i" style="font-size:.82rem"><use href="#i-clock"/></svg><span id="heroTimerTxt">00:00</span></span>
-        <span id="demoPill" class="badge demo" style="display:none">XEM THỬ</span>
+        <span id="demoPill" class="badge demo" style="display:none" data-i18n="demoPillTxt">XEM THỬ</span>
         <span id="heroAge">B1: --</span>
       </div>
     </div>
@@ -640,7 +641,7 @@ input[type=number]{width:68px;text-align:center}
       <div class="stt">
         <span class="stt-ic"><svg class="i"><use href="#i-fan"/></svg></span>
         <b id="heroLvl">--</b>
-        <small>Mức hiện tại</small>
+        <small data-i18n="heroLvlLbl">Mức hiện tại</small>
       </div>
       <div class="stt">
         <span class="stt-ic"><svg class="i"><use href="#i-plug"/></svg></span>
@@ -650,12 +651,12 @@ input[type=number]{width:68px;text-align:center}
       <div class="stt">
         <span class="stt-ic"><svg class="i"><use href="#i-thermo"/></svg></span>
         <b id="heroMinT">--</b>
-        <small>Lạnh nhất</small>
+        <small data-i18n="heroMinTLbl">Lạnh nhất</small>
       </div>
       <div class="stt">
-        <span class="stt-sw"><button class="sw-t" id="bPwrToggle" onclick="haptic();onMainPowerToggle()" aria-label="Bật / tắt nguồn sò"></button></span>
+        <span class="stt-sw"><button class="sw-t" id="bPwrToggle" onclick="haptic();onMainPowerToggle()" aria-label="Bật / tắt nguồn sò" data-i18n-aria="ariaPwrToggle"></button></span>
         <b id="pwrBadge" class="badge">Chờ B1</b>
-        <small>Công tắc sò</small>
+        <small data-i18n="heroSwLbl">Công tắc sò</small>
       </div>
     </div>
 
@@ -664,22 +665,22 @@ input[type=number]{width:68px;text-align:center}
       <button class="mcard" data-mode="17" onclick="haptic();reqMode(0x11)">
         <span class="mc-dot"></span>
         <span class="mc-ic"><svg class="i"><use href="#i-fan"/></svg></span>
-        <b>L1</b><small>Im lặng</small>
+        <b>L1</b><small data-i18n="mL1Sub">Im lặng</small>
       </button>
       <button class="mcard" data-mode="18" onclick="haptic();reqMode(0x12)">
         <span class="mc-dot"></span>
         <span class="mc-ic"><svg class="i"><use href="#i-fan"/></svg></span>
-        <b>L2</b><small>Trung bình</small>
+        <b>L2</b><small data-i18n="mL2Sub">Trung bình</small>
       </button>
       <button class="mcard" data-mode="19" onclick="haptic();reqMode(0x13)">
         <span class="mc-dot"></span>
         <span class="mc-ic"><svg class="i"><use href="#i-fan"/></svg></span>
-        <b>L3</b><small>Cực nhanh</small>
+        <b>L3</b><small data-i18n="mL3Sub">Cực nhanh</small>
       </button>
       <button class="mcard" data-mode="20" onclick="haptic();reqMode(0x14)">
         <span class="mc-dot"></span>
         <span class="mc-ic"><svg class="i"><use href="#i-ai"/></svg></span>
-        <b>AI</b><small>Tự động</small>
+        <b>AI</b><small data-i18n="mAiSub">Tự động</small>
       </button>
     </div>
 
@@ -688,33 +689,33 @@ input[type=number]{width:68px;text-align:center}
       <div class="pcard" id="bTurboOn" role="button" tabindex="0" onclick="haptic();toggleTurbo()">
         <div class="pc-top">
           <span class="pc-ic"><svg class="i"><use href="#i-snow"/></svg></span>
-          <button class="sw-t sm-sw" id="turboSwitch" onclick="event.stopPropagation();haptic();toggleTurbo()" aria-label="Bật / tắt Siêu tốc 100%"></button>
+          <button class="sw-t sm-sw" id="turboSwitch" onclick="event.stopPropagation();haptic();toggleTurbo()" aria-label="Bật / tắt Siêu tốc 100%" data-i18n-aria="ariaTurboToggle"></button>
         </div>
-        <div><div class="pc-title">Làm mát cực mạnh</div><div class="pc-sub" id="turboSub">Siêu tốc 100% · Cánh bướm</div></div>
+        <div><div class="pc-title" data-i18n="cardTurboTitle">Làm mát cực mạnh</div><div class="pc-sub" id="turboSub">Siêu tốc 100% · Cánh bướm</div></div>
       </div>
 
       <div class="pcard" role="button" tabindex="0" onclick="switchTab('led')">
         <div class="pc-top">
           <span class="pc-ic"><svg class="i"><use href="#i-drop"/></svg></span>
-          <button class="sw-t sm-sw" id="ledSwitch" onclick="event.stopPropagation();haptic();toggleLedPower()" aria-label="Bật / tắt đèn LED"></button>
+          <button class="sw-t sm-sw" id="ledSwitch" onclick="event.stopPropagation();haptic();toggleLedPower()" aria-label="Bật / tắt đèn LED" data-i18n-aria="ariaLedToggle"></button>
         </div>
-        <div><div class="pc-title">Điều chỉnh màu</div><div class="pc-sub" id="ledCardSub">Hiệu ứng ánh sáng LED</div></div>
+        <div><div class="pc-title" data-i18n="cardLedTitle">Điều chỉnh màu</div><div class="pc-sub" id="ledCardSub">Hiệu ứng ánh sáng LED</div></div>
         <span class="chev"><svg class="i"><use href="#i-next"/></svg></span>
       </div>
 
       <div class="pcard" id="timerCard" role="button" tabindex="0" onclick="openTimerSheet()">
         <div class="pc-top">
           <span class="pc-ic"><svg class="i"><use href="#i-clock"/></svg></span>
-          <button class="sw-t sm-sw" id="timerSwitch" onclick="event.stopPropagation();haptic();toggleTimerQuick()" aria-label="Bật / tắt hẹn giờ"></button>
+          <button class="sw-t sm-sw" id="timerSwitch" onclick="event.stopPropagation();haptic();toggleTimerQuick()" aria-label="Bật / tắt hẹn giờ" data-i18n-aria="ariaTimerToggle"></button>
         </div>
-        <div><div class="pc-title">Hẹn giờ tắt</div><div class="pc-sub" id="timerCardSub">Đang tắt</div></div>
+        <div><div class="pc-title" data-i18n="cardTimerTitle">Hẹn giờ tắt</div><div class="pc-sub" id="timerCardSub">Đang tắt</div></div>
         <span class="chev"><svg class="i"><use href="#i-next"/></svg></span>
       </div>
 
       <div class="pcard" id="protectShortcutCard" role="button" tabindex="0" onclick="openTx('protectCard')">
         <div class="pc-top">
           <span class="pc-ic"><svg class="i"><use href="#i-shield"/></svg></span>
-          <button class="sw-t sm-sw" id="alertSwitch" onclick="event.stopPropagation();haptic();toggleAlertCard()" aria-label="Bật / tắt bảo vệ & cảnh báo"></button>
+          <button class="sw-t sm-sw" id="alertSwitch" onclick="event.stopPropagation();haptic();toggleAlertCard()" aria-label="Bật / tắt bảo vệ & cảnh báo" data-i18n-aria="ariaAlertToggle"></button>
         </div>
         <div><div class="pc-title" data-i18n="cardProtect">Bảo vệ &amp; Cảnh báo</div><div class="pc-sub" id="alertCardSub">Đang tắt</div></div>
         <span class="chev"><svg class="i"><use href="#i-next"/></svg></span>
@@ -724,15 +725,18 @@ input[type=number]{width:68px;text-align:center}
     <!-- Điều chỉnh tự do -->
     <div class="card">
       <div class="card-h">
-        <span style="display:flex;align-items:center;gap:7px"><svg class="i" style="font-size:1.1rem"><use href="#i-sliders"/></svg> Điều chỉnh tự do</span>
-        <span id="lvlInfo" style="font-size:.7rem;color:var(--mut);font-weight:600">Mức thật: --</span>
+        <span style="display:flex;align-items:center;gap:7px"><svg class="i" style="font-size:1.1rem"><use href="#i-sliders"/></svg> <span data-i18n="customCardTitle">Điều chỉnh tự do</span></span>
+        <span id="lvlInfo" style="font-size:.7rem;color:var(--mut);font-weight:600" data-i18n="lvlInfoWait">Mức thật: --</span>
       </div>
       <div class="speed-top">
         <div class="speed-big"><b id="lvlVal">--</b><span>%</span></div>
-        <div class="step-grp"><button class="step" onclick="haptic();nudgeLvl(-1)" aria-label="Giảm 1">−</button><button class="step" onclick="haptic();nudgeLvl(1)" aria-label="Tăng 1">+</button></div>
+        <div class="step-grp">
+          <button class="step" onclick="haptic();nudgeLvl(-1)" aria-label="Giảm 1" data-i18n-aria="ariaDec1">−</button>
+          <button class="step" onclick="haptic();nudgeLvl(1)" aria-label="Tăng 1" data-i18n-aria="ariaInc1">+</button>
+        </div>
       </div>
       <input id="lvlSlider" type="range" min="0" max="100" step="1" value="0">
-      <div class="w-sub" id="wSub">Kéo thanh để chọn 1–100% (0 = về AI), thả tay để gửi</div>
+      <div class="w-sub" id="wSub" data-i18n="wSubDefault">Kéo thanh để chọn 1–100% (0 = về AI), thả tay để gửi</div>
       <div class="chips" id="lvlChips">
         <button data-chip="0" onclick="haptic();reqLevel(0,'ai')">AI</button>
         <button data-chip="25" onclick="haptic();reqLevel(25,'custom')">25%</button>
@@ -741,14 +745,14 @@ input[type=number]{width:68px;text-align:center}
         <button data-chip="100" onclick="haptic();reqLevel(100,'custom')">100%</button>
       </div>
       <div class="row" style="margin-top:12px;padding-top:10px;border-top:1px solid var(--bd)">
-        <span style="color:var(--txt2);font-weight:600">Tăng/giảm êm (bậc ≤15 mỗi 0.45s)</span>
+        <span style="color:var(--txt2);font-weight:600" data-i18n="rampLbl">Tăng/giảm êm (bậc ≤15 mỗi 0.45s)</span>
         <label class="chk-sw"><input type="checkbox" id="chkRamp" checked onchange="haptic();saveCfg()"><i></i></label>
       </div>
     </div>
 
     <!-- Preset -->
     <div class="card">
-      <div class="card-h"><span>Cấu hình nhanh (Preset)</span><button class="sm ghost" onclick="openPresetModal()">+ Lưu</button></div>
+      <div class="card-h"><span data-i18n="presetTitle">Cấu hình nhanh (Preset)</span><button class="sm ghost" onclick="openPresetModal()" data-i18n="presetSaveBtn">+ Lưu</button></div>
       <div class="preset-list" id="presetList"></div>
     </div>
 
@@ -756,15 +760,15 @@ input[type=number]{width:68px;text-align:center}
     <div class="pgrid" style="margin-bottom:0">
       <div class="pcard" role="button" tabindex="0" onclick="switchTab('chart')" style="min-height:96px">
         <div class="pc-top"><span class="pc-ic"><svg class="i"><use href="#i-chart"/></svg></span></div>
-        <div><div class="pc-title">Biểu đồ &amp; CSV</div><div class="pc-sub">Nhiệt độ, công suất &amp; log</div></div>
+        <div><div class="pc-title" data-i18n="cardChartTitle">Biểu đồ &amp; CSV</div><div class="pc-sub" data-i18n="cardChartSub">Nhiệt độ, công suất &amp; log</div></div>
         <span class="chev"><svg class="i"><use href="#i-next"/></svg></span>
       </div>
       <div class="pcard" role="button" tabindex="0" onclick="switchTab('tx')" style="min-height:96px">
         <div class="pc-top">
           <span class="pc-ic"><svg class="i"><use href="#i-chip"/></svg></span>
-          <button class="sw-t sm-sw" id="reconnCardSwitch" onclick="event.stopPropagation();haptic();toggleAutoReconnCard()" aria-label="Tự kết nối lại"></button>
+          <button class="sw-t sm-sw" id="reconnCardSwitch" onclick="event.stopPropagation();haptic();toggleAutoReconnCard()" aria-label="Tự kết nối lại" data-i18n-aria="ariaAutoReconn"></button>
         </div>
-        <div><div class="pc-title">Cài đặt &amp; BLE</div><div class="pc-sub" id="reconnCardSub">Giao diện · Cập nhật</div></div>
+        <div><div class="pc-title" data-i18n="cardSettingsTitle">Cài đặt &amp; BLE</div><div class="pc-sub" id="reconnCardSub">Giao diện · Cập nhật</div></div>
         <span class="chev"><svg class="i"><use href="#i-next"/></svg></span>
       </div>
     </div>
@@ -813,44 +817,51 @@ input[type=number]{width:68px;text-align:center}
     <div class="card">
       <div class="led-master-row">
         <div>
-          <div style="font-size:.94rem;font-weight:800;color:var(--txt)">Công tắc đèn LED</div>
-          <div style="margin-top:4px"><span id="ledSyncBadge" class="badge">chờ B9</span></div>
+          <div style="font-size:.94rem;font-weight:800;color:var(--txt)" data-i18n="ledMasterTitle">Công tắc đèn LED</div>
+          <div style="margin-top:4px"><span id="ledSyncBadge" class="badge" data-i18n="ledWaitB9">chờ B9</span></div>
         </div>
-        <button class="sw-t" id="ledMasterSwitch" onclick="haptic();toggleLedPower()" aria-label="Bật / tắt đèn LED"></button>
+        <button class="sw-t" id="ledMasterSwitch" onclick="haptic();toggleLedPower()" aria-label="Bật / tắt đèn LED" data-i18n-aria="ariaLedToggle"></button>
       </div>
 
       <div class="row" style="margin-top:0;margin-bottom:12px;padding-bottom:10px;border-bottom:1px solid var(--bd)">
         <div>
-          <div style="font-size:.82rem;font-weight:700;color:var(--txt)">Đổi màu theo chế độ</div>
-          <div style="font-size:.69rem;color:var(--mut)">L1 Lục · L2 Lam · L3 Đỏ · AI Trắng (1,5s → tĩnh) · Turbo Cánh bướm</div>
+          <div style="font-size:.82rem;font-weight:700;color:var(--txt)" data-i18n="modeLedTitle">Đổi màu theo chế độ</div>
+          <div style="font-size:.69rem;color:var(--mut)" data-i18n="modeLedSub">L1 Lục · L2 Lam · L3 Đỏ · AI Trắng (1,5s → tĩnh) · Turbo Cánh bướm</div>
         </div>
         <label class="chk-sw"><input type="checkbox" id="chkModeLed" checked onchange="haptic();saveCfg()"><i></i></label>
       </div>
 
       <div class="led-strip" id="ledPreview"></div>
 
-      <div class="sub-h" style="margin-top:4px">Hiệu ứng đa sắc</div>
+      <div class="sub-h" style="margin-top:4px" data-i18n="ledSecMulti">Hiệu ứng đa sắc</div>
       <div class="g3" id="ledPresetGrid"></div>
 
-      <div class="sub-h">Tự chỉnh màu (RGB)</div>
+      <div class="sub-h" data-i18n="ledSecCustom">Tự chỉnh màu (RGB)</div>
       <div class="g3" id="ledCustomGrid"></div>
 
-      <div class="sub-h">Chế độ ẩn (firmware)</div>
+      <div class="sub-h" data-i18n="ledSecHidden">Chế độ ẩn (firmware)</div>
       <div class="g2" id="ledHiddenGrid"></div>
 
       <div class="led-sub">
         <div class="sl-head" style="align-items:center">
-          <b>Hybrid LED Show (Đa bóng + chớp)</b>
-          <span class="badge" id="showStateBadge">Đang tắt</span>
+          <b data-i18n="showTitle">Hybrid LED Show (Đa bóng + chớp)</b>
+          <span class="badge" id="showStateBadge" data-i18n="stateOff">Đang tắt</span>
         </div>
         <div class="show-grid" id="ledShowGrid"></div>
         <div class="row" style="margin-top:9px">
-          <span>Tắt chớp gắt (dịu mắt)</span>
+          <span data-i18n="noStrobeLbl">Tắt chớp gắt (dịu mắt)</span>
           <label class="chk-sw"><input type="checkbox" id="chkNoStrobe" onchange="haptic();toggleNoStrobe(this.checked)"><i></i></label>
         </div>
-        <div class="sl-head" style="margin-top:6px"><span>Tốc độ Show</span><b id="showSpeedVal">1.0x</b></div>
+        <div class="row" style="margin-top:9px">
+          <div style="padding-right:8px">
+            <div style="font-size:.8rem;font-weight:700;color:var(--txt)" data-i18n="bgShowLbl">Giữ nhịp Show khi ẩn App</div>
+            <div style="font-size:.67rem;color:var(--mut)" data-i18n="bgShowSub">Dùng Web Worker / Native; tắt để bàn giao chạy cứng trên chip</div>
+          </div>
+          <label class="chk-sw"><input type="checkbox" id="chkBgLedShow" checked onchange="haptic();saveCfg();if(typeof updateShowUi==='function')updateShowUi()"><i></i></label>
+        </div>
+        <div class="sl-head" style="margin-top:6px"><span data-i18n="showSpeedLbl">Tốc độ Show</span><b id="showSpeedVal">1.0x</b></div>
         <input id="showSpeedSlider" type="range" min="6" max="15" value="10" oninput="setShowSpeed(this.value)">
-        <button class="ghost" id="bStopShow" style="width:100%;margin-top:8px" onclick="haptic();stopLedShow(false)" disabled>Dừng Show</button>
+        <button class="ghost" id="bStopShow" style="width:100%;margin-top:8px" onclick="haptic();stopLedShow(false)" disabled data-i18n="bStopShow">Dừng Show</button>
       </div>
 
       <div id="wheelNote"></div>
@@ -861,23 +872,23 @@ input[type=number]{width:68px;text-align:center}
         </div>
         <div class="color-info">
           <span id="colorDot"></span>
-          <span>Màu: <b id="colorHex">#FF2A3C</b></span>
+          <span><span data-i18n="colorLbl">Màu:</span> <b id="colorHex">#FF2A3C</b></span>
         </div>
         <div class="swatches">
-          <button class="sw" style="background:#ff2a3c" title="Đỏ" onclick="haptic();setRgbPreset([255,42,60])"></button>
-          <button class="sw" style="background:#00d4ff" title="Xanh băng" onclick="haptic();setRgbPreset([0,212,255])"></button>
-          <button class="sw" style="background:#2563eb" title="Xanh biển" onclick="haptic();setRgbPreset([37,99,235])"></button>
-          <button class="sw" style="background:#a855f7" title="Tím" onclick="haptic();setRgbPreset([168,85,247])"></button>
-          <button class="sw" style="background:#f97316" title="Cam" onclick="haptic();setRgbPreset([249,115,22])"></button>
-          <button class="sw" style="background:#facc15" title="Vàng" onclick="haptic();setRgbPreset([250,204,21])"></button>
-          <button class="sw" style="background:#22c55e" title="Xanh lá" onclick="haptic();setRgbPreset([34,197,94])"></button>
-          <button class="sw" style="background:#f472b6" title="Hồng" onclick="haptic();setRgbPreset([244,114,182])"></button>
-          <button class="sw" style="background:#ffffff" title="Trắng" onclick="haptic();setRgbPreset([255,255,255])"></button>
+          <button class="sw" style="background:#ff2a3c" title="Đỏ" data-i18n-title="swRed" onclick="haptic();setRgbPreset([255,42,60])"></button>
+          <button class="sw" style="background:#00d4ff" title="Xanh băng" data-i18n-title="swIce" onclick="haptic();setRgbPreset([0,212,255])"></button>
+          <button class="sw" style="background:#2563eb" title="Xanh biển" data-i18n-title="swBlue" onclick="haptic();setRgbPreset([37,99,235])"></button>
+          <button class="sw" style="background:#a855f7" title="Tím" data-i18n-title="swPurple" onclick="haptic();setRgbPreset([168,85,247])"></button>
+          <button class="sw" style="background:#f97316" title="Cam" data-i18n-title="swOrange" onclick="haptic();setRgbPreset([249,115,22])"></button>
+          <button class="sw" style="background:#facc15" title="Vàng" data-i18n-title="swYellow" onclick="haptic();setRgbPreset([250,204,21])"></button>
+          <button class="sw" style="background:#22c55e" title="Xanh lá" data-i18n-title="swGreen" onclick="haptic();setRgbPreset([34,197,94])"></button>
+          <button class="sw" style="background:#f472b6" title="Hồng" data-i18n-title="swPink" onclick="haptic();setRgbPreset([244,114,182])"></button>
+          <button class="sw" style="background:#ffffff" title="Trắng" data-i18n-title="swWhite" onclick="haptic();setRgbPreset([255,255,255])"></button>
         </div>
       </div>
 
       <div class="led-sub">
-        <div class="sl-head"><span>Độ sáng (b0)</span><b id="b0Val">100</b></div>
+        <div class="sl-head"><span data-i18n="b0Lbl">Độ sáng (b0)</span><b id="b0Val">100</b></div>
         <div class="sl-ctrl">
           <button class="sm" onclick="haptic();nudgeB(0,-10)">−10</button>
           <input id="b0Slider" type="range" min="0" max="100" value="100">
@@ -886,7 +897,7 @@ input[type=number]{width:68px;text-align:center}
       </div>
 
       <div class="led-sub">
-        <div class="sl-head"><span>Tốc độ hiệu ứng (b2)</span><b id="b2Val">74</b></div>
+        <div class="sl-head"><span data-i18n="b2Lbl">Tốc độ hiệu ứng (b2)</span><b id="b2Val">74</b></div>
         <div class="sl-ctrl">
           <button class="sm" onclick="haptic();nudgeB(2,-10)">−10</button>
           <input id="b2Slider" type="range" min="0" max="100" value="74">
@@ -895,7 +906,7 @@ input[type=number]{width:68px;text-align:center}
       </div>
 
       <div class="row" style="border-top:1px solid var(--bd);padding-top:10px;margin-top:12px">
-        <span>Thứ tự byte màu</span>
+        <span data-i18n="colorOrdLbl">Thứ tự byte màu</span>
         <select id="colorOrd" onchange="onOrdChange()">
           <option value="RGB">RGB</option><option value="GRB">GRB</option>
           <option value="BGR">BGR</option><option value="RBG">RBG</option>
@@ -911,13 +922,13 @@ input[type=number]{width:68px;text-align:center}
   <div class="card">
     <div class="card-h">
       <span data-i18n="rtTitle">Thông số thời gian thực (B1)</span>
-      <span class="badge info" id="chargerBadge">Chờ nguồn</span>
+      <span class="badge info" id="chargerBadge" data-i18n="chargerWait">Chờ nguồn</span>
     </div>
     <div class="stat-grid">
       <div class="sbox temp"><small data-i18n="sTemp">Nhiệt độ sò (b16)</small><b id="valTemp">-- °C</b><span id="subTemp">Min -- | Max --</span></div>
       <div class="sbox pwr"><small data-i18n="sPwr">Công suất (b20)</small><b id="valPwr">-- W</b><span id="subPwr">Max --W | TB --W</span></div>
-      <div class="sbox"><small data-i18n="sVolt">Điện áp USB-C (b18)</small><b id="valVolt">-- V</b><span id="subVolt">Dòng ~-- A · -- Wh</span></div>
-      <div class="sbox"><small data-i18n="sMode">Chế độ / Mức thật</small><b id="valLvl">--</b><span id="subMode">chờ B1 hợp lệ</span></div>
+      <div class="sbox"><small data-i18n="sVolt">Điện áp USB-C (b18)</small><b id="valVolt">-- V</b><span id="subVolt" data-i18n="subVoltWait">Dòng ~-- A · -- Wh</span></div>
+      <div class="sbox"><small data-i18n="sMode">Chế độ / Mức thật</small><b id="valLvl">--</b><span id="subMode" data-i18n="subModeWait">chờ B1 hợp lệ</span></div>
     </div>
   </div>
 
@@ -975,7 +986,9 @@ input[type=number]{width:68px;text-align:center}
       <span data-i18n="chartTitle">Biểu đồ Nhiệt độ &amp; Công suất</span>
       <span style="display:flex;gap:5px">
         <select id="chartWin" onchange="drawChart()" style="padding:4px 7px;font-size:.69rem">
-          <option value="120">2 phút</option><option value="600">10 phút</option><option value="0">Tất cả</option>
+          <option value="120" data-i18n="win2m">2 phút</option>
+          <option value="600" data-i18n="win10m">10 phút</option>
+          <option value="0" data-i18n="winAll">Tất cả</option>
         </select>
         <button class="sm ghost" onclick="resetStats()" style="padding:4px 8px;font-size:.69rem">Reset</button>
       </span>
@@ -992,7 +1005,7 @@ input[type=number]{width:68px;text-align:center}
       <button class="sm" id="bRec" onclick="toggleRec()">● Ghi CSV</button>
       <button class="sm ghost" id="bCsv" onclick="exportCsv()">Xuất CSV (0)</button>
       <button class="sm ghost" onclick="copyCsv()">Copy CSV</button>
-      <button class="sm ghost" onclick="clearRec()">Xóa</button>
+      <button class="sm ghost" onclick="clearRec()" data-i18n="btnClear">Xóa</button>
     </div>
   </div>
 
@@ -1010,14 +1023,14 @@ input[type=number]{width:68px;text-align:center}
       <div class="sess-box"><small data-i18n="sessWh">Điện năng</small><b id="ssWh">0.00 Wh</b></div>
     </div>
     <div class="row" style="margin-top:10px">
-      <input id="sessLabelInput" type="text" placeholder="Nhãn phiên (vd: Củ 120W cáp zin)" style="flex:1;min-width:140px;font-family:inherit;font-size:.78rem;padding:7px 10px">
+      <input id="sessLabelInput" type="text" placeholder="Nhãn phiên (vd: Củ 120W cáp zin)" data-i18n-ph="sessPlaceholder" style="flex:1;min-width:140px;font-family:inherit;font-size:.78rem;padding:7px 10px">
       <button class="sm pri" onclick="saveCurrentSession()" data-i18n="sessSave">Lưu phiên</button>
     </div>
     <div class="sess-list" id="sessList"></div>
   </div>
 </section>
 
-<!-- ==================== TAB 4: CÀI ĐẶT & KẾT NỐI (GỌN GÀNG) ==================== -->
+<!-- ==================== TAB 4: CÀI ĐẶT & KẾT NỐI ==================== -->
 <section class="tab-pane sub" id="tab-tx">
   <!-- 1. Giao diện & Ngôn ngữ -->
   <div class="card">
@@ -1036,61 +1049,61 @@ input[type=number]{width:68px;text-align:center}
 
   <!-- 2. Tiện ích kết nối & Chế độ thử -->
   <div class="card">
-    <div class="card-h"><span>Kết nối &amp; Chế độ thử</span><span id="bridgeStatus" class="badge info">Web BLE</span></div>
+    <div class="card-h"><span data-i18n="connSecTitle">Kết nối &amp; Chế độ thử</span><span id="bridgeStatus" class="badge info">Web BLE</span></div>
     <div class="set-item" style="padding-top:2px">
-      <div><b>Chế độ xem thử (Demo)</b><small>Mô phỏng số liệu &amp; LED không cần nối sò</small></div>
-      <button class="sw-t sm-sw" id="demoSwitch" onclick="haptic();toggleDemo()" aria-label="Bật / tắt xem thử"></button>
+      <div><b data-i18n="demoTitle">Chế độ xem thử (Demo)</b><small data-i18n="demoSub">Mô phỏng số liệu &amp; LED không cần nối sò</small></div>
+      <button class="sw-t sm-sw" id="demoSwitch" onclick="haptic();toggleDemo()" aria-label="Bật / tắt xem thử" data-i18n-aria="ariaDemo"></button>
     </div>
     <div class="set-item">
-      <div><b>Tự kết nối lại</b><small>Tự ghép lại khi rớt sóng Bluetooth</small></div>
+      <div><b data-i18n="autoReconnTitle">Tự kết nối lại</b><small data-i18n="autoReconnSub">Tự ghép lại khi rớt sóng Bluetooth</small></div>
       <label class="chk-sw"><input type="checkbox" id="chkAutoReconn" checked onchange="haptic();saveCfg()"><i></i></label>
     </div>
     <div class="set-item">
-      <div><b>Tự động hỏi B1 / B9</b><small>Cập nhật nhiệt độ, công suất &amp; LED định kỳ</small></div>
+      <div><b data-i18n="autoPollTitle">Tự động hỏi B1 / B9</b><small data-i18n="autoPollSub">Cập nhật nhiệt độ, công suất &amp; LED định kỳ</small></div>
       <label class="chk-sw"><input type="checkbox" id="chkPoll" checked onchange="haptic();onPollToggle()"><i></i></label>
     </div>
     <div class="g2" style="margin-top:11px">
-      <button id="bPwrOn" onclick="haptic();reqPower(true)">Bật nguồn (B4 01)</button>
-      <button id="bPwrOff" onclick="haptic();reqPower(false)">Tắt hẳn (B4 00)</button>
+      <button id="bPwrOn" onclick="haptic();reqPower(true)" data-i18n="btnPwrOnRaw">Bật nguồn (B4 01)</button>
+      <button id="bPwrOff" onclick="haptic();reqPower(false)" data-i18n="btnPwrOffRaw">Tắt hẳn (B4 00)</button>
     </div>
     <div class="g2" style="margin-top:8px">
-      <button class="ghost" onclick="haptic();manualPollPair()">Hỏi B1 + B9 ngay</button>
-      <button class="ghost" id="bInstall" style="display:none" onclick="installPwa()">Cài PWA offline</button>
+      <button class="ghost" onclick="haptic();manualPollPair()" data-i18n="btnPollPair">Hỏi B1 + B9 ngay</button>
+      <button class="ghost" id="bInstall" style="display:none" onclick="installPwa()" data-i18n="btnInstallPwa">Cài PWA offline</button>
     </div>
   </div>
 
   <!-- 3. Phiên bản & Cập nhật -->
   <div class="card">
-    <div class="card-h"><span>Phiên bản &amp; Cập nhật</span><span class="badge on" id="verBadge">v1.0.3</span></div>
+    <div class="card-h"><span data-i18n="updTitle">Phiên bản &amp; Cập nhật</span><span class="badge on" id="verBadge">v1.0.3</span></div>
     <div class="fld" style="margin-top:0">
-      <label>Kho GitHub phát hành (owner/repo)</label>
-      <input id="cfgRepo" type="text" placeholder="vd: khanh33asd-ops/kiri-th28-apk" onchange="saveCfg()">
+      <label data-i18n="repoLbl">Kho GitHub phát hành (owner/repo)</label>
+      <input id="cfgRepo" type="text" placeholder="vd: khanh33asd-ops/kiri-th28-apk" data-i18n-ph="repoPh" onchange="saveCfg()">
     </div>
     <div class="g2" style="margin-top:9px">
-      <button class="pri" id="bCheckUpd" onclick="checkUpdates()">Kiểm tra cập nhật</button>
-      <button class="ghost" id="bOpenRel" style="display:none" onclick="openReleaseUrl()">Mở trang tải</button>
+      <button class="pri" id="bCheckUpd" onclick="checkUpdates()" data-i18n="btnCheckUpd">Kiểm tra cập nhật</button>
+      <button class="ghost" id="bOpenRel" style="display:none" onclick="openReleaseUrl()" data-i18n="btnOpenRel">Mở trang tải</button>
     </div>
     <div class="upd-box" id="updStatus">Đang chạy phiên bản <b>1.0.3</b> · [XuanKhanh].</div>
   </div>
 
   <!-- 4. Thu gọn: Cấu hình BLE & TX nâng cao -->
   <details class="acc-card">
-    <summary><span>Cấu hình BLE &amp; TX nâng cao</span><span class="acc-arrow">›</span></summary>
+    <summary><span data-i18n="accBleTitle">Cấu hình BLE &amp; TX nâng cao</span><span class="acc-arrow">›</span></summary>
     <div class="acc-body">
       <div class="row">
-        <span>Kiểu ghi BLE (TX)</span>
+        <span data-i18n="txWriteLbl">Kiểu ghi BLE (TX)</span>
         <select id="txWriteMode" onchange="saveCfg()">
           <option value="writeWithoutResponse">writeWithoutResponse</option>
           <option value="writeWithResponse">writeWithResponse</option>
-          <option value="auto">Tự chọn theo characteristic</option>
+          <option value="auto" data-i18n="txWriteAuto">Tự chọn theo characteristic</option>
         </select>
       </div>
       <div class="row">
-        <label><input type="checkbox" id="chkScanAll" checked onchange="saveCfg()"> Quét mọi thiết bị BLE</label>
+        <label><input type="checkbox" id="chkScanAll" checked onchange="saveCfg()"> <span data-i18n="chkScanAllLbl">Quét mọi thiết bị BLE</span></label>
       </div>
       <div class="g2">
-        <div class="fld"><label>TX hỏi B1</label><input id="txCfgB1" type="text" value="B1"></div>
-        <div class="fld"><label>TX hỏi B9</label><input id="txCfgB9" type="text" value="B9"></div>
+        <div class="fld"><label data-i18n="txB1Lbl">TX hỏi B1</label><input id="txCfgB1" type="text" value="B1"></div>
+        <div class="fld"><label data-i18n="txB9Lbl">TX hỏi B9</label><input id="txCfgB9" type="text" value="B9"></div>
       </div>
       <div class="fld"><label>DEV_ID (6 byte hex)</label><input id="cfgDevId" type="text" value="0A 03 00 00 27 96"></div>
       <div class="fld"><label>Service UUID (SVC)</label><input id="cfgSvc" type="text" value="6e400001-b5a3-f393-e0a9-e50e24dcca9e"></div>
@@ -1099,58 +1112,58 @@ input[type=number]{width:68px;text-align:center}
         <div class="fld"><label>Notify UUID (NTF)</label><input id="cfgNtf" type="text" value="6e400003-b5a3-f393-e0a9-e50e24dcca9e"></div>
       </div>
       <div class="g2" style="margin-top:11px">
-        <button class="pri" onclick="saveTxConfig()">Lưu cấu hình</button>
-        <button class="ghost" onclick="resetTxConfig()">Mặc định</button>
+        <button class="pri" onclick="saveTxConfig()" data-i18n="btnSaveCfg">Lưu cấu hình</button>
+        <button class="ghost" onclick="resetTxConfig()" data-i18n="btnDefault">Mặc định</button>
       </div>
     </div>
   </details>
 
   <!-- 5. Thu gọn: Công cụ soi gói B1 / B9 & So sánh Turbo -->
   <details class="acc-card" id="accB1" ontoggle="if(this.open)renderB1Table()">
-    <summary><span>Soi gói B1 / B9 &amp; So sánh Turbo</span><span class="acc-arrow">›</span></summary>
+    <summary><span data-i18n="accB1Title">Soi gói B1 / B9 &amp; So sánh Turbo</span><span class="acc-arrow">›</span></summary>
     <div class="acc-body">
       <div class="meta-strip">
-        <span class="meta-pill">B1 OK: <b id="stOk">0</b></span>
-        <span class="meta-pill">Lỗi CS: <b id="stBad">0</b></span>
-        <span class="meta-pill">Ghép mảnh: <b id="stFrag">0</b></span>
-        <span class="meta-pill">Hàng đợi: <b id="stQ">0</b></span>
-        <span class="meta-pill">Gần nhất: <b id="stAge">--</b></span>
+        <span class="meta-pill"><span data-i18n="mOk">B1 OK:</span> <b id="stOk">0</b></span>
+        <span class="meta-pill"><span data-i18n="mBad">Lỗi CS:</span> <b id="stBad">0</b></span>
+        <span class="meta-pill"><span data-i18n="mFrag">Ghép mảnh:</span> <b id="stFrag">0</b></span>
+        <span class="meta-pill"><span data-i18n="mQ">Hàng đợi:</span> <b id="stQ">0</b></span>
+        <span class="meta-pill"><span data-i18n="mAge">Gần nhất:</span> <b id="stAge">--</b></span>
       </div>
       <div class="row" style="margin-top:10px">
-        <span style="font-weight:600;color:var(--txt2)">Gói B1 (22 byte)</span>
-        <button class="sm ghost" onclick="copyText($('rawB1').textContent,'Đã copy hex B1')">Copy Hex</button>
+        <span style="font-weight:600;color:var(--txt2)" data-i18n="b1Title">Gói B1 (22 byte)</span>
+        <button class="sm ghost" onclick="copyText($('rawB1').textContent,t('toastCopied'))">Copy Hex</button>
       </div>
-      <div class="tele" id="rawB1">Chờ gói B1 hợp lệ…</div>
+      <div class="tele" id="rawB1" data-i18n="b1Wait">Chờ gói B1 hợp lệ…</div>
       <table class="byte-table">
-        <thead><tr><th>Byte</th><th>Hex</th><th>Dec</th><th>Diễn giải</th><th>TT</th></tr></thead>
+        <thead><tr><th>Byte</th><th>Hex</th><th>Dec</th><th data-i18n="thDesc">Diễn giải</th><th data-i18n="thSt">TT</th></tr></thead>
         <tbody id="b1Tbody"></tbody>
       </table>
-      <div class="sub-h">So sánh Mức 100 vs Turbo</div>
+      <div class="sub-h" data-i18n="diffTitle">So sánh Mức 100 vs Turbo</div>
       <div class="g2">
-        <button class="sm ghost" onclick="snapB1('c100')">Chụp Mức 100</button>
-        <button class="sm ghost" onclick="snapB1('turbo')">Chụp Turbo</button>
+        <button class="sm ghost" onclick="snapB1('c100')" data-i18n="btnSnap100">Chụp Mức 100</button>
+        <button class="sm ghost" onclick="snapB1('turbo')" data-i18n="btnSnapTurbo">Chụp Turbo</button>
       </div>
-      <div class="diff-box" id="diffBox">Chụp 2 trạng thái để so sánh từng byte.</div>
-      <button class="sm ghost" style="width:100%;margin-top:7px" onclick="copyDiff()">Copy kết quả so sánh</button>
-      <div class="sub-h">Gói B9 gần nhất (LED — 20 byte)</div>
-      <div class="tele" id="rawB9">Chờ gói B9…</div>
+      <div class="diff-box" id="diffBox" data-i18n="diffHint">Chụp 2 trạng thái để so sánh từng byte.</div>
+      <button class="sm ghost" style="width:100%;margin-top:7px" onclick="copyDiff()" data-i18n="diffCopyBtn">Copy kết quả so sánh</button>
+      <div class="sub-h" data-i18n="b9Title">Gói B9 gần nhất (LED — 20 byte)</div>
+      <div class="tele" id="rawB9" data-i18n="b9Wait">Chờ gói B9…</div>
     </div>
   </details>
 
   <!-- 6. Thu gọn: Gửi lệnh tay & Nhật ký TX/RX -->
   <details class="acc-card">
-    <summary><span>Gửi lệnh tay &amp; Nhật ký TX/RX</span><span class="acc-arrow">›</span></summary>
+    <summary><span data-i18n="accCmdTitle">Gửi lệnh tay &amp; Nhật ký TX/RX</span><span class="acc-arrow">›</span></summary>
     <div class="acc-body">
       <div class="g2" style="margin-top:10px">
-        <input id="cCmd" type="text" value="B7" placeholder="CMD (vd B7)">
-        <input id="cExt" type="text" value="64 06 4A FF 2A 3C" placeholder="Hex phụ">
+        <input id="cCmd" type="text" value="B7" placeholder="CMD (vd B7)" data-i18n-ph="cmdPh">
+        <input id="cExt" type="text" value="64 06 4A FF 2A 3C" placeholder="Hex phụ" data-i18n-ph="extPh">
       </div>
-      <button class="pri" style="margin-top:9px" onclick="sendCustomHex()">Gửi lệnh tùy chỉnh</button>
+      <button class="pri" style="margin-top:9px" onclick="sendCustomHex()" data-i18n="btnSendCustom">Gửi lệnh tùy chỉnh</button>
       <div class="row">
-        <span>Nhật ký TX/RX</span>
+        <span data-i18n="logTitle">Nhật ký TX/RX</span>
         <span style="display:flex;gap:5px">
-          <button class="sm ghost" onclick="copyText($('log').textContent,'Đã copy nhật ký')">Copy</button>
-          <button class="sm ghost" onclick="$('log').textContent=''">Xóa</button>
+          <button class="sm ghost" onclick="copyText($('log').textContent,t('toastCopied'))">Copy</button>
+          <button class="sm ghost" onclick="$('log').textContent=''" data-i18n="btnClear">Xóa</button>
         </span>
       </div>
       <div id="log"></div>
@@ -1164,28 +1177,28 @@ input[type=number]{width:68px;text-align:center}
   <div class="bs">
     <div class="bs-grab"></div>
     <div class="bs-head">
-      <h3>Kết nối Bluetooth</h3>
-      <button class="bs-close" onclick="closeBleSheet()" aria-label="Đóng">×</button>
+      <h3 data-i18n="bleSheetTitle">Kết nối Bluetooth</h3>
+      <button class="bs-close" onclick="closeBleSheet()" aria-label="Đóng" data-i18n-aria="ariaClose">×</button>
     </div>
     <div class="ble-radar-row">
       <div class="radar" id="bleRadar"><svg class="i" style="color:#64d12a;font-size:1.25rem"><use href="#i-bt"/></svg></div>
       <div style="flex:1;min-width:0">
-        <div style="font-size:.86rem;font-weight:700" id="bleScanTitle">Sẵn sàng tìm sò lạnh</div>
-        <div style="font-size:.7rem;color:#9da3ad;margin-top:2px" id="bleScanSub">Đặt điện thoại gần sò để hiện lên đầu danh sách</div>
+        <div style="font-size:.86rem;font-weight:700" id="bleScanTitle" data-i18n="bleReadyTitle">Sẵn sàng tìm sò lạnh</div>
+        <div style="font-size:.7rem;color:#9da3ad;margin-top:2px" id="bleScanSub" data-i18n="bleReadySub">Đặt điện thoại gần sò để hiện lên đầu danh sách</div>
       </div>
-      <button class="sm" id="bRescan" onclick="startCapScan()">Quét lại</button>
+      <button class="sm" id="bRescan" onclick="startCapScan()" data-i18n="bleRescan">Quét lại</button>
     </div>
     <div id="savedDevWrap" style="display:none;margin-bottom:10px">
-      <div class="sub-h" style="margin-top:2px">Thiết bị đã kết nối trước đó</div>
+      <div class="sub-h" style="margin-top:2px" data-i18n="bleSavedTitle">Thiết bị đã kết nối trước đó</div>
       <div id="savedDevBox"></div>
     </div>
     <div class="sub-h" style="margin-top:4px">
-      <span>Thiết bị xung quanh</span>
-      <label style="display:flex;align-items:center;gap:5px;font-weight:600;color:var(--txt2)"><input type="checkbox" id="chkHideWeak" onchange="renderScanList()"> Ẩn sóng yếu</label>
+      <span data-i18n="bleNearbyTitle">Thiết bị xung quanh</span>
+      <label style="display:flex;align-items:center;gap:5px;font-weight:600;color:var(--txt2)"><input type="checkbox" id="chkHideWeak" onchange="renderScanList()"> <span data-i18n="bleHideWeak">Ẩn sóng yếu</span></label>
     </div>
     <div class="ble-list" id="bleScanList"></div>
     <div class="row" style="margin-top:14px;padding-top:10px;border-top:1px solid var(--bd)">
-      <button class="sm ghost" style="width:100%" onclick="fallbackSystemScan()">Dùng trình quét hệ thống (dự phòng)</button>
+      <button class="sm ghost" style="width:100%" onclick="fallbackSystemScan()" data-i18n="bleSysScanBtn">Dùng trình quét hệ thống (dự phòng)</button>
     </div>
   </div>
 </div>
@@ -1195,35 +1208,35 @@ input[type=number]{width:68px;text-align:center}
   <div class="bs">
     <div class="bs-grab"></div>
     <div class="bs-head">
-      <h3>Hẹn giờ tắt sò lạnh</h3>
-      <button class="bs-close" onclick="closeTimerSheet()" aria-label="Đóng">×</button>
+      <h3 data-i18n="timerSheetTitle">Hẹn giờ tắt sò lạnh</h3>
+      <button class="bs-close" onclick="closeTimerSheet()" aria-label="Đóng" data-i18n-aria="ariaClose">×</button>
     </div>
     <div class="bat-note">
       <svg class="i" style="font-size:1.1rem;margin-top:1px"><use href="#i-shield"/></svg>
-      <span><b>Bật cho phép quyền sử dụng pin ngầm</b> cho ứng dụng trong Cài đặt điện thoại để hẹn giờ chạy chính xác khi tắt màn hình hoặc vào game.</span>
+      <span data-i18n-html="timerBatNote"><b>Bật cho phép quyền sử dụng pin ngầm</b> cho ứng dụng trong Cài đặt điện thoại để hẹn giờ chạy chính xác khi tắt màn hình hoặc vào game.</span>
     </div>
     <div class="t-live" id="tLiveBox">
-      <small style="color:var(--acc-ink);font-weight:700">Đang đếm ngược tự động tắt</small>
+      <small style="color:var(--acc-ink);font-weight:700" data-i18n="timerLiveTitle">Đang đếm ngược tự động tắt</small>
       <b id="tLiveClock">00:00:00</b>
       <small id="tLiveEta" style="color:var(--mut)">Tắt lúc --:--</small>
     </div>
     <div class="t-pills" id="timerPills">
-      <button class="t-pill active" data-min="15" onclick="haptic();selectTimerPreset(15)">15 phút</button>
-      <button class="t-pill" data-min="30" onclick="haptic();selectTimerPreset(30)">30 phút</button>
-      <button class="t-pill" data-min="60" onclick="haptic();selectTimerPreset(60)">1 giờ</button>
-      <button class="t-pill" data-min="custom" onclick="haptic();selectTimerPreset('custom')">Tùy chọn</button>
+      <button class="t-pill active" data-min="15" onclick="haptic();selectTimerPreset(15)" data-i18n="t15m">15 phút</button>
+      <button class="t-pill" data-min="30" onclick="haptic();selectTimerPreset(30)" data-i18n="t30m">30 phút</button>
+      <button class="t-pill" data-min="60" onclick="haptic();selectTimerPreset(60)" data-i18n="t1h">1 giờ</button>
+      <button class="t-pill" data-min="custom" onclick="haptic();selectTimerPreset('custom')" data-i18n="tCustom">Tùy chọn</button>
     </div>
     <div class="t-custom" id="tCustomBox">
       <div class="t-custom-row">
-        <button class="sm ghost" onclick="haptic();nudgeTimerMin(-5)">−5p</button>
+        <button class="sm ghost" onclick="haptic();nudgeTimerMin(-5)">−5</button>
         <input type="number" id="tCustomMin" min="0" max="720" value="0" placeholder="0" onfocus="if(this.value==='0')this.value=''" onblur="if(this.value==='')this.value='0';updateTimerPreview()" oninput="updateTimerPreview()">
-        <button class="sm ghost" onclick="haptic();nudgeTimerMin(5)">+5p</button>
+        <button class="sm ghost" onclick="haptic();nudgeTimerMin(5)">+5</button>
       </div>
-      <div class="t-preview hint" id="tCustomPreview">Ví dụ: 1 giờ 11 phút = 71 phút</div>
+      <div class="t-preview hint" id="tCustomPreview" data-i18n="tPreviewHint">Ví dụ: 1 giờ 11 phút = 71 phút</div>
     </div>
     <div class="g2">
-      <button class="ghost" id="bCancelTimer" onclick="haptic();cancelSleepTimer()">Hủy hẹn giờ</button>
-      <button class="pri" onclick="haptic();confirmSleepTimer()">Bắt đầu hẹn giờ</button>
+      <button class="ghost" id="bCancelTimer" onclick="haptic();cancelSleepTimer()" data-i18n="btnCancelTimer">Hủy hẹn giờ</button>
+      <button class="pri" onclick="haptic();confirmSleepTimer()" data-i18n="btnStartTimer">Bắt đầu hẹn giờ</button>
     </div>
   </div>
 </div>
@@ -1231,11 +1244,11 @@ input[type=number]{width:68px;text-align:center}
 <!-- MODAL LƯU PRESET -->
 <div class="modal-bg" id="presetModal">
   <div class="modal">
-    <h3>Lưu cấu hình hiện tại làm Preset</h3>
-    <input id="presetNameInput" type="text" placeholder="Ví dụ: Chơi game tối" style="font-family:inherit;margin-bottom:12px">
+    <h3 data-i18n="presetModalTitle">Lưu cấu hình hiện tại làm Preset</h3>
+    <input id="presetNameInput" type="text" placeholder="Ví dụ: Chơi game tối" data-i18n-ph="presetModalPh" style="font-family:inherit;margin-bottom:12px">
     <div class="g2">
-      <button class="ghost" onclick="closePresetModal()">Hủy</button>
-      <button class="pri" onclick="confirmSavePreset()">Lưu Preset</button>
+      <button class="ghost" onclick="closePresetModal()" data-i18n="btnCancel">Hủy</button>
+      <button class="pri" onclick="confirmSavePreset()" data-i18n="btnSavePreset">Lưu Preset</button>
     </div>
   </div>
 </div>
