@@ -110,7 +110,7 @@ jobs:
             fs.writeFileSync(p, xml, "utf8");
           '
 
-      - name: Tao ma Native Java (Keep-Alive Service + Native BLE Timer Off + Bridge)
+      - name: Tao ma Native Java (Keep-Alive Service + LED Show Runner + Native BLE Timer Off + Bridge)
         run: |
           PKG_DIR="android/app/src/main/java/com/khanh33asd/kirith28ble"
           mkdir -p "$PKG_DIR"
@@ -129,10 +129,13 @@ jobs:
           import android.content.pm.PackageManager;
           import android.content.pm.ServiceInfo;
           import android.os.Build;
+          import android.os.Handler;
           import android.os.IBinder;
+          import android.os.Looper;
           import android.os.PowerManager;
           import androidx.core.app.NotificationCompat;
           import androidx.core.content.ContextCompat;
+          import java.lang.ref.WeakReference;
 
           public class KiriKeepAliveService extends Service {
               public static final String CHANNEL_ID = "kiri_ble_keepalive";
@@ -140,19 +143,38 @@ jobs:
               public static final String ACTION_START = "com.khanh33asd.kirith28ble.ACTION_START";
               public static final String ACTION_STOP = "com.khanh33asd.kirith28ble.ACTION_STOP";
               public static final String ACTION_TIMER_OFF = "com.khanh33asd.kirith28ble.ACTION_TIMER_OFF";
+              public static final String ACTION_LED_SHOW_START = "com.khanh33asd.kirith28ble.ACTION_LED_SHOW_START";
+              public static final String ACTION_LED_SHOW_STOP = "com.khanh33asd.kirith28ble.ACTION_LED_SHOW_STOP";
               public static final String EXTRA_TITLE = "extra_title";
               public static final String EXTRA_TEXT = "extra_text";
+              public static final String EXTRA_SHOW_PAYLOAD = "extra_show_payload";
               private static final long WAKELOCK_TIMEOUT_MS = 4L * 60L * 60L * 1000L;
 
+              private static WeakReference<KiriKeepAliveService> activeRef = new WeakReference<>(null);
+
+              private final Handler mainHandler = new Handler(Looper.getMainLooper());
               private PowerManager.WakeLock wakeLock;
               private PowerManager.WakeLock timerLock;
+              private PowerManager.WakeLock showLock;
+              private Runnable pendingTimerOff;
               private boolean keepAliveActive = false;
+              private boolean timerRunning = false;
+              private int showGen = 0;
               private String lastTitle = "Kiri TH28 Pro Max";
               private String lastText = "Đang giữ kết nối sò lạnh trong nền";
+
+              public static void stopLedShowDirect() {
+                  NativeLedShowRunner.stop();
+                  KiriKeepAliveService svc = activeRef.get();
+                  if (svc != null) {
+                      svc.mainHandler.post(svc::handleLedShowStop);
+                  }
+              }
 
               @Override
               public void onCreate() {
                   super.onCreate();
+                  activeRef = new WeakReference<>(this);
                   createChannel();
                   PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
                   if (pm != null) {
@@ -160,6 +182,8 @@ jobs:
                       wakeLock.setReferenceCounted(false);
                       timerLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "kiri:TimerOffRun");
                       timerLock.setReferenceCounted(false);
+                      showLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "kiri:LedShowRun");
+                      showLock.setReferenceCounted(false);
                   }
               }
 
@@ -169,31 +193,107 @@ jobs:
 
                   if (ACTION_STOP.equals(action)) {
                       keepAliveActive = false;
+                      timerRunning = false;
+                      showGen++;
+                      if (pendingTimerOff != null) {
+                          mainHandler.removeCallbacks(pendingTimerOff);
+                          pendingTimerOff = null;
+                      }
+                      NativeLedShowRunner.stop();
+                      releaseLock(showLock);
                       releaseLock(wakeLock);
                       stopForegroundCompat();
                       stopSelf();
                       return START_NOT_STICKY;
                   }
 
+                  if (ACTION_LED_SHOW_STOP.equals(action)) {
+                      showGen++;
+                      NativeLedShowRunner.stop();
+                      releaseLock(showLock);
+                      if (!keepAliveActive && !timerRunning) {
+                          stopForegroundCompat();
+                          stopSelf();
+                          return START_NOT_STICKY;
+                      }
+                      return START_STICKY;
+                  }
+
+                  if (ACTION_LED_SHOW_START.equals(action)) {
+                      if (!startAsForeground(lastTitle, lastText)) {
+                          showGen++;
+                          NativeLedShowRunner.stop();
+                          releaseLock(showLock);
+                          if (!keepAliveActive && !timerRunning) {
+                              stopSelf();
+                          }
+                          return START_NOT_STICKY;
+                      }
+                      String payload = intent != null ? intent.getStringExtra(EXTRA_SHOW_PAYLOAD) : null;
+                      if (payload == null || !NativeLedShowRunner.canStart(getApplicationContext(), payload)) {
+                          if (!keepAliveActive && !timerRunning && !NativeLedShowRunner.isRunning()) {
+                              stopForegroundCompat();
+                              stopSelf();
+                              return START_NOT_STICKY;
+                          }
+                          return START_STICKY;
+                      }
+                      if (showLock != null) {
+                          showLock.acquire(WAKELOCK_TIMEOUT_MS);
+                      }
+                      final int gen = ++showGen;
+                      boolean started = NativeLedShowRunner.start(getApplicationContext(), payload, () ->
+                          mainHandler.post(() -> {
+                              if (gen != showGen) return;
+                              releaseLock(showLock);
+                              if (!keepAliveActive && !timerRunning) {
+                                  stopForegroundCompat();
+                                  stopSelf();
+                              }
+                          })
+                      );
+                      if (!started) {
+                          releaseLock(showLock);
+                          if (!keepAliveActive && !timerRunning) {
+                              stopForegroundCompat();
+                              stopSelf();
+                              return START_NOT_STICKY;
+                          }
+                      }
+                      return START_STICKY;
+                  }
+
                   if (ACTION_TIMER_OFF.equals(action)) {
+                      showGen++;
+                      NativeLedShowRunner.stop();
+                      releaseLock(showLock);
                       if (!startAsForeground(lastTitle, "Đang gửi lệnh tắt sò lạnh theo hẹn giờ...")) {
                           stopSelf();
                           return START_NOT_STICKY;
                       }
+                      timerRunning = true;
                       if (timerLock != null) {
                           timerLock.acquire(45000L);
                       }
-                      NativeBleOffRunner.run(getApplicationContext(), (confirmed, sent, msg) -> {
-                          MainActivity.dispatchTimerFiredToJs();
-                          TimerAlarmReceiver.showTimerNotification(getApplicationContext(), msg);
-                          releaseLock(timerLock);
-                          if (!keepAliveActive) {
-                              stopForegroundCompat();
-                              stopSelf();
-                          } else {
-                              startAsForeground(lastTitle, lastText);
-                          }
-                      });
+                      if (pendingTimerOff != null) {
+                          mainHandler.removeCallbacks(pendingTimerOff);
+                      }
+                      pendingTimerOff = () -> {
+                          pendingTimerOff = null;
+                          NativeBleOffRunner.run(getApplicationContext(), (confirmed, sent, msg) -> {
+                              timerRunning = false;
+                              MainActivity.dispatchTimerFiredToJs();
+                              TimerAlarmReceiver.showTimerNotification(getApplicationContext(), msg);
+                              releaseLock(timerLock);
+                              if (!keepAliveActive && !NativeLedShowRunner.isRunning()) {
+                                  stopForegroundCompat();
+                                  stopSelf();
+                              } else {
+                                  startAsForeground(lastTitle, lastText);
+                              }
+                          });
+                      };
+                      mainHandler.postDelayed(pendingTimerOff, 200L);
                       return keepAliveActive ? START_STICKY : START_NOT_STICKY;
                   }
 
@@ -212,6 +312,16 @@ jobs:
                       wakeLock.acquire(WAKELOCK_TIMEOUT_MS);
                   }
                   return START_STICKY;
+              }
+
+              private void handleLedShowStop() {
+                  if (NativeLedShowRunner.isRunning()) return;
+                  showGen++;
+                  releaseLock(showLock);
+                  if (!keepAliveActive && !timerRunning) {
+                      stopForegroundCompat();
+                      stopSelf();
+                  }
               }
 
               private boolean startAsForeground(String title, String text) {
@@ -275,14 +385,501 @@ jobs:
               @Override
               public void onDestroy() {
                   keepAliveActive = false;
+                  timerRunning = false;
+                  showGen++;
+                  if (pendingTimerOff != null) {
+                      mainHandler.removeCallbacks(pendingTimerOff);
+                      pendingTimerOff = null;
+                  }
+                  NativeLedShowRunner.stop();
+                  releaseLock(showLock);
                   releaseLock(wakeLock);
                   releaseLock(timerLock);
+                  if (activeRef.get() == this) {
+                      activeRef = new WeakReference<>(null);
+                  }
                   super.onDestroy();
               }
 
               @Override
               public IBinder onBind(Intent intent) {
                   return null;
+              }
+          }
+          EOF
+
+          cat <<'EOF' > "$PKG_DIR/NativeLedShowRunner.java"
+          package com.khanh33asd.kirith28ble;
+
+          import android.Manifest;
+          import android.annotation.SuppressLint;
+          import android.bluetooth.BluetoothAdapter;
+          import android.bluetooth.BluetoothDevice;
+          import android.bluetooth.BluetoothGatt;
+          import android.bluetooth.BluetoothGattCallback;
+          import android.bluetooth.BluetoothGattCharacteristic;
+          import android.bluetooth.BluetoothGattService;
+          import android.bluetooth.BluetoothManager;
+          import android.bluetooth.BluetoothProfile;
+          import android.bluetooth.BluetoothStatusCodes;
+          import android.content.Context;
+          import android.content.SharedPreferences;
+          import android.content.pm.PackageManager;
+          import android.os.Build;
+          import android.os.Handler;
+          import android.os.Looper;
+          import androidx.core.content.ContextCompat;
+          import java.util.Locale;
+          import java.util.UUID;
+          import org.json.JSONArray;
+          import org.json.JSONObject;
+
+          public class NativeLedShowRunner {
+              private static final String DEF_SVC = "6e400001-b5a3-f393-e0a9-e50e24dcca9e";
+              private static final String DEF_WRT = "6e400002-b5a3-f393-e0a9-e50e24dcca9e";
+              private static final String DEF_DEVID = "0A0300002796";
+              private static final int MAX_RECONNECTS = 20;
+              private static final long MIN_TICK_MS = 200L;
+
+              private static volatile Session currentSession;
+
+              public static boolean canStart(Context ctx, String payload) {
+                  if (ctx == null || payload == null || payload.trim().isEmpty()) return false;
+                  try {
+                      JSONObject obj = new JSONObject(payload);
+                      JSONArray steps = obj.optJSONArray("steps");
+                      if (steps == null || steps.length() == 0) return false;
+                  } catch (Exception e) {
+                      return false;
+                  }
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+                      && ContextCompat.checkSelfPermission(ctx, Manifest.permission.BLUETOOTH_CONNECT)
+                          != PackageManager.PERMISSION_GRANTED) {
+                      return false;
+                  }
+                  SharedPreferences sp = ctx.getSharedPreferences("kiri_native", Context.MODE_PRIVATE);
+                  String rawMac = sp.getString("mac", "");
+                  String mac = rawMac != null ? rawMac.trim().toUpperCase(Locale.US) : "";
+                  if (mac.isEmpty() || !BluetoothAdapter.checkBluetoothAddress(mac)) return false;
+                  BluetoothManager bm = (BluetoothManager) ctx.getSystemService(Context.BLUETOOTH_SERVICE);
+                  BluetoothAdapter adapter = bm != null ? bm.getAdapter() : null;
+                  return adapter != null && adapter.isEnabled();
+              }
+
+              public static boolean start(Context appContext, String payload, Runnable onStopped) {
+                  Session prev;
+                  Session next;
+                  try {
+                      JSONObject obj = new JSONObject(payload);
+                      JSONArray steps = obj.optJSONArray("steps");
+                      if (steps == null || steps.length() == 0) return false;
+                      next = new Session(appContext, obj, steps, onStopped);
+                  } catch (Exception e) {
+                      return false;
+                  }
+                  synchronized (NativeLedShowRunner.class) {
+                      prev = currentSession;
+                      currentSession = next;
+                  }
+                  if (prev != null) {
+                      prev.stopInternal(false);
+                  }
+                  next.start();
+                  return true;
+              }
+
+              public static void stop() {
+                  Session s;
+                  synchronized (NativeLedShowRunner.class) {
+                      s = currentSession;
+                      currentSession = null;
+                  }
+                  if (s != null) {
+                      s.stopInternal(false);
+                  }
+              }
+
+              public static boolean isRunning() {
+                  Session s = currentSession;
+                  return s != null && !s.stopped;
+              }
+
+              private static synchronized void clearIfCurrent(Session s) {
+                  if (currentSession == s) {
+                      currentSession = null;
+                  }
+              }
+
+              private static class Session {
+                  private final Context ctx;
+                  private final Runnable onStopped;
+                  private final Handler main = new Handler(Looper.getMainLooper());
+                  private final String mac;
+                  private final UUID svcUuid;
+                  private final UUID wrtUuid;
+                  private final byte[] devId;
+                  private final JSONArray steps;
+                  private final double speed;
+                  private final boolean noStrobe;
+                  private final int masterB0;
+                  private final String ord;
+
+                  private volatile boolean stopped = false;
+                  private volatile BluetoothGatt gatt;
+                  private BluetoothGattCharacteristic wrtChar;
+                  private boolean ready = false;
+                  private int reconnects = 0;
+                  private int stepIdx;
+                  private long stepStartAt = 0L;
+                  private int seq = 1;
+
+                  private final Runnable connectTimeoutRunnable = () -> {
+                      if (!stopped && !ready) {
+                          scheduleReconnect(900L);
+                      }
+                  };
+                  private final Runnable resetRetryRunnable = () -> {
+                      if (!stopped && ready) {
+                          reconnects = 0;
+                      }
+                  };
+                  private final Runnable tickRunnable = this::runTick;
+                  private final Runnable reconnectRunnable = this::tryConnect;
+
+                  Session(Context ctx, JSONObject obj, JSONArray steps, Runnable onStopped) {
+                      this.ctx = ctx;
+                      this.onStopped = onStopped;
+                      this.steps = steps;
+                      this.speed = Math.max(0.5, obj.optDouble("speed", 1.0));
+                      this.noStrobe = obj.optBoolean("noStrobe", false);
+                      this.masterB0 = clamp(obj.optInt("masterB0", 100), 0, 100);
+                      this.ord = obj.optString("ord", "RGB");
+                      int len = steps.length();
+                      int startIdx = obj.optInt("stepIdx", 0);
+                      this.stepIdx = ((startIdx % len) + len) % len;
+
+                      SharedPreferences sp = ctx.getSharedPreferences("kiri_native", Context.MODE_PRIVATE);
+                      String rawMac = sp.getString("mac", "");
+                      this.mac = rawMac != null ? rawMac.trim().toUpperCase(Locale.US) : "";
+                      this.svcUuid = safeUuid(sp.getString("svc", DEF_SVC), DEF_SVC);
+                      this.wrtUuid = safeUuid(sp.getString("wrt", DEF_WRT), DEF_WRT);
+                      byte[] parsed = hexToBytes(sp.getString("dev_id", DEF_DEVID));
+                      this.devId = parsed.length == 6 ? parsed : hexToBytes(DEF_DEVID);
+                  }
+
+                  void start() {
+                      main.post(this::tryConnect);
+                  }
+
+                  @SuppressLint("MissingPermission")
+                  private void tryConnect() {
+                      if (stopped) return;
+                      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+                          && ContextCompat.checkSelfPermission(ctx, Manifest.permission.BLUETOOTH_CONNECT)
+                              != PackageManager.PERMISSION_GRANTED) {
+                          finishAndNotify();
+                          return;
+                      }
+                      if (mac.isEmpty() || !BluetoothAdapter.checkBluetoothAddress(mac)) {
+                          finishAndNotify();
+                          return;
+                      }
+                      BluetoothManager bm = (BluetoothManager) ctx.getSystemService(Context.BLUETOOTH_SERVICE);
+                      BluetoothAdapter adapter = bm != null ? bm.getAdapter() : null;
+                      if (adapter == null || !adapter.isEnabled()) {
+                          finishAndNotify();
+                          return;
+                      }
+                      closeGatt();
+                      ready = false;
+                      wrtChar = null;
+                      try {
+                          BluetoothDevice dev = adapter.getRemoteDevice(mac);
+                          if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                              gatt = dev.connectGatt(ctx, false, gattCb, BluetoothDevice.TRANSPORT_LE);
+                          } else {
+                              gatt = dev.connectGatt(ctx, false, gattCb);
+                          }
+                          if (gatt == null) {
+                              scheduleReconnect(1500L);
+                              return;
+                          }
+                          main.removeCallbacks(connectTimeoutRunnable);
+                          main.postDelayed(connectTimeoutRunnable, 10000L);
+                      } catch (Exception e) {
+                          scheduleReconnect(1500L);
+                      }
+                  }
+
+                  private void scheduleReconnect(long delayMs) {
+                      if (stopped) return;
+                      main.removeCallbacks(tickRunnable);
+                      main.removeCallbacks(resetRetryRunnable);
+                      main.removeCallbacks(connectTimeoutRunnable);
+                      main.removeCallbacks(reconnectRunnable);
+                      ready = false;
+                      wrtChar = null;
+                      closeGatt();
+                      reconnects++;
+                      if (reconnects > MAX_RECONNECTS) {
+                          finishAndNotify();
+                          return;
+                      }
+                      main.postDelayed(reconnectRunnable, delayMs);
+                  }
+
+                  private final BluetoothGattCallback gattCb = new BluetoothGattCallback() {
+                      @SuppressLint("MissingPermission")
+                      @Override
+                      public void onConnectionStateChange(BluetoothGatt g, int status, int newState) {
+                          main.post(() -> {
+                              if (stopped || g != gatt) return;
+                              if (newState == BluetoothProfile.STATE_CONNECTED && status == BluetoothGatt.GATT_SUCCESS) {
+                                  main.postDelayed(() -> {
+                                      if (!stopped && g == gatt) {
+                                          try {
+                                              g.discoverServices();
+                                          } catch (Exception ignored) {
+                                              scheduleReconnect(1500L);
+                                          }
+                                      }
+                                  }, 300L);
+                              } else if (newState == BluetoothProfile.STATE_DISCONNECTED || status != BluetoothGatt.GATT_SUCCESS) {
+                                  scheduleReconnect(1500L);
+                              }
+                          });
+                      }
+
+                      @Override
+                      public void onServicesDiscovered(BluetoothGatt g, int status) {
+                          main.post(() -> {
+                              if (stopped || g != gatt) return;
+                              if (status != BluetoothGatt.GATT_SUCCESS) {
+                                  scheduleReconnect(1500L);
+                                  return;
+                              }
+                              BluetoothGattService svc = g.getService(svcUuid);
+                              BluetoothGattCharacteristic w = svc != null ? svc.getCharacteristic(wrtUuid) : null;
+                              if (w == null) {
+                                  for (BluetoothGattService s : g.getServices()) {
+                                      w = s.getCharacteristic(wrtUuid);
+                                      if (w != null) break;
+                                  }
+                              }
+                              if (w == null) {
+                                  scheduleReconnect(1500L);
+                                  return;
+                              }
+                              wrtChar = w;
+                              ready = true;
+                              main.removeCallbacks(connectTimeoutRunnable);
+                              main.removeCallbacks(resetRetryRunnable);
+                              main.postDelayed(resetRetryRunnable, 10000L);
+                              main.removeCallbacks(tickRunnable);
+                              stepStartAt = 0L;
+                              runTick();
+                          });
+                      }
+                  };
+
+                  private void runTick() {
+                      if (stopped || !ready || gatt == null || wrtChar == null || steps.length() == 0) return;
+                      JSONObject step = steps.optJSONObject(stepIdx);
+                      if (step == null) {
+                          stepIdx = (stepIdx + 1) % steps.length();
+                          stepStartAt = 0L;
+                          main.postDelayed(tickRunnable, MIN_TICK_MS);
+                          return;
+                      }
+                      long now = System.currentTimeMillis();
+                      String kind = step.optString("kind", "set");
+                      long dur = step.optLong("dur", 1000L);
+                      long scaledDur = Math.max(MIN_TICK_MS, Math.round(dur / speed));
+                      int led = step.optInt("led", 2);
+                      int b2 = step.optInt("b2", 74);
+
+                      int props = wrtChar.getProperties();
+                      int writeType = (props & BluetoothGattCharacteristic.PROPERTY_WRITE_NO_RESPONSE) != 0
+                          ? BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE
+                          : BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT;
+
+                      if ("fade".equals(kind)) {
+                          if (stepStartAt == 0L) stepStartAt = now;
+                          long elapsed = Math.max(0L, now - stepStartAt);
+                          double p = Math.min(1.0, (double) elapsed / (double) scaledDur);
+                          int[] from = parseRgb(step.optJSONArray("from"));
+                          int[] to = parseRgb(step.optJSONArray("to"));
+                          int[] rgb = new int[]{
+                              clamp((int) Math.round(from[0] + (to[0] - from[0]) * p), 0, 255),
+                              clamp((int) Math.round(from[1] + (to[1] - from[1]) * p), 0, 255),
+                              clamp((int) Math.round(from[2] + (to[2] - from[2]) * p), 0, 255)
+                          };
+                          double b0From = (noStrobe && step.has("softB0From") && !step.isNull("softB0From"))
+                              ? step.optDouble("softB0From", 100.0) : step.optDouble("b0From", 100.0);
+                          double b0To = (noStrobe && step.has("softB0To") && !step.isNull("softB0To"))
+                              ? step.optDouble("softB0To", 100.0) : step.optDouble("b0To", 100.0);
+                          int b0 = scaleShowB0(b0From + (b0To - b0From) * p, masterB0);
+                          byte[] extra = buildLedPayload(b0, led, b2, rgb, ord);
+                          writeCharCompat(gatt, wrtChar, buildPacket(0xB7, extra), writeType);
+
+                          if (elapsed >= scaledDur) {
+                              stepIdx = (stepIdx + 1) % steps.length();
+                              stepStartAt = 0L;
+                              main.postDelayed(tickRunnable, MIN_TICK_MS);
+                          } else {
+                              long nextMs = Math.max(MIN_TICK_MS, Math.min(260L, scaledDur - elapsed));
+                              main.postDelayed(tickRunnable, nextMs);
+                          }
+                          return;
+                      }
+
+                      double rawB0 = ("strobe".equals(kind) && noStrobe && step.has("softB0") && !step.isNull("softB0"))
+                          ? step.optDouble("softB0", 100.0) : step.optDouble("b0", 100.0);
+                      int b0 = scaleShowB0(rawB0, masterB0);
+                      int[] rgb = parseRgb(step.optJSONArray("rgb"));
+                      byte[] extra = buildLedPayload(b0, led, b2, rgb, ord);
+                      writeCharCompat(gatt, wrtChar, buildPacket(0xB7, extra), writeType);
+
+                      stepIdx = (stepIdx + 1) % steps.length();
+                      stepStartAt = 0L;
+                      main.postDelayed(tickRunnable, scaledDur);
+                  }
+
+                  private byte[] buildPacket(int cmd, byte[] extra) {
+                      int ts = (int) (System.currentTimeMillis() & 0xFFFF);
+                      int s = (seq++) & 0xFF;
+                      byte[] pl = new byte[4 + extra.length];
+                      pl[0] = 0x01;
+                      pl[1] = (byte) s;
+                      pl[2] = (byte) ((ts >> 8) & 0xFF);
+                      pl[3] = (byte) (ts & 0xFF);
+                      System.arraycopy(extra, 0, pl, 4, extra.length);
+                      int sum = 0;
+                      for (byte b : pl) sum = (sum + (b & 0xFF)) & 0xFF;
+                      int cs = (0xFF - sum) & 0xFF;
+                      byte[] pkt = new byte[10 + pl.length];
+                      pkt[0] = 0x6A;
+                      pkt[1] = (byte) (cmd & 0xFF);
+                      System.arraycopy(devId, 0, pkt, 2, 6);
+                      pkt[8] = (byte) pl.length;
+                      System.arraycopy(pl, 0, pkt, 9, pl.length);
+                      pkt[9 + pl.length] = (byte) cs;
+                      return pkt;
+                  }
+
+                  void stopInternal(boolean notify) {
+                      if (stopped) return;
+                      stopped = true;
+                      ready = false;
+                      main.removeCallbacksAndMessages(null);
+                      if (Looper.myLooper() == Looper.getMainLooper()) {
+                          closeGatt();
+                      } else {
+                          main.post(this::closeGatt);
+                      }
+                      clearIfCurrent(this);
+                      if (notify && onStopped != null) {
+                          onStopped.run();
+                      }
+                  }
+
+                  private void finishAndNotify() {
+                      stopInternal(true);
+                  }
+
+                  @SuppressLint("MissingPermission")
+                  private void closeGatt() {
+                      if (gatt != null) {
+                          try { gatt.close(); } catch (Exception ignored) {}
+                          gatt = null;
+                      }
+                  }
+
+                  @SuppressLint("MissingPermission")
+                  private boolean writeCharCompat(BluetoothGatt g, BluetoothGattCharacteristic c, byte[] val, int type) {
+                      try {
+                          if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                              return g.writeCharacteristic(c, val, type) == BluetoothStatusCodes.SUCCESS;
+                          } else {
+                              c.setWriteType(type);
+                              c.setValue(val);
+                              return g.writeCharacteristic(c);
+                          }
+                      } catch (Exception e) {
+                          return false;
+                      }
+                  }
+              }
+
+              private static byte[] buildLedPayload(int b0, int id, int b2, int[] rgb, String ord) {
+                  int vb0 = clamp(b0, 0, 100);
+                  int vb2 = clamp(b2, 0, 100);
+                  if (id == 3 || id == 5 || id == 6) {
+                      int[] c = ordCol(rgb != null && rgb.length >= 3 ? rgb : new int[]{255, 255, 255}, ord);
+                      return new byte[]{
+                          (byte) vb0, (byte) id, (byte) vb2,
+                          (byte) c[0], (byte) c[1], (byte) c[2]
+                      };
+                  }
+                  if (id == 1) {
+                      return new byte[]{(byte) vb0, 1, (byte) vb2, 0x5C, 0x00, 0x00};
+                  }
+                  if (id == 0 || id == 7) {
+                      return new byte[]{(byte) vb0, (byte) id, (byte) vb2, 0x00, 0x00, 0x00};
+                  }
+                  return new byte[]{(byte) vb0, (byte) id, (byte) vb2};
+              }
+
+              private static int[] ordCol(int[] rgb, String ord) {
+                  int r = clamp(rgb[0], 0, 255);
+                  int g = clamp(rgb[1], 0, 255);
+                  int b = clamp(rgb[2], 0, 255);
+                  String o = ord != null ? ord.trim().toUpperCase(Locale.US) : "RGB";
+                  switch (o) {
+                      case "RBG": return new int[]{r, b, g};
+                      case "GRB": return new int[]{g, r, b};
+                      case "GBR": return new int[]{g, b, r};
+                      case "BRG": return new int[]{b, r, g};
+                      case "BGR": return new int[]{b, g, r};
+                      default:    return new int[]{r, g, b};
+                  }
+              }
+
+              private static int[] parseRgb(JSONArray arr) {
+                  if (arr == null || arr.length() < 3) return new int[]{255, 255, 255};
+                  return new int[]{
+                      clamp(arr.optInt(0, 255), 0, 255),
+                      clamp(arr.optInt(1, 255), 0, 255),
+                      clamp(arr.optInt(2, 255), 0, 255)
+                  };
+              }
+
+              private static int scaleShowB0(double rawB0, int masterB0) {
+                  if (masterB0 <= 0) return 0;
+                  return clamp((int) Math.round((rawB0 * masterB0) / 100.0), 0, 100);
+              }
+
+              private static int clamp(int v, int lo, int hi) {
+                  return Math.max(lo, Math.min(hi, v));
+              }
+
+              private static UUID safeUuid(String s, String fallback) {
+                  try {
+                      return UUID.fromString((s == null || s.trim().isEmpty()) ? fallback : s.trim());
+                  } catch (Exception e) {
+                      return UUID.fromString(fallback);
+                  }
+              }
+
+              private static byte[] hexToBytes(String hex) {
+                  if (hex == null) return new byte[0];
+                  String clean = hex.replaceAll("[^0-9a-fA-F]", "");
+                  if (clean.length() % 2 != 0) return new byte[0];
+                  byte[] out = new byte[clean.length() / 2];
+                  for (int i = 0; i < out.length; i++) {
+                      out[i] = (byte) Integer.parseInt(clean.substring(i * 2, i * 2 + 2), 16);
+                  }
+                  return out;
               }
           }
           EOF
@@ -769,6 +1366,7 @@ jobs:
                       }
                   } catch (Exception e) {
                       final PendingResult pr = goAsync();
+                      NativeLedShowRunner.stop();
                       NativeBleOffRunner.run(context.getApplicationContext(), (confirmed, sent, msg) -> {
                           MainActivity.dispatchTimerFiredToJs();
                           showTimerNotification(context, msg);
@@ -991,11 +1589,24 @@ jobs:
 
                   @JavascriptInterface
                   public boolean startLedShow(String payload) {
-                      return false;
+                      try {
+                          if (!NativeLedShowRunner.canStart(MainActivity.this, payload)) {
+                              return false;
+                          }
+                          Intent svc = new Intent(MainActivity.this, KiriKeepAliveService.class);
+                          svc.setAction(KiriKeepAliveService.ACTION_LED_SHOW_START);
+                          svc.putExtra(KiriKeepAliveService.EXTRA_SHOW_PAYLOAD, payload);
+                          ContextCompat.startForegroundService(MainActivity.this, svc);
+                          return true;
+                      } catch (Exception e) {
+                          return false;
+                      }
                   }
 
                   @JavascriptInterface
-                  public void stopLedShow() {}
+                  public void stopLedShow() {
+                      KiriKeepAliveService.stopLedShowDirect();
+                  }
               }
           }
           EOF
