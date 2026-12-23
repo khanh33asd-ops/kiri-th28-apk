@@ -200,7 +200,9 @@ button.pwr-off{background:rgba(229,57,45,.12);border-color:#e5392d;color:#ef4444
 .cooler-svg[data-led="4"] .l-wh{opacity:var(--led-op,.9);animation:fanSpin var(--led-dur,4.2s) linear infinite}
 .cooler-svg[data-led="5"] .l-br{opacity:var(--led-op,.92);animation:ledBreath var(--led-dur,1.8s) ease-in-out infinite}
 .cooler-svg[data-led="6"] .l-st{opacity:var(--led-op,.92)}
-.cooler-svg[data-led="0"] .led-layer{opacity:0!important;animation:none!important}
+.cooler-svg[data-led="boot"] .l-rb{opacity:var(--led-op,.95);animation:fanSpin 1.35s linear infinite,ledBreath .85s ease-in-out infinite}
+.cooler-svg[data-led="7"] .l-07{opacity:var(--led-op,.96);animation:ledBreath var(--led-dur,1.4s) ease-in-out infinite}
+.cooler-svg[data-led="off"] .led-layer{opacity:0!important;animation:none!important}
 .cooler-svg.turbo-fx .turbo-halo{opacity:.55}
 .turbo-halo{opacity:0;transition:opacity .25s}
 
@@ -354,6 +356,14 @@ input[type=range]::-moz-range-thumb{width:24px;height:24px;border-radius:50%;bac
 .led-sub{margin-top:12px;padding-top:12px;border-top:1px solid var(--bd)}
 .sl-head{display:flex;justify-content:space-between;font-size:.8rem;color:var(--txt2);margin-bottom:4px}
 .sl-ctrl{display:flex;align-items:center;gap:8px}
+.show-grid{display:grid;grid-template-columns:1fr;gap:8px;margin-top:6px}
+.show-card{display:flex;flex-direction:column;align-items:flex-start;gap:3px;padding:11px 12px;border-radius:14px;background:var(--card2);border:2px solid transparent;color:var(--txt);text-align:left;transition:border-color .15s,background .15s}
+.show-card b{display:flex;align-items:center;gap:7px;font-size:.86rem}
+.show-card small{font-size:.69rem;font-weight:600;color:var(--mut)}
+.show-card span{font-size:.69rem;color:var(--mut)}
+.show-card .sh-dot{width:9px;height:9px;border-radius:50%;background:var(--sh-acc,#00e5ff);box-shadow:0 0 8px var(--sh-acc,#00e5ff);flex-shrink:0}
+.show-card.show-on{background:var(--card-act);border-color:var(--sh-acc,#64d12a)}
+.show-card.show-on small{color:var(--txt2)}
 
 /* ===== Số liệu & biểu đồ ===== */
 .stat-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:9px}
@@ -505,7 +515,7 @@ input[type=number]{width:68px;text-align:center}
 <header class="phdr">
   <div class="sig-row">
     <span class="sig-tag">[XuanKhanh]</span>
-    <span class="ver-pill" id="hdrVer">v1.0.2</span>
+    <span class="ver-pill" id="hdrVer">v1.0.3</span>
   </div>
   <div class="phdr-main">
     <button class="hbtn hide" id="bBack" onclick="goBack()" aria-label="Quay lại"><svg class="i"><use href="#i-back"/></svg></button>
@@ -577,6 +587,9 @@ input[type=number]{width:68px;text-align:center}
           <linearGradient id="wingB" x1="0" y1="0" x2="0" y2="1">
             <stop offset="0%" stop-color="#64d12a"/><stop offset="50%" stop-color="#00e5ff"/><stop offset="100%" stop-color="#f97316"/>
           </linearGradient>
+          <linearGradient id="redGold" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#ff1a1a"/><stop offset="45%" stop-color="#ff4d00"/><stop offset="100%" stop-color="#facc15"/>
+          </linearGradient>
         </defs>
         <circle class="turbo-halo" cx="120" cy="120" r="115" fill="none" stroke="#64d12a" stroke-width="2.5" stroke-dasharray="18 10"/>
         <circle cx="120" cy="120" r="110" fill="#8b929e"/>
@@ -594,6 +607,10 @@ input[type=number]{width:68px;text-align:center}
         <g id="mainWh" class="led-layer l-wh" fill="none" stroke-width="8.5" stroke-linecap="round"></g>
         <circle id="mainBr" class="led-layer l-br" cx="120" cy="120" r="85" fill="none" stroke="rgb(255,42,60)" stroke-width="8.5"/>
         <circle id="mainSt" class="led-layer l-st" cx="120" cy="120" r="85" fill="none" stroke="rgb(255,42,60)" stroke-width="8.5"/>
+        <g class="led-layer l-07" fill="none" stroke-width="9.5" stroke-linecap="round">
+          <circle cx="120" cy="120" r="85" stroke="#ff1e1e"/>
+          <circle cx="120" cy="120" r="85" stroke="url(#redGold)" stroke-dasharray="18 35"/>
+        </g>
         <!-- Khoang quạt -->
         <circle cx="120" cy="120" r="78" fill="#090a0d" stroke="#23262e" stroke-width="1.5"/>
         <g id="fanBlades" class="fan-rotor" fill="url(#bladeG)" stroke="rgba(255,255,255,.11)" stroke-width=".7"></g>
@@ -751,7 +768,7 @@ input[type=number]{width:68px;text-align:center}
         <span class="chev"><svg class="i"><use href="#i-next"/></svg></span>
       </div>
     </div>
-    <p class="foot">Kiri TH28 Pro Max · v1.0.2 · [XuanKhanh]</p>
+    <p class="foot">Kiri TH28 Pro Max · v1.0.3 · [XuanKhanh]</p>
   </div>
 </section>
 
@@ -776,6 +793,10 @@ input[type=number]{width:68px;text-align:center}
         <g id="ledWh" class="led-layer l-wh" fill="none" stroke-width="9" stroke-linecap="round"></g>
         <circle id="ledBr" class="led-layer l-br" cx="120" cy="120" r="85" fill="none" stroke="rgb(255,42,60)" stroke-width="9"/>
         <circle id="ledSt" class="led-layer l-st" cx="120" cy="120" r="85" fill="none" stroke="rgb(255,42,60)" stroke-width="9"/>
+        <g class="led-layer l-07" fill="none" stroke-width="9.5" stroke-linecap="round">
+          <circle cx="120" cy="120" r="85" stroke="#ff1e1e"/>
+          <circle cx="120" cy="120" r="85" stroke="url(#redGold)" stroke-dasharray="18 35"/>
+        </g>
         <circle cx="120" cy="120" r="78" fill="#090a0d" stroke="#23262e" stroke-width="1.5"/>
         <g id="ledFanBlades" class="fan-rotor" fill="url(#bladeG)" stroke="rgba(255,255,255,.11)" stroke-width=".7"></g>
         <circle cx="120" cy="120" r="27" fill="#0e1014" stroke="#454a56" stroke-width="1.8"/>
@@ -813,6 +834,24 @@ input[type=number]{width:68px;text-align:center}
 
       <div class="sub-h">Tự chỉnh màu (RGB)</div>
       <div class="g3" id="ledCustomGrid"></div>
+
+      <div class="sub-h">Chế độ ẩn (firmware)</div>
+      <div class="g2" id="ledHiddenGrid"></div>
+
+      <div class="led-sub">
+        <div class="sl-head" style="align-items:center">
+          <b>Hybrid LED Show (Đa bóng + chớp)</b>
+          <span class="badge" id="showStateBadge">Đang tắt</span>
+        </div>
+        <div class="show-grid" id="ledShowGrid"></div>
+        <div class="row" style="margin-top:9px">
+          <span>Tắt chớp gắt (dịu mắt)</span>
+          <label class="chk-sw"><input type="checkbox" id="chkNoStrobe" onchange="haptic();toggleNoStrobe(this.checked)"><i></i></label>
+        </div>
+        <div class="sl-head" style="margin-top:6px"><span>Tốc độ Show</span><b id="showSpeedVal">1.0x</b></div>
+        <input id="showSpeedSlider" type="range" min="6" max="15" value="10" oninput="setShowSpeed(this.value)">
+        <button class="ghost" id="bStopShow" style="width:100%;margin-top:8px" onclick="haptic();stopLedShow(false)" disabled>Dừng Show</button>
+      </div>
 
       <div id="wheelNote"></div>
       <div id="wheelArea">
@@ -1022,7 +1061,7 @@ input[type=number]{width:68px;text-align:center}
 
   <!-- 3. Phiên bản & Cập nhật -->
   <div class="card">
-    <div class="card-h"><span>Phiên bản &amp; Cập nhật</span><span class="badge on" id="verBadge">v1.0.2</span></div>
+    <div class="card-h"><span>Phiên bản &amp; Cập nhật</span><span class="badge on" id="verBadge">v1.0.3</span></div>
     <div class="fld" style="margin-top:0">
       <label>Kho GitHub phát hành (owner/repo)</label>
       <input id="cfgRepo" type="text" placeholder="vd: khanh33asd-ops/kiri-th28-apk" onchange="saveCfg()">
@@ -1031,7 +1070,7 @@ input[type=number]{width:68px;text-align:center}
       <button class="pri" id="bCheckUpd" onclick="checkUpdates()">Kiểm tra cập nhật</button>
       <button class="ghost" id="bOpenRel" style="display:none" onclick="openReleaseUrl()">Mở trang tải</button>
     </div>
-    <div class="upd-box" id="updStatus">Đang chạy phiên bản <b>1.0.2</b> · [XuanKhanh].</div>
+    <div class="upd-box" id="updStatus">Đang chạy phiên bản <b>1.0.3</b> · [XuanKhanh].</div>
   </div>
 
   <!-- 4. Thu gọn: Cấu hình BLE & TX nâng cao -->
@@ -1202,8 +1241,11 @@ input[type=number]{width:68px;text-align:center}
 </div>
 
 <div id="toast"></div>
-  <script src="./core.js"></script>
-  <script src="./ble.js"></script>
-  <script src="./led.js"></script>
+
+
+<!-- Thứ tự nạp bắt buộc: core.js -> ble.js -> led.js -->
+<script src="./core.js"></script>
+<script src="./ble.js"></script>
+<script src="./led.js"></script>
 </body>
 </html>
