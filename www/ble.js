@@ -529,9 +529,9 @@ document.addEventListener('visibilitychange', () => {
     if (!hidden && (state.timer.active || state.timer.pendingOff)) onTimerTick();
     return;
   }
-  if (hidden) {
-    if (state.timer.active || state.timer.pendingOff) startPoll(8000);
-    else stopPoll();
+    if (hidden) {
+    if (state.timer.active || state.timer.pendingOff) startPoll(3000);
+    else if ($('chkPoll')?.checked) startPoll(3000);
   } else {
     if ($('chkPoll')?.checked) startPoll(850);
     if (state.timer.active || state.timer.pendingOff) onTimerTick();
