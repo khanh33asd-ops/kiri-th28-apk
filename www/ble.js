@@ -284,6 +284,7 @@ function handleB1(pkt) {
   renderFromTruth();
   if (curTab === 'tx' && $('accB1')?.open) renderB1Table();
   if (curTab === 'chart') drawChart();
+     if (typeof onLedPowerWatts === 'function') onLedPowerWatts(a.pwrW);
   runProtectionGuards(a, volt);
 }
 
