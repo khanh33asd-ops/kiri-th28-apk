@@ -383,4 +383,8 @@ public class KiriNativePlugin extends Plugin implements KiriBleService.EventList
         KiriBleService.clearCrashLog(getContext());
         call.resolve();
     }
+    @PluginMethod
+public void connect(PluginCall call) {
+    TEN_HAM_KET_NOI_HIEN_TAI(call);
 }
+ }
