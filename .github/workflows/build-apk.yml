@@ -109,6 +109,895 @@ jobs:
             }
             fs.writeFileSync(p, xml, "utf8");
           '
+           - name: Tao ma Native Java (Keep-Alive Service + Native BLE Timer Off + Bridge)
+        run: |
+          PKG_DIR="android/app/src/main/java/com/khanh33asd/kirith28ble"
+          mkdir -p "$PKG_DIR"
+
+          cat <<'EOF' > "$PKG_DIR/KiriKeepAliveService.java"
+          package com.khanh33asd.kirith28ble;
+
+          import android.Manifest;
+          import android.app.Notification;
+          import android.app.NotificationChannel;
+          import android.app.NotificationManager;
+          import android.app.PendingIntent;
+          import android.app.Service;
+          import android.content.Context;
+          import android.content.Intent;
+          import android.content.pm.PackageManager;
+          import android.content.pm.ServiceInfo;
+          import android.os.Build;
+          import android.os.IBinder;
+          import android.os.PowerManager;
+          import androidx.core.app.NotificationCompat;
+          import androidx.core.content.ContextCompat;
+
+          public class KiriKeepAliveService extends Service {
+              public static final String CHANNEL_ID = "kiri_ble_keepalive";
+              public static final int NOTIF_ID = 1001;
+              public static final String ACTION_START = "com.khanh33asd.kirith28ble.ACTION_START";
+              public static final String ACTION_STOP = "com.khanh33asd.kirith28ble.ACTION_STOP";
+              public static final String ACTION_TIMER_OFF = "com.khanh33asd.kirith28ble.ACTION_TIMER_OFF";
+              public static final String EXTRA_TITLE = "extra_title";
+              public static final String EXTRA_TEXT = "extra_text";
+              private static final long WAKELOCK_TIMEOUT_MS = 4L * 60L * 60L * 1000L;
+
+              private PowerManager.WakeLock wakeLock;
+              private PowerManager.WakeLock timerLock;
+              private boolean keepAliveActive = false;
+              private String lastTitle = "Kiri TH28 Pro Max";
+              private String lastText = "Đang giữ kết nối sò lạnh trong nền";
+
+              @Override
+              public void onCreate() {
+                  super.onCreate();
+                  createChannel();
+                  PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
+                  if (pm != null) {
+                      wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "kiri:BleKeepAlive");
+                      wakeLock.setReferenceCounted(false);
+                      timerLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "kiri:TimerOffRun");
+                      timerLock.setReferenceCounted(false);
+                  }
+              }
+
+              @Override
+              public int onStartCommand(Intent intent, int flags, int startId) {
+                  String action = intent != null ? intent.getAction() : ACTION_START;
+
+                  if (ACTION_STOP.equals(action)) {
+                      keepAliveActive = false;
+                      releaseLock(wakeLock);
+                      stopForegroundCompat();
+                      stopSelf();
+                      return START_NOT_STICKY;
+                  }
+
+                  if (ACTION_TIMER_OFF.equals(action)) {
+                      if (!startAsForeground(lastTitle, "Đang gửi lệnh tắt sò lạnh theo hẹn giờ...")) {
+                          stopSelf();
+                          return START_NOT_STICKY;
+                      }
+                      if (timerLock != null) {
+                          timerLock.acquire(45000L);
+                      }
+                      NativeBleOffRunner.run(getApplicationContext(), (confirmed, sent, msg) -> {
+                          MainActivity.dispatchTimerFiredToJs();
+                          TimerAlarmReceiver.showTimerNotification(getApplicationContext(), msg);
+                          releaseLock(timerLock);
+                          if (!keepAliveActive) {
+                              stopForegroundCompat();
+                              stopSelf();
+                          } else {
+                              startAsForeground(lastTitle, lastText);
+                          }
+                      });
+                      return keepAliveActive ? START_STICKY : START_NOT_STICKY;
+                  }
+
+                  if (intent != null && intent.getStringExtra(EXTRA_TITLE) != null) {
+                      lastTitle = intent.getStringExtra(EXTRA_TITLE);
+                  }
+                  if (intent != null && intent.getStringExtra(EXTRA_TEXT) != null) {
+                      lastText = intent.getStringExtra(EXTRA_TEXT);
+                  }
+                  if (!startAsForeground(lastTitle, lastText)) {
+                      stopSelf();
+                      return START_NOT_STICKY;
+                  }
+                  keepAliveActive = true;
+                  if (wakeLock != null) {
+                      wakeLock.acquire(WAKELOCK_TIMEOUT_MS);
+                  }
+                  return START_STICKY;
+              }
+
+              private boolean startAsForeground(String title, String text) {
+                  if (Build.VERSION.SDK_INT >= 34) {
+                      if (ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_CONNECT)
+                          != PackageManager.PERMISSION_GRANTED) {
+                          return false;
+                      }
+                  }
+                  Intent openIntent = new Intent(this, MainActivity.class);
+                  openIntent.addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+                  int piFlags = Build.VERSION.SDK_INT >= Build.VERSION_CODES.M
+                      ? PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+                      : PendingIntent.FLAG_UPDATE_CURRENT;
+                  PendingIntent contentPi = PendingIntent.getActivity(this, 1002, openIntent, piFlags);
+
+                  Notification notif = new NotificationCompat.Builder(this, CHANNEL_ID)
+                      .setSmallIcon(android.R.drawable.stat_sys_data_bluetooth)
+                      .setContentTitle(title)
+                      .setContentText(text)
+                      .setContentIntent(contentPi)
+                      .setOngoing(true)
+                      .setSilent(true)
+                      .build();
+                  try {
+                      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                          startForeground(NOTIF_ID, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE);
+                      } else {
+                          startForeground(NOTIF_ID, notif);
+                      }
+                      return true;
+                  } catch (SecurityException e) {
+                      return false;
+                  }
+              }
+
+              private void stopForegroundCompat() {
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                      stopForeground(STOP_FOREGROUND_REMOVE);
+                  } else {
+                      stopForeground(true);
+                  }
+              }
+
+              private void createChannel() {
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                      NotificationChannel ch = new NotificationChannel(
+                          CHANNEL_ID, "Kết nối BLE sò lạnh", NotificationManager.IMPORTANCE_LOW
+                      );
+                      NotificationManager nm = getSystemService(NotificationManager.class);
+                      if (nm != null) nm.createNotificationChannel(ch);
+                  }
+              }
+
+              private void releaseLock(PowerManager.WakeLock wl) {
+                  if (wl != null && wl.isHeld()) {
+                      try { wl.release(); } catch (Exception ignored) {}
+                  }
+              }
+
+              @Override
+              public void onDestroy() {
+                  keepAliveActive = false;
+                  releaseLock(wakeLock);
+                  releaseLock(timerLock);
+                  super.onDestroy();
+              }
+
+              @Override
+              public IBinder onBind(Intent intent) {
+                  return null;
+              }
+          }
+          EOF
+
+          cat <<'EOF' > "$PKG_DIR/NativeBleOffRunner.java"
+          package com.khanh33asd.kirith28ble;
+
+          import android.Manifest;
+          import android.annotation.SuppressLint;
+          import android.bluetooth.BluetoothAdapter;
+          import android.bluetooth.BluetoothDevice;
+          import android.bluetooth.BluetoothGatt;
+          import android.bluetooth.BluetoothGattCallback;
+          import android.bluetooth.BluetoothGattCharacteristic;
+          import android.bluetooth.BluetoothGattDescriptor;
+          import android.bluetooth.BluetoothGattService;
+          import android.bluetooth.BluetoothManager;
+          import android.bluetooth.BluetoothProfile;
+          import android.bluetooth.BluetoothStatusCodes;
+          import android.content.Context;
+          import android.content.SharedPreferences;
+          import android.content.pm.PackageManager;
+          import android.os.Build;
+          import android.os.Handler;
+          import android.os.Looper;
+          import androidx.core.content.ContextCompat;
+          import java.io.ByteArrayOutputStream;
+          import java.util.Locale;
+          import java.util.UUID;
+
+          public class NativeBleOffRunner {
+              public interface DoneCallback {
+                  void onDone(boolean confirmed, boolean sent, String message);
+              }
+
+              private static final String DEF_SVC = "6e400001-b5a3-f393-e0a9-e50e24dcca9e";
+              private static final String DEF_WRT = "6e400002-b5a3-f393-e0a9-e50e24dcca9e";
+              private static final String DEF_NTF = "6e400003-b5a3-f393-e0a9-e50e24dcca9e";
+              private static final String DEF_DEVID = "0A0300002796";
+              private static final UUID CCCD_UUID = UUID.fromString("00002902-0000-1000-8000-00805f9b34fb");
+
+              public static void run(Context appContext, DoneCallback callback) {
+                  new Session(appContext, callback).start();
+              }
+
+              private static class Session {
+                  private final Context ctx;
+                  private final DoneCallback cb;
+                  private final Handler main = new Handler(Looper.getMainLooper());
+                  private final SharedPreferences sp;
+                  private final String mac;
+                  private final UUID svcUuid;
+                  private final UUID wrtUuid;
+                  private final UUID ntfUuid;
+                  private final byte[] devId;
+
+                  private BluetoothGatt gatt;
+                  private BluetoothGattCharacteristic wrtChar;
+                  private final ByteArrayOutputStream rxBuf = new ByteArrayOutputStream();
+                  private long rxLastMs = 0L;
+
+                  private boolean finished = false;
+                  private boolean burstStarted = false;
+                  private boolean anyWriteOk = false;
+                  private boolean confirmedOff = false;
+                  private int attempt = 0;
+                  private int seq = 1;
+                  private int rxPowerState = -1;
+
+                  private final Runnable globalTimeout = () ->
+                      finish(confirmedOff, anyWriteOk,
+                          confirmedOff ? "Đã tắt sò lạnh theo hẹn giờ"
+                              : (anyWriteOk ? "Đã gửi lệnh tắt sò lạnh (mở app để xác nhận)"
+                                            : "Hết thời gian chờ — chưa gửi được lệnh tắt sò lạnh"));
+
+                  Session(Context ctx, DoneCallback cb) {
+                      this.ctx = ctx;
+                      this.cb = cb;
+                      this.sp = ctx.getSharedPreferences("kiri_native", Context.MODE_PRIVATE);
+                      String rawMac = sp.getString("mac", "");
+                      this.mac = rawMac != null ? rawMac.trim().toUpperCase(Locale.US) : "";
+                      this.svcUuid = safeUuid(sp.getString("svc", DEF_SVC), DEF_SVC);
+                      this.wrtUuid = safeUuid(sp.getString("wrt", DEF_WRT), DEF_WRT);
+                      this.ntfUuid = safeUuid(sp.getString("ntf", DEF_NTF), DEF_NTF);
+                      byte[] parsed = hexToBytes(sp.getString("dev_id", DEF_DEVID));
+                      this.devId = parsed.length == 6 ? parsed : hexToBytes(DEF_DEVID);
+                  }
+
+                  void start() {
+                      main.post(() -> {
+                          if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+                              && ContextCompat.checkSelfPermission(ctx, Manifest.permission.BLUETOOTH_CONNECT)
+                                  != PackageManager.PERMISSION_GRANTED) {
+                              finish(false, false, "Thiếu quyền Bluetooth để tự tắt sò lạnh");
+                              return;
+                          }
+                          if (mac.isEmpty() || !BluetoothAdapter.checkBluetoothAddress(mac)) {
+                              finish(false, false, "Chưa có địa chỉ MAC sò lạnh — mở app để tắt");
+                              return;
+                          }
+                          BluetoothManager bm = (BluetoothManager) ctx.getSystemService(Context.BLUETOOTH_SERVICE);
+                          BluetoothAdapter adapter = bm != null ? bm.getAdapter() : null;
+                          if (adapter == null || !adapter.isEnabled()) {
+                              finish(false, false, "Bluetooth đang tắt — chưa tắt được sò lạnh");
+                              return;
+                          }
+                          main.postDelayed(globalTimeout, 26000L);
+                          tryConnect();
+                      });
+                  }
+
+                  @SuppressLint("MissingPermission")
+                  private void tryConnect() {
+                      if (finished) return;
+                      attempt++;
+                      if (attempt > 3) {
+                          finish(confirmedOff, anyWriteOk,
+                              anyWriteOk ? "Đã gửi lệnh tắt sò lạnh (mở app để xác nhận)"
+                                         : "Không kết nối lại được sò lạnh để tắt");
+                          return;
+                      }
+                      closeGatt();
+                      burstStarted = false;
+                      wrtChar = null;
+                      BluetoothManager bm = (BluetoothManager) ctx.getSystemService(Context.BLUETOOTH_SERVICE);
+                      BluetoothAdapter adapter = bm != null ? bm.getAdapter() : null;
+                      if (adapter == null) {
+                          finish(false, false, "Không truy cập được Bluetooth");
+                          return;
+                      }
+                      try {
+                          BluetoothDevice dev = adapter.getRemoteDevice(mac);
+                          if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                              gatt = dev.connectGatt(ctx, false, gattCb, BluetoothDevice.TRANSPORT_LE);
+                          } else {
+                              gatt = dev.connectGatt(ctx, false, gattCb);
+                          }
+                          if (gatt == null) {
+                              main.postDelayed(this::tryConnect, 1200L);
+                              return;
+                          }
+                          final int curAttempt = attempt;
+                          main.postDelayed(() -> {
+                              if (!finished && attempt == curAttempt && !burstStarted) {
+                                  tryConnect();
+                              }
+                          }, 8000L);
+                      } catch (Exception e) {
+                          main.postDelayed(this::tryConnect, 1200L);
+                      }
+                  }
+
+                  private final BluetoothGattCallback gattCb = new BluetoothGattCallback() {
+                      @SuppressLint("MissingPermission")
+                      @Override
+                      public void onConnectionStateChange(BluetoothGatt g, int status, int newState) {
+                          main.post(() -> {
+                              if (finished || g != gatt) return;
+                              if (newState == BluetoothProfile.STATE_CONNECTED && status == BluetoothGatt.GATT_SUCCESS) {
+                                  main.postDelayed(() -> {
+                                      if (!finished && g == gatt) {
+                                          try { g.discoverServices(); } catch (Exception ignored) { tryConnect(); }
+                                      }
+                                  }, 300L);
+                              } else if (newState == BluetoothProfile.STATE_DISCONNECTED || status != BluetoothGatt.GATT_SUCCESS) {
+                                  if (confirmedOff) {
+                                      finish(true, true, "Đã tắt sò lạnh theo hẹn giờ");
+                                  } else if (anyWriteOk && attempt >= 2) {
+                                      finish(false, true, "Đã gửi lệnh tắt sò lạnh (mở app để xác nhận)");
+                                  } else {
+                                      main.postDelayed(Session.this::tryConnect, 900L);
+                                  }
+                              }
+                          });
+                      }
+
+                      @SuppressLint("MissingPermission")
+                      @Override
+                      public void onServicesDiscovered(BluetoothGatt g, int status) {
+                          main.post(() -> {
+                              if (finished || g != gatt) return;
+                              if (status != BluetoothGatt.GATT_SUCCESS) {
+                                  main.postDelayed(Session.this::tryConnect, 900L);
+                                  return;
+                              }
+                              BluetoothGattService svc = g.getService(svcUuid);
+                              BluetoothGattCharacteristic w = svc != null ? svc.getCharacteristic(wrtUuid) : null;
+                              BluetoothGattCharacteristic n = svc != null ? svc.getCharacteristic(ntfUuid) : null;
+                              if (w == null || n == null) {
+                                  for (BluetoothGattService s : g.getServices()) {
+                                      if (w == null) w = s.getCharacteristic(wrtUuid);
+                                      if (n == null) n = s.getCharacteristic(ntfUuid);
+                                  }
+                              }
+                              if (w == null) {
+                                  main.postDelayed(Session.this::tryConnect, 1000L);
+                                  return;
+                              }
+                              wrtChar = w;
+                              boolean waitingCccd = false;
+                              if (n != null) {
+                                  try {
+                                      g.setCharacteristicNotification(n, true);
+                                      BluetoothGattDescriptor cccd = n.getDescriptor(CCCD_UUID);
+                                      if (cccd != null) {
+                                          waitingCccd = writeDescriptorCompat(g, cccd, BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE);
+                                      }
+                                  } catch (Exception ignored) {}
+                              }
+                              main.postDelayed(Session.this::triggerBurst, waitingCccd ? 700L : 250L);
+                          });
+                      }
+
+                      @Override
+                      public void onDescriptorWrite(BluetoothGatt g, BluetoothGattDescriptor d, int status) {
+                          main.post(() -> {
+                              if (finished || g != gatt) return;
+                              main.postDelayed(Session.this::triggerBurst, 200L);
+                          });
+                      }
+
+                      @Override
+                      public void onCharacteristicWrite(BluetoothGatt g, BluetoothGattCharacteristic c, int status) {
+                          main.post(() -> {
+                              if (finished || g != gatt) return;
+                              if (status == BluetoothGatt.GATT_SUCCESS) {
+                                  anyWriteOk = true;
+                              }
+                          });
+                      }
+
+                      @Override
+                      public void onCharacteristicChanged(BluetoothGatt g, BluetoothGattCharacteristic c, byte[] value) {
+                          main.post(() -> {
+                              if (finished || g != gatt || value == null) return;
+                              handleRx(value);
+                          });
+                      }
+
+                      @SuppressWarnings("deprecation")
+                      @Override
+                      public void onCharacteristicChanged(BluetoothGatt g, BluetoothGattCharacteristic c) {
+                          if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) return;
+                          byte[] value = c.getValue();
+                          main.post(() -> {
+                              if (finished || g != gatt || value == null) return;
+                              handleRx(value);
+                          });
+                      }
+                  };
+
+                  private void triggerBurst() {
+                      if (finished || burstStarted || gatt == null || wrtChar == null) return;
+                      burstStarted = true;
+                      sendOffBurst(0);
+                  }
+
+                  private void sendOffBurst(int round) {
+                      if (finished || confirmedOff || gatt == null || wrtChar == null) return;
+                      int props = wrtChar.getProperties();
+                      boolean canNoResp = (props & BluetoothGattCharacteristic.PROPERTY_WRITE_NO_RESPONSE) != 0;
+                      boolean canResp = (props & BluetoothGattCharacteristic.PROPERTY_WRITE) != 0;
+                      int primaryType = canNoResp ? BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE
+                          : BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT;
+                      int altType = (canNoResp && canResp) ? BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT : primaryType;
+
+                      byte[] pktOff1 = buildPacket(0xB4, new byte[]{0x00});
+                      if (writeCharCompat(gatt, wrtChar, pktOff1, primaryType)) {
+                          anyWriteOk = true;
+                      }
+                      main.postDelayed(() -> {
+                          if (finished || confirmedOff || gatt == null || wrtChar == null) return;
+                          byte[] pktOff2 = buildPacket(0xB4, new byte[]{0x00});
+                          if (writeCharCompat(gatt, wrtChar, pktOff2, altType)) {
+                              anyWriteOk = true;
+                          }
+                      }, 450L);
+                      main.postDelayed(() -> {
+                          if (finished || confirmedOff || gatt == null || wrtChar == null) return;
+                          writeCharCompat(gatt, wrtChar, buildPacket(0xB1, new byte[]{}), primaryType);
+                      }, 950L);
+                      main.postDelayed(() -> {
+                          if (finished || confirmedOff || gatt == null || wrtChar == null) return;
+                          writeCharCompat(gatt, wrtChar, buildPacket(0xB1, new byte[]{}), primaryType);
+                      }, 1700L);
+                      main.postDelayed(() -> {
+                          if (finished) return;
+                          if (confirmedOff) {
+                              finish(true, true, "Đã tắt sò lạnh theo hẹn giờ");
+                              return;
+                          }
+                          if (rxPowerState == 1 && round < 2) {
+                              sendOffBurst(round + 1);
+                              return;
+                          }
+                          if (round < 1 && !anyWriteOk) {
+                              sendOffBurst(round + 1);
+                              return;
+                          }
+                          if (anyWriteOk) {
+                              finish(false, true, "Đã gửi lệnh tắt sò lạnh (mở app để xác nhận)");
+                          } else {
+                              tryConnect();
+                          }
+                      }, 2600L);
+                  }
+
+                  private byte[] buildPacket(int cmd, byte[] extra) {
+                      int ts = (int) (System.currentTimeMillis() & 0xFFFF);
+                      int s = (seq++) & 0xFF;
+                      byte[] pl = new byte[4 + extra.length];
+                      pl[0] = 0x01;
+                      pl[1] = (byte) s;
+                      pl[2] = (byte) ((ts >> 8) & 0xFF);
+                      pl[3] = (byte) (ts & 0xFF);
+                      System.arraycopy(extra, 0, pl, 4, extra.length);
+                      int sum = 0;
+                      for (byte b : pl) sum = (sum + (b & 0xFF)) & 0xFF;
+                      int cs = (0xFF - sum) & 0xFF;
+                      byte[] pkt = new byte[10 + pl.length];
+                      pkt[0] = 0x6A;
+                      pkt[1] = (byte) (cmd & 0xFF);
+                      System.arraycopy(devId, 0, pkt, 2, 6);
+                      pkt[8] = (byte) pl.length;
+                      System.arraycopy(pl, 0, pkt, 9, pl.length);
+                      pkt[9 + pl.length] = (byte) cs;
+                      return pkt;
+                  }
+
+                  private void handleRx(byte[] chunk) {
+                      long now = System.currentTimeMillis();
+                      if (rxBuf.size() > 0 && now - rxLastMs > 600L) rxBuf.reset();
+                      rxLastMs = now;
+                      if (rxBuf.size() + chunk.length > 128) rxBuf.reset();
+                      rxBuf.write(chunk, 0, chunk.length);
+                      byte[] data = rxBuf.toByteArray();
+                      int i = 0;
+                      while (i + 1 < data.length) {
+                          if ((data[i] & 0xFF) != 0x6A) { i++; continue; }
+                          int cmd = data[i + 1] & 0xFF;
+                          if (cmd != 0xB1 && cmd != 0xB4 && cmd != 0xB5 && cmd != 0xB6 && cmd != 0xB7 && cmd != 0xB9) {
+                              i++;
+                              continue;
+                          }
+                          if (i + 10 > data.length) break;
+                          int plen = data[i + 8] & 0xFF;
+                          if (plen < 4 || plen > 32) { i++; continue; }
+                          int total = 9 + plen + 1;
+                          if (i + total > data.length) break;
+                          int sumPl = 0;
+                          for (int k = 9; k < 9 + plen; k++) sumPl = (sumPl + (data[i + k] & 0xFF)) & 0xFF;
+                          int cs = (0xFF - sumPl) & 0xFF;
+                          if ((data[i + total - 1] & 0xFF) != cs) { i++; continue; }
+                          if (cmd == 0xB1 && total == 22) {
+                              int pwr = data[i + 14] & 0xFF;
+                              rxPowerState = pwr;
+                              if (pwr == 0) {
+                                  confirmedOff = true;
+                                  anyWriteOk = true;
+                                  finish(true, true, "Đã tắt sò lạnh theo hẹn giờ");
+                                  return;
+                              }
+                          }
+                          i += total;
+                      }
+                      rxBuf.reset();
+                      if (i < data.length) rxBuf.write(data, i, data.length - i);
+                  }
+
+                  private void finish(boolean confirmed, boolean sent, String msg) {
+                      if (finished) return;
+                      finished = true;
+                      main.removeCallbacksAndMessages(null);
+                      if (confirmed) {
+                          sp.edit().putBoolean("timer_fired", false).putBoolean("timer_confirmed", true).apply();
+                      } else {
+                          sp.edit().putBoolean("timer_fired", true).putBoolean("timer_confirmed", false).apply();
+                      }
+                      closeGatt();
+                      cb.onDone(confirmed, sent, msg);
+                  }
+
+                  @SuppressLint("MissingPermission")
+                  private void closeGatt() {
+                      if (gatt != null) {
+                          try { gatt.close(); } catch (Exception ignored) {}
+                          gatt = null;
+                      }
+                  }
+
+                  @SuppressLint("MissingPermission")
+                  private boolean writeCharCompat(BluetoothGatt g, BluetoothGattCharacteristic c, byte[] val, int type) {
+                      try {
+                          if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                              return g.writeCharacteristic(c, val, type) == BluetoothStatusCodes.SUCCESS;
+                          } else {
+                              c.setWriteType(type);
+                              c.setValue(val);
+                              return g.writeCharacteristic(c);
+                          }
+                      } catch (Exception e) {
+                          return false;
+                      }
+                  }
+
+                  @SuppressLint("MissingPermission")
+                  private boolean writeDescriptorCompat(BluetoothGatt g, BluetoothGattDescriptor d, byte[] val) {
+                      try {
+                          if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                              return g.writeDescriptor(d, val) == BluetoothStatusCodes.SUCCESS;
+                          } else {
+                              d.setValue(val);
+                              return g.writeDescriptor(d);
+                          }
+                      } catch (Exception e) {
+                          return false;
+                      }
+                  }
+
+                  private static UUID safeUuid(String s, String fallback) {
+                      try {
+                          return UUID.fromString((s == null || s.trim().isEmpty()) ? fallback : s.trim());
+                      } catch (Exception e) {
+                          return UUID.fromString(fallback);
+                      }
+                  }
+
+                  private static byte[] hexToBytes(String hex) {
+                      if (hex == null) return new byte[0];
+                      String clean = hex.replaceAll("[^0-9a-fA-F]", "");
+                      if (clean.length() % 2 != 0) return new byte[0];
+                      byte[] out = new byte[clean.length() / 2];
+                      for (int i = 0; i < out.length; i++) {
+                          out[i] = (byte) Integer.parseInt(clean.substring(i * 2, i * 2 + 2), 16);
+                      }
+                      return out;
+                  }
+              }
+          }
+          EOF
+
+          cat <<'EOF' > "$PKG_DIR/TimerAlarmReceiver.java"
+          package com.khanh33asd.kirith28ble;
+
+          import android.app.NotificationChannel;
+          import android.app.NotificationManager;
+          import android.app.PendingIntent;
+          import android.content.BroadcastReceiver;
+          import android.content.Context;
+          import android.content.Intent;
+          import android.content.SharedPreferences;
+          import android.os.Build;
+          import android.os.PowerManager;
+          import androidx.core.app.NotificationCompat;
+          import androidx.core.content.ContextCompat;
+
+          public class TimerAlarmReceiver extends BroadcastReceiver {
+              private static final String CH_ID = "kiri_timer_alert";
+
+              @Override
+              public void onReceive(Context context, Intent intent) {
+                  PowerManager pm = (PowerManager) context.getSystemService(Context.POWER_SERVICE);
+                  final PowerManager.WakeLock wl;
+                  if (pm != null) {
+                      wl = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "kiri:TimerAlarm");
+                      wl.setReferenceCounted(false);
+                      wl.acquire(45000L);
+                  } else {
+                      wl = null;
+                  }
+
+                  SharedPreferences sp = context.getSharedPreferences("kiri_native", Context.MODE_PRIVATE);
+                  sp.edit().putBoolean("timer_fired", true).putBoolean("timer_confirmed", false).apply();
+
+                  MainActivity.dispatchTimerFiredToJs();
+                  showTimerNotification(context, "Đã đến giờ hẹn — đang tắt sò lạnh...");
+
+                  try {
+                      Intent svc = new Intent(context, KiriKeepAliveService.class);
+                      svc.setAction(KiriKeepAliveService.ACTION_TIMER_OFF);
+                      ContextCompat.startForegroundService(context, svc);
+                      if (wl != null && wl.isHeld()) {
+                          wl.acquire(5000L);
+                      }
+                  } catch (Exception e) {
+                      final PendingResult pr = goAsync();
+                      NativeBleOffRunner.run(context.getApplicationContext(), (confirmed, sent, msg) -> {
+                          MainActivity.dispatchTimerFiredToJs();
+                          showTimerNotification(context, msg);
+                          if (wl != null && wl.isHeld()) {
+                              try { wl.release(); } catch (Exception ignored) {}
+                          }
+                          pr.finish();
+                      });
+                  }
+              }
+
+              public static void showTimerNotification(Context context, String text) {
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                      NotificationChannel ch = new NotificationChannel(
+                          CH_ID, "Hẹn giờ tắt sò lạnh", NotificationManager.IMPORTANCE_HIGH
+                      );
+                      NotificationManager nm = context.getSystemService(NotificationManager.class);
+                      if (nm != null) nm.createNotificationChannel(ch);
+                  }
+                  Intent open = new Intent(context, MainActivity.class);
+                  open.addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+                  int piFlags = Build.VERSION.SDK_INT >= Build.VERSION_CODES.M
+                      ? PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+                      : PendingIntent.FLAG_UPDATE_CURRENT;
+                  PendingIntent pi = PendingIntent.getActivity(context, 7002, open, piFlags);
+
+                  NotificationCompat.Builder b = new NotificationCompat.Builder(context, CH_ID)
+                      .setSmallIcon(android.R.drawable.stat_sys_data_bluetooth)
+                      .setContentTitle("Kiri TH28 Pro Max")
+                      .setContentText(text)
+                      .setContentIntent(pi)
+                      .setAutoCancel(true)
+                      .setPriority(NotificationCompat.PRIORITY_HIGH);
+                  try {
+                      NotificationManager nm = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
+                      if (nm != null) nm.notify(7003, b.build());
+                  } catch (SecurityException ignored) {}
+              }
+          }
+          EOF
+
+          cat <<'EOF' > "$PKG_DIR/MainActivity.java"
+          package com.khanh33asd.kirith28ble;
+
+          import android.Manifest;
+          import android.app.AlarmManager;
+          import android.app.PendingIntent;
+          import android.content.Context;
+          import android.content.Intent;
+          import android.content.SharedPreferences;
+          import android.content.pm.PackageManager;
+          import android.net.Uri;
+          import android.os.Build;
+          import android.os.Bundle;
+          import android.os.PowerManager;
+          import android.provider.Settings;
+          import android.webkit.JavascriptInterface;
+          import androidx.core.content.ContextCompat;
+          import com.getcapacitor.BridgeActivity;
+          import java.lang.ref.WeakReference;
+
+          public class MainActivity extends BridgeActivity {
+              private static WeakReference<MainActivity> instanceRef = new WeakReference<>(null);
+
+              @Override
+              public void onCreate(Bundle savedInstanceState) {
+                  super.onCreate(savedInstanceState);
+                  instanceRef = new WeakReference<>(this);
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                      if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
+                          != PackageManager.PERMISSION_GRANTED) {
+                          requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 901);
+                      }
+                  }
+                  if (bridge != null && bridge.getWebView() != null) {
+                      bridge.getWebView().addJavascriptInterface(new KiriJsBridge(), "KiriAndroid");
+                  }
+              }
+
+              @Override
+              public void onResume() {
+                  super.onResume();
+                  instanceRef = new WeakReference<>(this);
+                  if (bridge != null && bridge.getWebView() != null) {
+                      bridge.getWebView().resumeTimers();
+                  }
+              }
+
+              public static void dispatchTimerFiredToJs() {
+                  MainActivity act = instanceRef.get();
+                  if (act == null || act.bridge == null || act.bridge.getWebView() == null) return;
+                  act.bridge.getWebView().post(() ->
+                      act.bridge.getWebView().evaluateJavascript(
+                          "window.dispatchEvent(new Event('kiri-native-timer-fired'));", null
+                      )
+                  );
+              }
+
+              private class KiriJsBridge {
+                  @JavascriptInterface
+                  public void setSavedDevice(String deviceId, String name) {
+                      SharedPreferences sp = getSharedPreferences("kiri_native", Context.MODE_PRIVATE);
+                      sp.edit().putString("mac", deviceId).putString("name", name).apply();
+                  }
+
+                  @JavascriptInterface
+                  public void setBleConfig(String mac, String name, String svc, String wrt, String ntf, String devIdHex) {
+                      SharedPreferences sp = getSharedPreferences("kiri_native", Context.MODE_PRIVATE);
+                      SharedPreferences.Editor ed = sp.edit();
+                      if (mac != null && !mac.trim().isEmpty()) ed.putString("mac", mac.trim());
+                      if (name != null && !name.trim().isEmpty()) ed.putString("name", name.trim());
+                      if (svc != null && !svc.trim().isEmpty()) ed.putString("svc", svc.trim());
+                      if (wrt != null && !wrt.trim().isEmpty()) ed.putString("wrt", wrt.trim());
+                      if (ntf != null && !ntf.trim().isEmpty()) ed.putString("ntf", ntf.trim());
+                      if (devIdHex != null && !devIdHex.trim().isEmpty()) ed.putString("dev_id", devIdHex.trim());
+                      ed.apply();
+                  }
+
+                  @JavascriptInterface
+                  public void startKeepAlive(String title, String text) {
+                      try {
+                          Intent svc = new Intent(MainActivity.this, KiriKeepAliveService.class);
+                          svc.setAction(KiriKeepAliveService.ACTION_START);
+                          svc.putExtra(KiriKeepAliveService.EXTRA_TITLE, title);
+                          svc.putExtra(KiriKeepAliveService.EXTRA_TEXT, text);
+                          ContextCompat.startForegroundService(MainActivity.this, svc);
+                      } catch (Exception ignored) {}
+                  }
+
+                  @JavascriptInterface
+                  public void stopKeepAlive() {
+                      try {
+                          Intent svc = new Intent(MainActivity.this, KiriKeepAliveService.class);
+                          svc.setAction(KiriKeepAliveService.ACTION_STOP);
+                          startService(svc);
+                      } catch (Exception ignored) {}
+                  }
+
+                  @JavascriptInterface
+                  public boolean isIgnoringBatteryOptimizations() {
+                      PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
+                      return pm != null && pm.isIgnoringBatteryOptimizations(getPackageName());
+                  }
+
+                  @JavascriptInterface
+                  public void requestBatteryOptimizationExemption() {
+                      runOnUiThread(() -> {
+                          if (isIgnoringBatteryOptimizations()) return;
+                          try {
+                              Intent i = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS);
+                              i.setData(Uri.parse("package:" + getPackageName()));
+                              startActivity(i);
+                          } catch (Exception e1) {
+                              try {
+                                  startActivity(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS));
+                              } catch (Exception e2) {
+                                  try {
+                                      Intent appInfo = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+                                      appInfo.setData(Uri.parse("package:" + getPackageName()));
+                                      startActivity(appInfo);
+                                  } catch (Exception ignored) {}
+                              }
+                          }
+                      });
+                  }
+
+                  @JavascriptInterface
+                  public boolean scheduleSleepTimer(long triggerAtMs, int mins) {
+                      SharedPreferences sp = getSharedPreferences("kiri_native", Context.MODE_PRIVATE);
+                      sp.edit().putBoolean("timer_fired", false).putBoolean("timer_confirmed", false).apply();
+                      AlarmManager am = (AlarmManager) getSystemService(Context.ALARM_SERVICE);
+                      if (am == null) return false;
+                      Intent i = new Intent(MainActivity.this, TimerAlarmReceiver.class);
+                      int flags = Build.VERSION.SDK_INT >= Build.VERSION_CODES.M
+                          ? PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+                          : PendingIntent.FLAG_UPDATE_CURRENT;
+                      PendingIntent pi = PendingIntent.getBroadcast(MainActivity.this, 7001, i, flags);
+                      try {
+                          if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !am.canScheduleExactAlarms()) {
+                              am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMs, pi);
+                          } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                              am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMs, pi);
+                          } else {
+                              am.set(AlarmManager.RTC_WAKEUP, triggerAtMs, pi);
+                          }
+                      } catch (SecurityException e) {
+                          if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                              am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMs, pi);
+                          } else {
+                              am.set(AlarmManager.RTC_WAKEUP, triggerAtMs, pi);
+                          }
+                      }
+                      return true;
+                  }
+
+                  @JavascriptInterface
+                  public void cancelSleepTimer() {
+                      SharedPreferences sp = getSharedPreferences("kiri_native", Context.MODE_PRIVATE);
+                      sp.edit().putBoolean("timer_fired", false).putBoolean("timer_confirmed", false).apply();
+                      AlarmManager am = (AlarmManager) getSystemService(Context.ALARM_SERVICE);
+                      if (am == null) return;
+                      Intent i = new Intent(MainActivity.this, TimerAlarmReceiver.class);
+                      int flags = Build.VERSION.SDK_INT >= Build.VERSION_CODES.M
+                          ? PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+                          : PendingIntent.FLAG_UPDATE_CURRENT;
+                      PendingIntent pi = PendingIntent.getBroadcast(MainActivity.this, 7001, i, flags);
+                      am.cancel(pi);
+                  }
+
+                  @JavascriptInterface
+                  public String consumeTimerFired() {
+                      SharedPreferences sp = getSharedPreferences("kiri_native", Context.MODE_PRIVATE);
+                      boolean fired = sp.getBoolean("timer_fired", false);
+                      boolean confirmed = sp.getBoolean("timer_confirmed", false);
+                      if (fired || confirmed) {
+                          sp.edit().putBoolean("timer_fired", false).putBoolean("timer_confirmed", false).apply();
+                      }
+                      return "{\"fired\":" + fired + ",\"confirmed\":" + confirmed + "}";
+                  }
+
+                  @JavascriptInterface
+                  public boolean startLedShow(String payload) {
+                      return false;
+                  }
+
+                  @JavascriptInterface
+                  public void stopLedShow() {}
+              }
+          }
+          EOF
 
       - name: Tao ma Native Java (Keep-Alive Service + Alarm + KiriAndroid Bridge)
         run: |
