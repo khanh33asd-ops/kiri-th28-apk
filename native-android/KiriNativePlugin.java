@@ -178,6 +178,29 @@ public class KiriNativePlugin extends Plugin implements KiriBleService.EventList
         sendServiceIntent(i);
         call.resolve(new JSObject().put("started", true));
     }
+    @PluginMethod
+    public void connect(PluginCall call) {
+        String addr = call.getString("addr", "");
+        if (addr == null || addr.isEmpty()) addr = call.getString("address", "");
+        String name = call.getString("name", "Kiri TH28");
+        if (addr == null || addr.isEmpty()) { call.reject("Thiếu địa chỉ BLE"); return; }
+        stopScanInternal();
+        Context ctx = getContext();
+        Intent i = new Intent(ctx, KiriBleService.class);
+        i.setAction(KiriBleService.ACTION_CONNECT);
+        i.putExtra("addr", addr);
+        i.putExtra("name", name);
+        i.putExtra("svc", call.getString("svc", KiriBleService.DEF_SVC));
+        i.putExtra("wrt", call.getString("wrt", KiriBleService.DEF_WRT));
+        i.putExtra("ntf", call.getString("ntf", KiriBleService.DEF_NTF));
+        String wm = call.getString("writeMode", call.getString("txWriteMode", "writeWithoutResponse"));
+        i.putExtra("writeMode", wm);
+        i.putExtra("autoReconn", call.getBoolean("autoReconn", true));
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) ctx.startForegroundService(i);
+        else ctx.startService(i);
+        ensureServiceBound();
+        call.resolve();
+    }
 
     @PluginMethod
     public void stopLedShow(PluginCall call) {
