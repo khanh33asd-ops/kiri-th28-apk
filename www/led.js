@@ -62,7 +62,7 @@ const HYBRID_SHOWS = [
       { kind: 'fade', dur: 1600, led: 6, b0From: 95, b0To: 95, b2: 74, from: [255, 70, 175], to: [20, 90, 255] },
       { kind: 'fade', dur: 1600, led: 6, b0From: 95, b0To: 95, b2: 74, from: [20, 90, 255], to: [0, 210, 255] }
     ]
-  }
+  },
 
   {
     id: 'arc_surge',
