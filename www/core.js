@@ -1,1774 +1,1918 @@
 /* =====================================================================
-   KIRI TH28 PRO MAX — core.js (v1.0.3 · [XuanKhanh])
-   Cấu hình, tiện ích, giao diện, vận hành lạnh, Soft Stop,
-   Hẹn giờ tắt bền bỉ (localStorage + Web Worker + xác nhận B1 + Native hook),
-   Preset, bảng B1, biểu đồ, 4 lớp bảo vệ, phiên chơi & khởi tạo app.
+   KIRI TH28 PRO MAX — core.js (v2.0.0)
+   State Store 1 chiều (BLE -> Store -> UI), Điều khiển sò, Soft Stop,
+   Hẹn giờ ngủ nền, Charger Analyzer (USB-PD 5/9/12/15/20V + sụt áp),
+   Chế độ AFK/Treo máy, Bảo vệ quá nhiệt độc lập, Biểu đồ 0°C + Tooltip,
+   Developer Mode ẩn + Java Crash Log, Đa ngôn ngữ VI/EN, Liquid Glass.
    ===================================================================== */
 
-const APP_VERSION = '1.0.4';
-
+const APP_VERSION = '2.0.0';
+const GITHUB_REPO = 'khanh33asd-ops/kiri-th28-apk';
+const CFG_KEY = 'kiri_th28_cfg_v3';
+const PRESETS_KEY = 'kiri_th28_presets_v3';
+const TIMER_KEY = 'kiri_th28_timer_v3';
+const DEV_MODE_KEY = 'kiri_th28_dev_mode_v2';
 
 const DEFAULT_CFG = {
-  svc: '6e400001-b5a3-f393-e0a9-e50e24dcca9e',
-  wrt: '6e400002-b5a3-f393-e0a9-e50e24dcca9e',
-  ntf: '6e400003-b5a3-f393-e0a9-e50e24dcca9e',
-  devId: [0x0A, 0x03, 0x00, 0x00, 0x27, 0x96],
+  lang: 'vi',
+  theme: 'system',
+  oledBlack: true,
+  haptic: true,
+  svc: '0000ffe0-0000-1000-8000-00805f9b34fb',
+  wrt: '0000ffe1-0000-1000-8000-00805f9b34fb',
+  ntf: '0000ffe1-0000-1000-8000-00805f9b34fb',
+  devId: '0A0300002796',
   txWriteMode: 'writeWithoutResponse',
-  pollCmdB1: 0xB1, pollExtB1: [],
-  pollCmdB9: 0xB9, pollExtB9: [],
-  ord: 'RGB', ramp: true, autoReconn: true, scanAll: true,
-  modeLedSync: true, bgLedShow: true, theme: 'auto', lang: 'vi',
-  alert: false, thHot: 20, thCold: -15, beep: true,
-  voltGuard: true, voltAutoDrop: false,
-  softStop: true, fanGuard: true, fanAutoCut: true,
-  githubRepo: 'khanh33asd-ops/kiri-th28-apk'
+  ord: 'RGB',
+  tempEncoding: 'offset40',
+  tempCal: 0,
+  pollMs: 1200,
+  scanAll: false,
+  autoReconn: true,
+  softStop: true,
+  modeLedSync: true,
+  bgLedShow: true,
+  noStrobe: false,
+  showSpeed: 1.0,
+  overheatC: 38,
+  iceWarnC: 2,
+  sagWarnV: 0.9,
+  looseCableWarn: true,
+  alertEnabled: true,
+  lastAddr: '',
+  lastName: ''
 };
 
-const VALID_CMDS = new Set([0xB1, 0xB4, 0xB5, 0xB6, 0xB7, 0xB9]);
-const MODE_NAME = { 0x11: 'L1', 0x12: 'L2', 0x13: 'L3', 0x14: 'AI', 0x15: 'Tùy chỉnh' };
+const DEFAULT_PRESETS = [
+  { id: 'p_afk',   name: 'Đêm / AFK',    mode: 0x15, level: 50,  ledB0: 0,   ledId: 6, rgb: [0, 210, 255] },
+  { id: 'p_game',  name: 'Chiến Game',   mode: 0x13, level: 100, ledB0: 100, ledId: 2, rgb: [255, 42, 60] },
+  { id: 'p_ai',    name: 'AI Thông minh',mode: 0x14, level: 70,  ledB0: 85,  ledId: 6, rgb: [0, 210, 255] },
+  { id: 'p_quiet', name: 'Êm / Xem phim',mode: 0x11, level: 35,  ledB0: 40,  ledId: 5, rgb: [0, 240, 140] }
+];
 
-const clamp = (v, a, b) => Math.max(a, Math.min(b, Math.round(Number(v) || 0)));
-const $ = id => document.getElementById(id);
-const h2 = v => (v & 0xFF).toString(16).padStart(2, '0').toUpperCase();
-const toHex = a => Array.from(a).map(h2).join(' ');
-const toHexSpace = a => Array.from(a).map(v => (v & 0xFF).toString(16).padStart(2, '0')).join(' ');
-const toHexCompact = a => Array.from(a).map(v => (v & 0xFF).toString(16).padStart(2, '0')).join('');
-const rgbHex = a => '#' + a.map(h2).join('');
-const ordCol = ([r, g, b], o) => o === 'GRB' ? [g, r, b] : o === 'BGR' ? [b, g, r] : o === 'RBG' ? [r, b, g] : [r, g, b];
-const unOrdCol = ([c0, c1, c2], o) => o === 'GRB' ? [c1, c0, c2] : o === 'BGR' ? [c2, c1, c0] : o === 'RBG' ? [c0, c2, c1] : [c0, c1, c2];
-const sleep = ms => new Promise(r => setTimeout(r, ms));
-const escHtml = s => String(s).replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
-
-window.haptic = (ms = 12) => { try { if (navigator.vibrate) navigator.vibrate(ms); } catch (_) {} };
-
-// ================= HOOK NATIVE ANDROID (AN TOÀN KHI KHÔNG CÓ) =================
-function nativeScheduleSleepTimer(endAtMs, mins) {
-  try {
-    if (typeof window.KiriAndroid?.scheduleSleepTimer === 'function') {
-      window.KiriAndroid.scheduleSleepTimer(Number(endAtMs), Number(mins || 0));
-    }
-  } catch (_) {}
-}
-function nativeCancelSleepTimer() {
-   function nativeIsIgnoringBattery() {
-  try {
-    if (typeof window.KiriAndroid?.isIgnoringBatteryOptimizations === 'function') {
-      return !!window.KiriAndroid.isIgnoringBatteryOptimizations();
-    }
-  } catch (_) {}
-  return null;
-}
-function nativeRequestBatteryExemption() {
-  try {
-    if (typeof window.KiriAndroid?.requestBatteryOptimizationExemption === 'function') {
-      window.KiriAndroid.requestBatteryOptimizationExemption();
-      return true;
-    }
-  } catch (_) {}
-  return false;
-}
-window.openBatteryOptSettings = () => {
-  if (nativeIsIgnoringBattery() === true) {
-    toast(t('toastBatteryOptOk'));
-    return;
-  }
-  if (!nativeRequestBatteryExemption()) {
-    toast(t('toastBatteryOptManual'));
-  }
+const MODE_LABELS = {
+  0x11: { vi: 'Mức 1 · Êm',     en: 'L1 · Quiet',   short: 'L1', approxLvl: 35 },
+  0x12: { vi: 'Mức 2 · Mát',    en: 'L2 · Cool',    short: 'L2', approxLvl: 65 },
+  0x13: { vi: 'Turbo · Tối đa', en: 'Turbo · Max',  short: 'MAX',approxLvl: 100 },
+  0x14: { vi: 'AI · Tự động',   en: 'AI · Smart',   short: 'AI', approxLvl: 70 },
+  0x15: { vi: 'Tùy chỉnh %',    en: 'Custom %',     short: '%',  approxLvl: 50 }
 };
 
-  try {
-    if (typeof window.KiriAndroid?.cancelSleepTimer === 'function') {
-      window.KiriAndroid.cancelSleepTimer();
-    }
-  } catch (_) {}
-}
-function nativeConsumeTimerFired() {
-  try {
-    const fn = window.KiriAndroid?.consumeTimerFired;
-    if (typeof fn !== 'function') return null;
-    const raw = fn.call(window.KiriAndroid);
-    if (!raw) return null;
-    return typeof raw === 'string' ? JSON.parse(raw) : raw;
-  } catch (_) { return null; }
-}
+const COLOR_ORDERS = ['RGB', 'GRB', 'BGR', 'RBG', 'GBR', 'BRG'];
+const PD_RAILS = [5, 9, 12, 15, 20];
 
-// ================= THEME (SÁNG / TỐI / THEO HỆ THỐNG) =================
-const sysDarkMq = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
-function isDarkActive() {
-  return cfg.theme === 'dark' || (cfg.theme === 'auto' && !!sysDarkMq?.matches);
-}
-function applyTheme() {
-  const dark = isDarkActive();
-  document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
-  document.querySelectorAll('#themeSeg button').forEach(b => b.classList.toggle('active', b.dataset.themeOpt === cfg.theme));
-  const lbl = cfg.theme === 'light'
-    ? t('thLight')
-    : cfg.theme === 'dark'
-      ? t('thDark')
-      : t('thAutoBadge', { mode: dark ? t('thDark') : t('thLight') });
-  if ($('themeNowBadge')) $('themeNowBadge').textContent = lbl;
-  paintRange($('lvlSlider')); paintRange($('b0Slider')); paintRange($('b2Slider')); paintRange($('showSpeedSlider'));
-  if (curTab === 'chart') drawChart();
-}
-window.setThemeMode = mode => {
-  cfg.theme = ['light', 'dark', 'auto'].includes(mode) ? mode : 'auto';
-  applyTheme(); saveCfg();
-};
-
-// ================= NGÔN NGỮ (VI / EN) =================
 const I18N = {
   vi: {
-    // Tabs & Header
-    tabCtrl: 'Kiri TH28 Pro Max', tabLed: 'Điều chỉnh màu', tabChart: 'Biểu đồ & Bảo vệ', tabTx: 'Cài đặt & Kết nối',
-    ariaBack: 'Quay lại', ariaMenu: 'Cài đặt & kết nối', ariaClose: 'Đóng', ariaDel: 'Xóa',
-    ariaPwrToggle: 'Bật / tắt nguồn sò', ariaTurboToggle: 'Bật / tắt Siêu tốc 100%', ariaLedToggle: 'Bật / tắt đèn LED',
-    ariaTimerToggle: 'Bật / tắt hẹn giờ', ariaAlertToggle: 'Bật / tắt bảo vệ & cảnh báo',
-    ariaDec1: 'Giảm 1', ariaInc1: 'Tăng 1', ariaAutoReconn: 'Tự kết nối lại', ariaDemo: 'Bật / tắt xem thử',
-    // Banners
-    pendingWait: 'Đang chuyển: {label}…', pendingFail: 'Không thấy sò xác nhận: {label}', pendingDefault: 'Đang chuyển…',
-    btnRetry: 'Thử lại', btnDismiss: 'Đóng', bForceOff: 'Tắt ngay', bAckAlert: 'Tắt báo',
-    softStopDefault: 'Đang tắt êm xả nhiệt…', softStopStep: 'Tắt êm xả nhiệt: {lv}% (bước {step}/3)…',
-    alertDefault: 'Cảnh báo bảo vệ!',
-    // Hero & Tab 1
-    heroTempLbl: 'Nhiệt độ mặt lạnh', heroPwrLbl: 'Công suất hiện tại', heroModeWait: 'Chờ gói B1',
-    demoPillTxt: 'XEM THỬ', heroAge: 'B1: {sec}s trước', heroAgeWait: 'B1: --',
-    heroLvlLbl: 'Mức hiện tại', heroVoltLbl: 'Điện áp (b18)', heroMinTLbl: 'Lạnh nhất', heroSwLbl: 'Công tắc sò',
-    pwrWaitB1: 'Chờ B1', pwrNotConn: 'Chưa nối', pwrOn: 'Đang bật', pwrOff: 'Đang tắt',
-    heroOff: 'Đã tắt nguồn', heroCustomPct: 'Tùy chỉnh {lvl}%', heroModeFmt: 'Chế độ {name}', modeCustom: 'Tùy chỉnh',
-    mL1Sub: 'Im lặng', mL2Sub: 'Trung bình', mL3Sub: 'Cực nhanh', mAiSub: 'Tự động',
-    cardTurboTitle: 'Làm mát cực mạnh', turboSubOn: 'Đang chạy tối đa 100%', turboSubOff: 'Siêu tốc 100% · Cánh bướm',
-    cardLedTitle: 'Điều chỉnh màu', cardLedSubDef: 'Hiệu ứng ánh sáng LED',
-    cardTimerTitle: 'Hẹn giờ tắt', cardProtect: 'Bảo vệ & Cảnh báo',
-    customCardTitle: 'Điều chỉnh tự do', lvlInfoReal: 'Mức thật: {lvl}%', lvlInfoMode: 'Đang ở {name}', lvlInfoWait: 'Mức thật: --',
-    wSubDefault: 'Kéo thanh để chọn 1–100% (0 = về AI), thả tay để gửi',
-    wSubSent: 'Đã gửi {lvl}% — chờ B1 xác nhận…', wSubRamp: 'Tăng/giảm êm: {cur}% → {target}%',
-    wSubWillAi: 'Sẽ chuyển về AI…', wSubWillLvl: 'Sẽ gửi mức {lvl}%…',
-    wSubRelAi: 'Thả tay để Tắt Turbo → AI', wSubRelLvl: 'Thả tay gửi mức {lvl}%',
-    rampLbl: 'Tăng/giảm êm (bậc ≤15 mỗi 0.45s)',
-    presetTitle: 'Cấu hình nhanh (Preset)', presetSaveBtn: '+ Lưu',
-    cardChartTitle: 'Biểu đồ & CSV', cardChartSub: 'Nhiệt độ, công suất & log',
-    cardSettingsTitle: 'Cài đặt & BLE', reconnOnSub: 'Tự nối lại: Bật · Giao diện', reconnOffSub: 'Tự nối lại: Tắt · Giao diện',
-    // LED Tab
-    ledMasterTitle: 'Công tắc đèn LED', ledWaitB9: 'chờ B9', ledBrightShort: 'Sáng', ledSpeedShort: 'Tốc',
-    ledOffZero: 'Đã tắt đèn (độ sáng 0)', ledMultiShort: 'đa sắc', showPrefix: 'Show',
-    modeLedTitle: 'Đổi màu theo chế độ', modeLedSub: 'L1 Lục · L2 Lam · L3 Đỏ · AI Trắng (1,5s → tĩnh) · Turbo Cánh bướm',
-    ledSecMulti: 'Hiệu ứng đa sắc', ledSecCustom: 'Tự chỉnh màu (RGB)', ledSecHidden: 'Chế độ ẩn (firmware)',
-    showTitle: 'Hybrid LED Show (Đa bóng + chớp)', noStrobeLbl: 'Tắt chớp gắt (dịu mắt)',
-    bgShowLbl: 'Giữ nhịp Show khi ẩn App', bgShowSub: 'Dùng Web Worker / Native; tắt để bàn giao chạy cứng trên chip',
-    showSpeedLbl: 'Tốc độ Show', bStopShow: 'Dừng Show',
-    colorLbl: 'Màu:', b0Lbl: 'Độ sáng (b0)', b2Lbl: 'Tốc độ hiệu ứng (b2)', colorOrdLbl: 'Thứ tự byte màu',
-    swRed: 'Đỏ', swIce: 'Xanh băng', swBlue: 'Xanh biển', swPurple: 'Tím', swOrange: 'Cam', swYellow: 'Vàng', swGreen: 'Xanh lá', swPink: 'Hồng', swWhite: 'Trắng',
-    // LED keys (called from led.js)
-    stateOff: 'Đang tắt',
-    showBadgeNative: 'Chạy nền (Native)', showBadgeChip: 'Chạy cứng nền', showBadgeBgWorker: 'Chạy nền (Worker)',
-    logShowHandoff: 'Ẩn App -> bàn giao LED {led} chạy cứng trên sò',
-    logShowNativeBg: 'Ẩn App -> chạy nền Native Show: {name}',
-    logShowWorkerBg: 'Ẩn App -> giữ nhịp Show nền (Worker): {name}',
-    logShowResume: 'Mở lại App -> tiếp tục Show {name}',
-    logShowStart: 'Bật Hybrid Show: {name}', logShowStop: 'Dừng Hybrid Show',
-    toastShowRun: 'Đang chạy: {name}', toastShowPreview: 'Xem trước 3D: {name}', toastShowStop: 'Đã dừng LED Show',
-    wheelNoteShow: 'Đang chạy Hybrid Show — chọn hiệu ứng bất kỳ hoặc kéo vòng màu để dừng Show',
-    wheelNoteCustom: 'Đang chỉnh màu {name} (LED {hex}) — chạm hoặc kéo trên vòng màu',
-    wheelNoteFixed: '{name} (LED {hex}) cố định — chọn Xoay nhịp / Nhịp thở / Đơn sắc để đổi màu',
-    // Chart & Protection Tab
-    rtTitle: 'Thông số thời gian thực (B1)', chargerWait: 'Chờ nguồn', chargerIdle: '{v}V · Chờ tải',
-    chargerWeak: 'Củ sạc / Cáp yếu ({v}V · {w}W)', chargerOk: 'Nguồn ổn định ({v}V)',
-    sTemp: 'Nhiệt độ sò (b16)', sPwr: 'Công suất (b20)', sVolt: 'Điện áp USB-C (b18)', sMode: 'Chế độ / Mức thật',
-    subVoltWait: 'Dòng ~-- A · -- Wh', subModeWait: 'chờ B1 hợp lệ', subPwrAvg: 'TB',
-    protTitle: 'Bảo vệ sò & Cảnh báo', protGuardsBadge: '{n}/4 Bật', guardsActiveSub: 'Đang bật {n}/4 lớp bảo vệ',
-    protTempT: 'Cảnh báo ngưỡng nhiệt độ', protTempS: 'Báo khi mặt lạnh quá nóng hoặc quá lạnh',
-    hotLbl: 'Nóng >', coldLbl: 'Lạnh <', beepLbl: 'Bíp / Rung khi báo', testBeepBtn: 'Test bíp',
-    protVoltT: 'Cảnh báo sụt áp bất thường', protVoltS: 'Phát hiện củ sạc / cáp tụt áp sâu khi tải cao (b18)', voltDropLbl: 'Tự hạ về 70% nếu sụt áp nặng',
-    protSoftT: 'Tắt êm chống sốc nhiệt (Soft Stop)', protSoftS: 'Hạ bậc 60% → 30% → 15% (~10s) để xả nhiệt trước khi cắt nguồn',
-    protFanT: 'Chống quá nhiệt / kẹt quạt', protFanS: 'Báo động khi ăn ≥20W liên tục 45s mà nhiệt tăng ngược hoặc >38°C', fanCutLbl: 'Tự ngắt nguồn (B4 00) khi quá nhiệt',
-    alertHot: 'CẢNH BÁO NÓNG: {t}°C > {th}°C', alertCold: 'CẢNH BÁO LẠNH: {t}°C < {th}°C',
-    alertVolt: 'SỤT ÁP BẤT THƯỜNG: {v}V (đỉnh {pk}V)', alertOverheat: 'QUÁ NHIỆT NGUY HIỂM: {t}°C!',
-    alertFan: 'NGHI KẸT QUẠT / BÍ GIÓ: {w}W nhưng tăng +{dt}°C!',
-    chartTitle: 'Biểu đồ Nhiệt độ & Công suất', win2m: '2 phút', win10m: '10 phút', winAll: 'Tất cả',
-    chartPts: '{n} mẫu', chartWait: 'Chờ dữ liệu B1 để vẽ biểu đồ…', legTemp: '● Nhiệt độ (°C)', legPwr: '● Công suất (W)',
-    btnRecStart: '● Ghi CSV', btnRecStop: '■ Dừng ghi CSV', csvExport: 'Xuất CSV', btnClear: 'Xóa',
-    toastCsvCleared: 'Đã xóa log CSV', toastCsvEmpty: 'Chưa có mẫu CSV', toastCsvCopied: 'Đã copy {n} dòng CSV',
-    sessTitle: 'Báo cáo phiên & So sánh hạ nhiệt', sessNew: 'Phiên mới', sessDur: 'Thời lượng', sessRange: 'Bắt đầu → Min',
-    sessRate: 'Tốc độ hạ', sessT0: 'Chạm 0°C', sessT10: 'Chạm -10°C', sessWh: 'Điện năng', sessSave: 'Lưu phiên',
-    sessPlaceholder: 'Nhãn phiên (vd: Củ 120W cáp zin)', sessUnitRate: '°C/p', sessAvgShort: 'TB',
-    // Settings Tab
-    themeTitle: 'Giao diện hiển thị', thLight: 'Sáng', thDark: 'Tối', thAuto: 'Hệ thống', thAutoBadge: 'Hệ thống ({mode})',
-    langTitle: 'Ngôn ngữ / Language',
-    connSecTitle: 'Kết nối & Chế độ thử',
-    demoTitle: 'Chế độ xem thử (Demo)', demoSub: 'Mô phỏng số liệu & LED không cần nối sò',
-    autoReconnTitle: 'Tự kết nối lại', autoReconnSub: 'Tự ghép lại khi rớt sóng Bluetooth',
-    autoPollTitle: 'Tự động hỏi B1 / B9', autoPollSub: 'Cập nhật nhiệt độ, công suất & LED định kỳ',
-    btnPwrOnRaw: 'Bật nguồn (B4 01)', btnPwrOffRaw: 'Tắt hẳn (B4 00)',
-    btnPollPair: 'Hỏi B1 + B9 ngay', btnInstallPwa: 'Cài PWA offline',
-    updTitle: 'Phiên bản & Cập nhật', repoLbl: 'Kho GitHub phát hành (owner/repo)', repoPh: 'vd: khanh33asd-ops/kiri-th28-apk',
-    btnCheckUpd: 'Kiểm tra cập nhật', btnCheckingUpd: 'Đang kiểm tra…', btnOpenRel: 'Mở trang tải', btnDlApk: 'Tải APK mới',
-    updInit: 'Đang chạy phiên bản <b>{ver}</b> · [XuanKhanh].',
-    updRepoErr: 'Nhập đúng dạng owner/repo', updChecking: 'Đang kiểm tra phát hành từ {repo}…',
-    updNotFound: 'Không thấy kho GitHub hoặc chưa có Release', updNone: 'Chưa có bản Release nào trên <b>{repo}</b>. Hiện tại: <b>v{ver}</b>.',
-    updHasNew: 'Có bản mới <b>{tag}</b> (hiện tại v{ver}).', updLatest: 'Bạn đang ở bản mới nhất (<b>v{ver}</b> · GitHub: {tag}).',
-    updFail: 'Không kiểm tra được cập nhật: {msg}', updCheckNet: 'Kiểm tra kết nối mạng',
-    toastNewVer: 'Có bản mới {tag}!', toastLatest: 'Đã là bản mới nhất', toastUpdErr: 'Lỗi kiểm tra cập nhật',
-    accBleTitle: 'Cấu hình BLE & TX nâng cao', txWriteLbl: 'Kiểu ghi BLE (TX)', txWriteAuto: 'Tự chọn theo characteristic',
-    chkScanAllLbl: 'Quét mọi thiết bị BLE', txB1Lbl: 'TX hỏi B1', txB9Lbl: 'TX hỏi B9',
-    btnSaveCfg: 'Lưu cấu hình', btnDefault: 'Mặc định',
-    accB1Title: 'Soi gói B1 / B9 & So sánh Turbo',
-    mOk: 'B1 OK:', mBad: 'Lỗi CS:', mFrag: 'Ghép mảnh:', mQ: 'Hàng đợi:', mAge: 'Gần nhất:',
-    b1Title: 'Gói B1 (22 byte)', b1Wait: 'Chờ gói B1 hợp lệ…', b9Title: 'Gói B9 gần nhất (LED — 20 byte)', b9Wait: 'Chờ gói B9…',
-    thDesc: 'Diễn giải', thSt: 'TT', diffTitle: 'So sánh Mức 100 vs Turbo',
-    btnSnap100: 'Chụp Mức 100', btnSnapTurbo: 'Chụp Turbo', diffHint: 'Chụp 2 trạng thái để so sánh từng byte.',
-    diffCopyBtn: 'Copy kết quả so sánh', diffNotSnapped: 'chưa chụp', diffSame: 'Giống hệt nhau (trừ seq/ts/cs).', diffFound: 'Khác biệt: {d}',
-    accCmdTitle: 'Gửi lệnh tay & Nhật ký TX/RX', cmdPh: 'CMD (vd B7)', extPh: 'Hex phụ',
-    btnSendCustom: 'Gửi lệnh tùy chỉnh', logTitle: 'Nhật ký TX/RX',
-    // Modals & BLE Sheet
-    bleSheetTitle: 'Kết nối Bluetooth', bleReadyTitle: 'Sẵn sàng tìm sò lạnh',
-    bleReadySub: 'Đặt điện thoại gần sò để hiện lên đầu danh sách', bleSavedTitle: 'Thiết bị đã kết nối trước đó',
-    bleNearbyTitle: 'Thiết bị xung quanh', bleHideWeak: 'Ẩn sóng yếu', bleSysScanBtn: 'Dùng trình quét hệ thống (dự phòng)',
-    timerSheetTitle: 'Hẹn giờ tắt sò lạnh',
-    timerBatNote: '<b>Bật cho phép quyền sử dụng pin ngầm</b> cho ứng dụng trong Cài đặt điện thoại để hẹn giờ chạy chính xác khi tắt màn hình hoặc vào game.',
-    timerLiveTitle: 'Đang đếm ngược tự động tắt', timerEtaTpl: 'Tắt lúc {eta}', timerEtaEst: 'Dự kiến tắt lúc {eta}',
-    timerPendingTxt: 'Đang tắt…', timerPendingSub: 'Chờ B1 xác nhận tắt nguồn…',
-    timerSendingOff: 'Đang gửi lệnh tắt nguồn…', timerWaitBleOff: 'Chờ kết nối BLE để gửi lệnh tắt…',
-    timerRemainSub: 'Còn {str} (tắt {eta})',
-    t15m: '15 phút', t30m: '30 phút', t1h: '1 giờ', tCustom: 'Tùy chọn', tUnitH: 'giờ', tUnitM: 'phút',
-    tPreviewHint: 'Ví dụ: 1 giờ 11 phút = 71 phút', tPreviewFmt: '= {dur} · Dự kiến tắt lúc {eta}',
-    btnCancelTimer: 'Hủy hẹn giờ', btnStartTimer: 'Bắt đầu hẹn giờ',
-    toastTimerSet: 'Đã hẹn tắt sau {dur}', toastTimerCancel: 'Đã hủy hẹn giờ tắt', toastTimerExpired: 'Hết giờ hẹn — đang tắt sò lạnh',
-    toastTimerMinErr: 'Nhập số phút lớn hơn 0 trước nhé', toastTimerDone: 'Sò lạnh đã tắt theo hẹn giờ',
-    logTimerNativeConfirmed: 'Xác nhận Native: Đã tắt sò lạnh theo hẹn giờ',
-         logTimerNativeAlarm: 'Báo thức Native: đến giờ hẹn — đang gửi lệnh tắt sò lạnh',
-    btnBatteryOpt: 'Cho phép chạy nền / Bỏ tối ưu pin',
-    btnBatteryOptOk: 'Đã cấp quyền bỏ tối ưu pin',
-    toastBatteryOptOk: 'Ứng dụng đã được bỏ tối ưu pin hệ thống',
-    toastBatteryOptManual: 'Hãy bật Cho phép pin nền cao trong Cài đặt ứng dụng',
-    ledPowerReactiveOff: 'LED đổi màu theo công suất (W): TẮT',
-    ledPowerReactiveOn: 'LED đổi màu theo công suất (W): ĐANG BẬT',
-
-    presetModalTitle: 'Lưu cấu hình hiện tại làm Preset', presetModalPh: 'Ví dụ: Chơi game tối',
-    btnCancel: 'Hủy', btnSavePreset: 'Lưu Preset',
-    // Toast / Misc
-    toastConnectFirst: 'Hãy bấm Kết nối trước nhé', toastPollSent: 'Đã gửi hỏi B1 + B9',
-    toastReconnOn: 'Đã bật tự kết nối lại', toastReconnOff: 'Đã tắt tự kết nối lại',
-    toastPresetEmpty: 'Nhập tên preset trước nhé', toastPresetSaved: 'Đã lưu "{name}"',
-    toastNoB1: 'Chưa có gói B1 hợp lệ', toastSnapped: 'Đã chụp {lbl}', toastCopied: 'Đã copy',
-    toastCopyFail: 'Không copy được', toastTxSaved: 'Đã lưu cấu hình TX', toastResetDef: 'Đã khôi phục mặc định',
-    toastSentCmd: 'Đã gửi 0x{cmd}', errDevIdLen: 'DEV_ID phải đúng 6 byte hex', errCmdBad: 'CMD không hợp lệ',
-    // BLE keys (called from ble.js)
-    noBleLabel: 'Không có BLE', demoBadge: 'Xem thử (Demo)', errHexEven: 'Chuỗi hex phải có số ký tự chẵn',
-    errNotConn: 'Chưa kết nối sò lạnh!', errNoBridge: 'Chưa có BLE Bridge — mở bằng APK Android hoặc Chrome HTTPS',
-    connNone: 'Chưa kết nối', connDemo: 'Đang xem thử', connScanning: 'Đang quét…', connPairing: 'Đang ghép…',
-    connOk: 'Đã kết nối', connLost: 'Mất kết nối', connReconn: 'Kết nối lại ({a}/{b})…', connDisc: 'Đã ngắt', connErr: 'Lỗi kết nối',
-    btnConnect: 'Kết nối', btnDisc: 'Ngắt', btnConfirmDisc: 'Chắc chắn?',
-    toastDemoOff: 'Đã tắt chế độ xem thử', toastDemoOn: 'Đã bật xem thử giao diện',
-    bleQuickTag: 'Nối nhanh', bleConnectNow: 'Nối ngay →', bleQuickConnecting: 'Đang nối nhanh thiết bị đã lưu…',
-    toastQuickConn: 'Đã nối nhanh {name}', logQuickFail: 'Nối nhanh chưa thấy sò: {msg}', toastQuickRetry: 'Chưa thấy sò — đang quét lại…',
-    bleScanningTitle: 'Đang quét thiết bị Bluetooth…', bleScanningSub: 'Tự dừng sau 10 giây · Chạm vào sò để kết nối', bleScanningBtn: 'Đang quét',
-    bleScanFailTitle: 'Không quét trực tiếp được', bleScanFailSub: 'Hãy bấm "Dùng trình quét hệ thống" bên dưới',
-    bleRescan: 'Quét lại', bleFoundCount: 'Tìm thấy {n} thiết bị',
-    bleEmptyScanning: 'Đang tìm sò lạnh xung quanh…', bleEmptyIdle: 'Chưa thấy thiết bị nào. Bấm Quét lại hoặc đưa sò gần máy hơn.',
-    bleGenericDev: 'Thiết bị BLE ({tail})', blePairing: 'Đang ghép nối {name}…',
-    toastConnOk: 'Kết nối sò lạnh thành công!', logPairErr: 'LỖI GHÉP NỐI: {msg}', toastPairErr: 'Lỗi ghép nối: {msg}',
-    blePairFail: 'Ghép nối thất bại — thử lại nhé', logConnErr: 'LỖI KẾT NỐI: {msg}', toastErr: 'Lỗi: {msg}',
-    logBleDropped: 'Rớt kết nối BLE ngoài ý muốn!', logBleDiscUser: 'Đã ngắt kết nối theo yêu cầu.', toastDisc: 'Đã ngắt kết nối',
-    // B1 Table labels
-    stOk: 'hiểu', stUnc: 'chưa XN', stUnk: 'chưa rõ', b1On: 'BẬT', b1Off: 'TẮT', b1Other: 'khác',
-    b1dCmd: 'Lệnh B1', b1dFlag: 'Cờ firmware', b1dPwr: 'Nguồn', b1dMode: 'Chế độ', b1dTemp: 'Nhiệt độ',
-    b1dLvl: 'Mức chạy', b1dVolt: 'Điện áp USB-C', b1dRsvOk: 'Dự phòng / Lỗi = 0', b1dRsvErr: 'Cờ/Lỗi', b1dPwrW: 'Công suất',
-    b1dTsHi: 'TS cao', b1dTsLo: 'TS thấp'
+    tabCtrl: 'Điều khiển',
+    tabLed: 'Đèn LED',
+    tabStats: 'Phân tích',
+    tabSet: 'Cài đặt',
+    connDisconnected: 'Chưa kết nối',
+    connConnecting: 'Đang kết nối...',
+    connReconnecting: 'Đang kết nối lại...',
+    connDemo: 'Đang mô phỏng (Demo)',
+    btnConnect: 'Kết nối',
+    btnDisconnect: 'Ngắt',
+    btnScan: 'Quét sò',
+    btnDemo: 'Demo',
+    pwrOn: 'ĐANG LÀM LẠNH',
+    pwrOff: 'ĐANG TẮT',
+    pwrStandby: 'CHỜ KẾT NỐI',
+    needConnect: 'Hãy kết nối sò trước (hoặc bật Demo)',
+    bleConnectedToast: 'Đã kết nối ',
+    bleLostToast: 'Mất kết nối BLE',
+    bleNoSupport: 'Trình duyệt không hỗ trợ Web Bluetooth',
+    bleScanning: 'Đang quét thiết bị BLE...',
+    bleFoundCount: 'Tìm thấy thiết bị:',
+    bleTapScan: 'Nhấn Quét lại để tìm sò lạnh',
+    bleScanningHint: 'Đang tìm DS / Kiri TH28 gần đây...',
+    bleNoDevice: 'Chưa thấy thiết bị nào. Hãy cấp nguồn cho sò hoặc bật "Hiện mọi thiết bị".',
+    bleConnectErr: 'Lỗi kết nối: ',
+    demoOn: 'Đã bật chế độ Demo mô phỏng',
+    demoOff: 'Đã tắt chế độ Demo',
+    modeTitle: 'Chế độ làm lạnh',
+    levelTitle: 'Công suất quạt / sò (0–100%)',
+    afkTitle: 'Chế độ Treo máy / AFK qua đêm',
+    afkDesc: 'Tắt LED, chạy mức êm 55%, tự bảo vệ quá nhiệt & báo lỏng cáp',
+    afkOn: 'Đang bật AFK',
+    afkOff: 'Bật AFK 1 chạm',
+    presetsTitle: 'Cấu hình nhanh (Presets)',
+    timerTitle: 'Hẹn giờ tắt ngủ',
+    timerOff: 'Chưa hẹn giờ',
+    timerRemaining: 'Tắt sau',
+    softStopActive: 'Đang hạ tải Soft Stop...',
+    chargerTitle: 'Phân tích Củ sạc & Cáp (USB-PD)',
+    chartTitle: 'Biểu đồ Nhiệt độ & Công suất',
+    alertTitle: 'Giám sát An toàn (4 lớp)',
+    alertAck: 'Tắt báo',
+    alertOverheatLock: 'Quá nhiệt nguy hiểm — không thể tắt báo khi nhiệt độ còn cao!',
+    updCheck: 'Kiểm tra bản mới',
+    updChecking: 'Đang kiểm tra...',
+    updLatest: 'Bạn đang dùng bản mới nhất',
+    updAvail: 'Có bản mới',
+    updErr: 'Không kiểm tra được (lỗi mạng)',
+    csvExported: 'Đã xuất CSV',
+    csvCopied: 'Đã sao chép CSV',
+    csvEmpty: 'Chưa có dữ liệu phiên để xuất',
+    devUnlocked: 'Đã mở Developer Mode',
+    devLocked: 'Đã ẩn Developer Mode',
+    logTimerNativeConfirmed: 'Native đã xác nhận tắt sò (B1 pwr=false) thành công.'
   },
   en: {
-    // Tabs & Header
-    tabCtrl: 'Kiri TH28 Pro Max', tabLed: 'LED Lighting', tabChart: 'Charts & Protection', tabTx: 'Settings & BLE',
-    ariaBack: 'Back', ariaMenu: 'Settings & BLE', ariaClose: 'Close', ariaDel: 'Delete',
-    ariaPwrToggle: 'Toggle cooler power', ariaTurboToggle: 'Toggle Turbo 100%', ariaLedToggle: 'Toggle LED light',
-    ariaTimerToggle: 'Toggle sleep timer', ariaAlertToggle: 'Toggle protection & alerts',
-    ariaDec1: 'Decrease by 1', ariaInc1: 'Increase by 1', ariaAutoReconn: 'Auto reconnect', ariaDemo: 'Toggle demo mode',
-    // Banners
-    pendingWait: 'Switching: {label}…', pendingFail: 'No confirmation from cooler: {label}', pendingDefault: 'Switching…',
-    btnRetry: 'Retry', btnDismiss: 'Dismiss', bForceOff: 'Cut Now', bAckAlert: 'Mute',
-    softStopDefault: 'Soft Stop cooling down…', softStopStep: 'Soft Stop: cooling down ({lv}%) — step {step}/3…',
-    alertDefault: 'Protection alert!',
-    // Hero & Tab 1
-    heroTempLbl: 'Cold Plate Temp', heroPwrLbl: 'Current Power', heroModeWait: 'Waiting for B1',
-    demoPillTxt: 'DEMO', heroAge: 'B1: {sec}s ago', heroAgeWait: 'B1: --',
-    heroLvlLbl: 'Current Level', heroVoltLbl: 'Input Volt (b18)', heroMinTLbl: 'Coldest', heroSwLbl: 'Cooler Switch',
-    pwrWaitB1: 'Wait B1', pwrNotConn: 'Offline', pwrOn: 'On', pwrOff: 'Off',
-    heroOff: 'Powered Off', heroCustomPct: 'Custom {lvl}%', heroModeFmt: 'Mode {name}', modeCustom: 'Custom',
-    mL1Sub: 'Silent', mL2Sub: 'Balanced', mL3Sub: 'Max Cool', mAiSub: 'Auto',
-    cardTurboTitle: 'Turbo Cooling', turboSubOn: 'Running at max 100%', turboSubOff: 'Turbo 100% · Butterfly',
-    cardLedTitle: 'LED Lighting', cardLedSubDef: 'RGB lighting effects',
-    cardTimerTitle: 'Sleep Timer', cardProtect: 'Protection & Alerts',
-    customCardTitle: 'Custom Control', lvlInfoReal: 'Actual: {lvl}%', lvlInfoMode: 'Mode: {name}', lvlInfoWait: 'Actual: --',
-    wSubDefault: 'Drag to pick 1–100% (0 = AI mode), release to send',
-    wSubSent: 'Sent {lvl}% — awaiting B1…', wSubRamp: 'Smooth ramp: {cur}% → {target}%',
-    wSubWillAi: 'Switching to AI…', wSubWillLvl: 'Sending {lvl}%…',
-    wSubRelAi: 'Release to exit Turbo → AI', wSubRelLvl: 'Release to send {lvl}%',
-    rampLbl: 'Smooth ramp (step ≤15 every 0.45s)',
-    presetTitle: 'Quick Presets', presetSaveBtn: '+ Save',
-    cardChartTitle: 'Charts & CSV', cardChartSub: 'Temp, power & logs',
-    cardSettingsTitle: 'Settings & BLE', reconnOnSub: 'Auto reconnect: On · Theme', reconnOffSub: 'Auto reconnect: Off · Theme',
-    // LED Tab
-    ledMasterTitle: 'LED Master Switch', ledWaitB9: 'wait B9', ledBrightShort: 'Bri', ledSpeedShort: 'Spd',
-    ledOffZero: 'LED off (brightness 0)', ledMultiShort: 'multi', showPrefix: 'Show',
-    modeLedTitle: 'Mode-reactive LED', modeLedSub: 'L1 Green · L2 Blue · L3 Red · AI White (1.5s → solid) · Turbo Butterfly',
-    ledSecMulti: 'Multi-color Effects', ledSecCustom: 'Custom Color (RGB)', ledSecHidden: 'Hidden Firmware Modes',
-    showTitle: 'Hybrid LED Show (Multi-frame + strobe)', noStrobeLbl: 'Soften strobe (eye comfort)',
-    bgShowLbl: 'Keep Show alive in background', bgShowSub: 'Uses Web Worker / Native; off hands off to hardware mode',
-    showSpeedLbl: 'Show Speed', bStopShow: 'Stop Show',
-    colorLbl: 'Color:', b0Lbl: 'Brightness (b0)', b2Lbl: 'Effect Speed (b2)', colorOrdLbl: 'Color Byte Order',
-    swRed: 'Red', swIce: 'Ice Blue', swBlue: 'Blue', swPurple: 'Purple', swOrange: 'Orange', swYellow: 'Yellow', swGreen: 'Green', swPink: 'Pink', swWhite: 'White',
-    // LED keys (called from led.js)
-    stateOff: 'Off',
-    showBadgeNative: 'BG (Native)', showBadgeChip: 'Chip Handoff', showBadgeBgWorker: 'BG (Worker)',
-    logShowHandoff: 'App hidden -> handed off LED {led} to hardware',
-    logShowNativeBg: 'App hidden -> Native BG Show: {name}',
-    logShowWorkerBg: 'App hidden -> keeping Show alive (Worker): {name}',
-    logShowResume: 'App resumed -> continuing Show {name}',
-    logShowStart: 'Started Hybrid Show: {name}', logShowStop: 'Stopped Hybrid Show',
-    toastShowRun: 'Running: {name}', toastShowPreview: '3D Preview: {name}', toastShowStop: 'LED Show stopped',
-    wheelNoteShow: 'Hybrid Show running — pick any effect or drag the wheel to stop Show',
-    wheelNoteCustom: 'Adjusting {name} (LED {hex}) — tap or drag on the color wheel',
-    wheelNoteFixed: '{name} (LED {hex}) is fixed — select Beat Spin / Breathing / Solid to pick color',
-    // Chart & Protection Tab
-    rtTitle: 'Real-time Telemetry (B1)', chargerWait: 'Waiting', chargerIdle: '{v}V · Idle',
-    chargerWeak: 'Weak Charger ({v}V · {w}W)', chargerOk: 'Power OK ({v}V)',
-    sTemp: 'Cold Plate (b16)', sPwr: 'Power (b20)', sVolt: 'USB-C Voltage (b18)', sMode: 'Mode / Actual Level',
-    subVoltWait: 'Current ~-- A · -- Wh', subModeWait: 'awaiting valid B1', subPwrAvg: 'Avg',
-    protTitle: 'Cooler Protection & Alerts', protGuardsBadge: '{n}/4 On', guardsActiveSub: '{n}/4 guards active',
-    protTempT: 'Temperature Threshold Alert', protTempS: 'Alert when cold plate is too hot or too cold',
-    hotLbl: 'Hot >', coldLbl: 'Cold <', beepLbl: 'Beep / Vibrate', testBeepBtn: 'Test Beep',
-    protVoltT: 'Voltage Sag Guard', protVoltS: 'Detect weak charger/cable voltage drop under load (b18)', voltDropLbl: 'Auto drop to 70% on severe sag',
-    protSoftT: 'Soft Stop (Anti Thermal Shock)', protSoftS: 'Step down 60% → 30% → 15% (~10s) to vent heat before power off',
-    protFanT: 'Overheat / Fan Stall Guard', protFanS: 'Alarm if ≥20W for 45s with rising temp or >38°C', fanCutLbl: 'Auto cut power (B4 00) on overheat',
-    alertHot: 'HIGH TEMP ALERT: {t}°C > {th}°C', alertCold: 'LOW TEMP ALERT: {t}°C < {th}°C',
-    alertVolt: 'VOLTAGE SAG: {v}V (peak {pk}V)', alertOverheat: 'DANGER OVERHEAT: {t}°C!',
-    alertFan: 'FAN STALL / BLOCKED: {w}W but +{dt}°C rise!',
-    chartTitle: 'Temperature & Power Chart', win2m: '2 min', win10m: '10 min', winAll: 'All',
-    chartPts: '{n} pts', chartWait: 'Waiting for B1 data to draw chart…', legTemp: '● Temp (°C)', legPwr: '● Power (W)',
-    btnRecStart: '● Rec CSV', btnRecStop: '■ Stop CSV', csvExport: 'Export CSV', btnClear: 'Clear',
-    toastCsvCleared: 'CSV log cleared', toastCsvEmpty: 'No CSV rows yet', toastCsvCopied: 'Copied {n} CSV rows',
-    sessTitle: 'Session Report & Cooling Speed', sessNew: 'New', sessDur: 'Duration', sessRange: 'Start → Min',
-    sessRate: 'Cool Rate', sessT0: 'Time to 0°C', sessT10: 'Time to -10°C', sessWh: 'Energy', sessSave: 'Save',
-    sessPlaceholder: 'Label (e.g. 120W charger)', sessUnitRate: '°C/m', sessAvgShort: 'Avg',
-    // Settings Tab
-    themeTitle: 'Appearance', thLight: 'Light', thDark: 'Dark', thAuto: 'System', thAutoBadge: 'System ({mode})',
-    langTitle: 'Language / Ngôn ngữ',
-    connSecTitle: 'Connection & Demo',
-    demoTitle: 'Demo Mode', demoSub: 'Simulate telemetry & LED without cooler',
-    autoReconnTitle: 'Auto Reconnect', autoReconnSub: 'Reconnect automatically if BLE drops',
-    autoPollTitle: 'Auto Poll B1 / B9', autoPollSub: 'Refresh temp, power & LED periodically',
-    btnPwrOnRaw: 'Power On (B4 01)', btnPwrOffRaw: 'Power Off (B4 00)',
-    btnPollPair: 'Poll B1 + B9 Now', btnInstallPwa: 'Install Offline PWA',
-    updTitle: 'Version & Updates', repoLbl: 'GitHub Releases repo (owner/repo)', repoPh: 'e.g. khanh33asd-ops/kiri-th28-apk',
-    btnCheckUpd: 'Check Updates', btnCheckingUpd: 'Checking…', btnOpenRel: 'Open Release', btnDlApk: 'Download APK',
-    updInit: 'Running version <b>{ver}</b> · [XuanKhanh].',
-    updRepoErr: 'Enter valid owner/repo', updChecking: 'Checking releases on {repo}…',
-    updNotFound: 'Repo not found or no releases yet', updNone: 'No releases on <b>{repo}</b> yet. Current: <b>v{ver}</b>.',
-    updHasNew: 'New version <b>{tag}</b> available (current v{ver}).', updLatest: 'You are up to date (<b>v{ver}</b> · GitHub: {tag}).',
-    updFail: 'Update check failed: {msg}', updCheckNet: 'Check network connection',
-    toastNewVer: 'New version {tag}!', toastLatest: 'Already up to date', toastUpdErr: 'Update check failed',
-    accBleTitle: 'Advanced BLE & TX Config', txWriteLbl: 'BLE Write Mode (TX)', txWriteAuto: 'Auto by characteristic',
-    chkScanAllLbl: 'Scan all BLE devices', txB1Lbl: 'TX poll B1', txB9Lbl: 'TX poll B9',
-    btnSaveCfg: 'Save Config', btnDefault: 'Defaults',
-    accB1Title: 'B1 / B9 Inspector & Turbo Diff',
-    mOk: 'B1 OK:', mBad: 'Bad CS:', mFrag: 'Frag:', mQ: 'Queue:', mAge: 'Last:',
-    b1Title: 'B1 Packet (22 bytes)', b1Wait: 'Waiting for valid B1…', b9Title: 'Latest B9 Packet (LED — 20 bytes)', b9Wait: 'Waiting for B9…',
-    thDesc: 'Description', thSt: 'St', diffTitle: 'Compare Level 100 vs Turbo',
-    btnSnap100: 'Snap Level 100', btnSnapTurbo: 'Snap Turbo', diffHint: 'Capture both states to diff byte-by-byte.',
-    diffCopyBtn: 'Copy Diff Result', diffNotSnapped: 'not captured', diffSame: 'Identical (excluding seq/ts/cs).', diffFound: 'Differences: {d}',
-    accCmdTitle: 'Manual Hex & TX/RX Log', cmdPh: 'CMD (e.g. B7)', extPh: 'Extra hex',
-    btnSendCustom: 'Send Custom Packet', logTitle: 'TX/RX Log',
-    // Modals & BLE Sheet
-    bleSheetTitle: 'Connect Bluetooth', bleReadyTitle: 'Ready to scan for cooler',
-    bleReadySub: 'Keep phone close so the cooler appears first', bleSavedTitle: 'Previously connected device',
-    bleNearbyTitle: 'Nearby devices', bleHideWeak: 'Hide weak', bleSysScanBtn: 'Use system scanner (fallback)',
-    timerSheetTitle: 'Cooler Sleep Timer',
-    timerBatNote: '<b>Allow background battery usage</b> in phone settings so the sleep timer fires reliably when locked or gaming.',
-    timerLiveTitle: 'Auto power-off countdown', timerEtaTpl: 'Off at {eta}', timerEtaEst: 'Estimated off at {eta}',
-    timerPendingTxt: 'Turning off…', timerPendingSub: 'Waiting for B1 power-off confirm…',
-    timerSendingOff: 'Sending power-off command…', timerWaitBleOff: 'Waiting for BLE to send power-off…',
-    timerRemainSub: '{str} left (off {eta})',
-    t15m: '15 min', t30m: '30 min', t1h: '1 hour', tCustom: 'Custom', tUnitH: 'h', tUnitM: 'm',
-    tPreviewHint: 'Example: 1h 11m = 71 min', tPreviewFmt: '= {dur} · Off at {eta}',
-    btnCancelTimer: 'Cancel Timer', btnStartTimer: 'Start Timer',
-    toastTimerSet: 'Timer set for {dur}', toastTimerCancel: 'Sleep timer cancelled', toastTimerExpired: 'Time up — powering off cooler',
-    toastTimerMinErr: 'Enter minutes greater than 0', toastTimerDone: 'Cooler turned off by sleep timer',
-    logTimerNativeConfirmed: 'Native confirm: cooler turned off by timer',
-       logTimerNativeAlarm: 'Native alarm: timer expired — sending power-off command',
-    btnBatteryOpt: 'Allow Background / Ignore Battery Opt',
-    btnBatteryOptOk: 'Battery Optimization Ignored',
-    toastBatteryOptOk: 'App is already exempt from battery optimization',
-    toastBatteryOptManual: 'Enable High Background Power in App Settings',
-    ledPowerReactiveOff: 'Power-reactive LED (W): OFF',
-    ledPowerReactiveOn: 'Power-reactive LED (W): ON',
-     
-     presetModalTitle: 'Save Current Settings as Preset', presetModalPh: 'Example: Night Gaming',
-    btnCancel: 'Cancel', btnSavePreset: 'Save Preset',
-    // Toast / Misc
-    toastConnectFirst: 'Please connect first', toastPollSent: 'Polled B1 + B9',
-    toastReconnOn: 'Auto reconnect enabled', toastReconnOff: 'Auto reconnect disabled',
-    toastPresetEmpty: 'Enter a preset name first', toastPresetSaved: 'Saved "{name}"',
-    toastNoB1: 'No valid B1 packet yet', toastSnapped: 'Captured {lbl}', toastCopied: 'Copied',
-    toastCopyFail: 'Copy failed', toastTxSaved: 'TX config saved', toastResetDef: 'Restored defaults',
-    toastSentCmd: 'Sent 0x{cmd}', errDevIdLen: 'DEV_ID must be exactly 6 hex bytes', errCmdBad: 'Invalid CMD',
-    // BLE keys (called from ble.js)
-    noBleLabel: 'No BLE', demoBadge: 'Demo Mode', errHexEven: 'Hex string must have an even length',
-    errNotConn: 'Cooler not connected!', errNoBridge: 'No BLE Bridge — open in Android APK or Chrome HTTPS',
-    connNone: 'Disconnected', connDemo: 'Demo Mode', connScanning: 'Scanning…', connPairing: 'Pairing…',
-    connOk: 'Connected', connLost: 'Connection lost', connReconn: 'Reconnecting ({a}/{b})…', connDisc: 'Disconnected', connErr: 'Connection error',
-    btnConnect: 'Connect', btnDisc: 'Disconnect', btnConfirmDisc: 'Sure?',
-    toastDemoOff: 'Demo mode disabled', toastDemoOn: 'Demo mode enabled',
-    bleQuickTag: 'Quick Connect', bleConnectNow: 'Connect →', bleQuickConnecting: 'Quick connecting saved device…',
-    toastQuickConn: 'Quick connected to {name}', logQuickFail: 'Quick connect failed: {msg}', toastQuickRetry: 'Cooler not found — rescanning…',
-    bleScanningTitle: 'Scanning Bluetooth devices…', bleScanningSub: 'Auto-stops in 10s · Tap cooler to connect', bleScanningBtn: 'Scanning',
-    bleScanFailTitle: 'Direct scan failed', bleScanFailSub: 'Tap "Use system scanner" below',
-    bleRescan: 'Rescan', bleFoundCount: 'Found {n} device(s)',
-    bleEmptyScanning: 'Searching for nearby coolers…', bleEmptyIdle: 'No devices found. Tap Rescan or move closer.',
-    bleGenericDev: 'BLE Device ({tail})', blePairing: 'Pairing {name}…',
-    toastConnOk: 'Cooler connected!', logPairErr: 'PAIR ERROR: {msg}', toastPairErr: 'Pair failed: {msg}',
-    blePairFail: 'Pairing failed — please retry', logConnErr: 'CONNECT ERROR: {msg}', toastErr: 'Error: {msg}',
-    logBleDropped: 'Unexpected BLE disconnect!', logBleDiscUser: 'Disconnected by user.', toastDisc: 'Disconnected',
-    // B1 Table labels
-    stOk: 'ok', stUnc: 'unconf', stUnk: 'unk', b1On: 'ON', b1Off: 'OFF', b1Other: 'other',
-    b1dCmd: 'B1 Command', b1dFlag: 'Firmware flag', b1dPwr: 'Power', b1dMode: 'Mode', b1dTemp: 'Temp',
-    b1dLvl: 'Level', b1dVolt: 'USB-C Voltage', b1dRsvOk: 'Reserved / Error = 0', b1dRsvErr: 'Flag/Error', b1dPwrW: 'Power Draw',
-    b1dTsHi: 'TS High', b1dTsLo: 'TS Low'
+    tabCtrl: 'Control',
+    tabLed: 'LED',
+    tabStats: 'Analytics',
+    tabSet: 'Settings',
+    connDisconnected: 'Disconnected',
+    connConnecting: 'Connecting...',
+    connReconnecting: 'Reconnecting...',
+    connDemo: 'Demo Simulation',
+    btnConnect: 'Connect',
+    btnDisconnect: 'Disconnect',
+    btnScan: 'Scan',
+    btnDemo: 'Demo',
+    pwrOn: 'COOLING ACTIVE',
+    pwrOff: 'POWER OFF',
+    pwrStandby: 'DISCONNECTED',
+    needConnect: 'Connect cooler first (or enable Demo)',
+    bleConnectedToast: 'Connected: ',
+    bleLostToast: 'BLE connection lost',
+    bleNoSupport: 'Browser does not support Web Bluetooth',
+    bleScanning: 'Scanning BLE devices...',
+    bleFoundCount: 'Devices found:',
+    bleTapScan: 'Tap Rescan to find cooler',
+    bleScanningHint: 'Looking for DS / Kiri TH28 nearby...',
+    bleNoDevice: 'No devices found. Power on cooler or enable "Show all devices".',
+    bleConnectErr: 'Connect error: ',
+    demoOn: 'Demo simulation enabled',
+    demoOff: 'Demo simulation stopped',
+    modeTitle: 'Cooling Mode',
+    levelTitle: 'Cooling Power (0–100%)',
+    afkTitle: 'Overnight Game / AFK Mode',
+    afkDesc: 'Dims LED to 0, quiet 55% balance, overheat & loose-cable guard',
+    afkOn: 'AFK Active',
+    afkOff: '1-Tap AFK',
+    presetsTitle: 'Quick Presets',
+    timerTitle: 'Sleep Timer',
+    timerOff: 'No timer',
+    timerRemaining: 'Off in',
+    softStopActive: 'Soft Stop ramping down...',
+    chargerTitle: 'Charger & Cable Analyzer (USB-PD)',
+    chartTitle: 'Temperature & Power Chart',
+    alertTitle: 'Safety Guard (4 Layers)',
+    alertAck: 'Dismiss',
+    alertOverheatLock: 'Critical overheat — cannot dismiss while temperature stays high!',
+    updCheck: 'Check updates',
+    updChecking: 'Checking...',
+    updLatest: 'You are on the latest version',
+    updAvail: 'Update available',
+    updErr: 'Update check failed (network)',
+    csvExported: 'CSV exported',
+    csvCopied: 'CSV copied',
+    csvEmpty: 'No session data to export',
+    devUnlocked: 'Developer Mode unlocked',
+    devLocked: 'Developer Mode hidden',
+    logTimerNativeConfirmed: 'Native confirmed cooler OFF (B1 pwr=false).'
   }
 };
 
-function t(key, vars = null) {
-  let s = (I18N[cfg.lang] && I18N[cfg.lang][key]) || I18N.vi[key] || key;
-  if (vars && typeof s === 'string') {
-    s = s.replace(/\{(\w+)\}/g, (_, k) => (vars[k] !== undefined && vars[k] !== null ? String(vars[k]) : ''));
-  }
-  return s;
-}
-const modeLabel = code => code === 0x15 ? t('modeCustom') : (MODE_NAME[code] || ('0x' + h2(code)));
+// ================= SHARED STORE =================
 
-function applyLang() {
-  const isEn = cfg.lang === 'en';
-  document.documentElement.lang = isEn ? 'en' : 'vi';
-  TAB_TITLES.ctrl = t('tabCtrl'); TAB_TITLES.led = t('tabLed'); TAB_TITLES.chart = t('tabChart'); TAB_TITLES.tx = t('tabTx');
-  if ($('hTitle')) $('hTitle').textContent = TAB_TITLES[curTab] || TAB_TITLES.ctrl;
-  document.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = t(el.dataset.i18n); });
-  document.querySelectorAll('[data-i18n-html]').forEach(el => { el.innerHTML = t(el.dataset.i18nHtml); });
-  document.querySelectorAll('[data-i18n-ph]').forEach(el => { el.placeholder = t(el.dataset.i18nPh); });
-  document.querySelectorAll('[data-i18n-aria]').forEach(el => { el.setAttribute('aria-label', t(el.dataset.i18nAria)); });
-  document.querySelectorAll('[data-i18n-title]').forEach(el => { el.title = t(el.dataset.i18nTitle); });
-  if ($('bForceOff')) $('bForceOff').textContent = t('bForceOff');
-  if ($('bAckAlert')) $('bAckAlert').textContent = t('bAckAlert');
-  if ($('bRec')) $('bRec').textContent = state.recording ? t('btnRecStop') : t('btnRecStart');
-  if ($('bCsv')) $('bCsv').textContent = `${t('csvExport')} (${state.csvRows.length})`;
-  if ($('updStatus') && !latestReleaseUrl) $('updStatus').innerHTML = t('updInit', { ver: APP_VERSION });
-  document.querySelectorAll('#langSeg button').forEach(b => b.classList.toggle('active', b.dataset.langOpt === cfg.lang));
-  if ($('langNowBadge')) $('langNowBadge').textContent = isEn ? 'English' : 'Tiếng Việt';
+const $ = id => document.getElementById(id);
 
-  applyTheme();
-  if (typeof buildLedButtons === 'function' && $('ledPresetGrid')) buildLedButtons();
-  if (typeof renderConnUi === 'function') renderConnUi();
-  if (typeof refreshTransportBadge === 'function') refreshTransportBadge();
-  if (typeof updLedUi === 'function') updLedUi();
-  if ($('b1Tbody')) { initB1Table(); if (state.actual.b1) renderB1Table(); }
-  if ($('diffBox')) renderDiffBox();
-  if ($('presetList')) renderPresets();
-  if ($('sessList')) renderSessionList();
-  renderSessionLive();
-  renderPendingBar();
-  renderFromTruth();
-  renderTimerUi();
-  updateTimerPreview();
-  if (state.actual.hasB9 && $('ledSyncBadge')) {
-    const lName = (typeof ledName === 'function') ? ledName(state.actual.led) : ('LED ' + state.actual.led);
-    $('ledSyncBadge').textContent = `${lName} · ${t('ledBrightShort')} ${state.actual.b0} · ${t('ledSpeedShort')} ${state.actual.b2}`;
-  }
-  if ($('heroAge')) {
-    $('heroAge').textContent = state.actual.lastB1At
-      ? t('heroAge', { sec: Math.floor((Date.now() - state.actual.lastB1At) / 1000) })
-      : t('heroAgeWait');
-  }
-  if ($('teleChart') && curTab === 'chart') drawChart();
-  syncPivaCards();
+function clamp(v, lo, hi) {
+  const n = Math.round(Number(v));
+  if (!Number.isFinite(n)) return lo;
+  return Math.max(lo, Math.min(hi, n));
 }
-window.setLang = lang => {
-  cfg.lang = lang === 'en' ? 'en' : 'vi';
-  applyLang(); saveCfg();
-  toast(cfg.lang === 'en' ? 'Switched to English' : 'Đã chuyển sang Tiếng Việt');
+
+function clampFloat(v, lo, hi) {
+  const n = Number(v);
+  if (!Number.isFinite(n)) return lo;
+  return Math.max(lo, Math.min(hi, n));
+}
+
+function t(key) {
+  const lang = cfg?.lang === 'en' ? 'en' : 'vi';
+  return I18N[lang]?.[key] || I18N.vi[key] || key;
+}
+
+function tr(vi, en) {
+  return cfg?.lang === 'en' ? en : vi;
+}
+
+window.toggleDemo = function () {
+  if (state.demo) {
+    if (typeof stopDemo === 'function') stopDemo();
+  } else {
+    if (typeof startDemo === 'function') startDemo();
+  }
 };
 
-if (sysDarkMq) {
-  const onSysTheme = () => { if (cfg.theme === 'auto') applyTheme(); };
-  if (sysDarkMq.addEventListener) sysDarkMq.addEventListener('change', onSysTheme);
-  else if (sysDarkMq.addListener) sysDarkMq.addListener(onSysTheme);
-}
-
-let rangeRaf = null;
-function paintRange(el) {
-  if (!el) return;
-  const min = Number(el.min || 0), max = Number(el.max || 100), val = Number(el.value || 0);
-  const pct = max > min ? ((val - min) / (max - min)) * 100 : 0;
-  const track = isDarkActive() ? '#2a313e' : '#dfe2e6';
-  el.style.background = `linear-gradient(90deg,#64d12a 0%,#64d12a ${pct}%,${track} ${pct}%,${track} 100%)`;
-}
-function paintRangeRaf(el) {
-  if (rangeRaf) cancelAnimationFrame(rangeRaf);
-  rangeRaf = requestAnimationFrame(() => { paintRange(el); rangeRaf = null; });
-}
-
-function buildColorRings(rbId, whId, r = 85) {
-  const rb = $(rbId), wh = $(whId);
-  if (rb) {
-    const p = [];
-    for (let i = 0; i < 36; i++) {
-      const a1 = (i / 36) * Math.PI * 2, a2 = ((i + 1.2) / 36) * Math.PI * 2;
-      p.push(`<path d="M${(120 + r * Math.cos(a1)).toFixed(1)} ${(120 + r * Math.sin(a1)).toFixed(1)}A${r} ${r} 0 0 1 ${(120 + r * Math.cos(a2)).toFixed(1)} ${(120 + r * Math.sin(a2)).toFixed(1)}" stroke="hsl(${Math.round(i * 10)},96%,54%)"/>`);
-    }
-    rb.innerHTML = p.join('');
+window.quickReconnectLast = function () {
+  if (!cfg.lastAddr) {
+    toast(tr('Chưa có thiết bị đã lưu — hãy quét mới', 'No saved device yet — scan first'));
+    return;
   }
-  if (wh) {
-    const cols = ['#ff2a3c', '#f59e0b', '#64d12a', '#00d4ff', '#3b82f6', '#a855f7'];
-    const p = [];
-    for (let i = 0; i < 6; i++) {
-      const a1 = (i / 6) * Math.PI * 2 + 0.08, a2 = ((i + 0.78) / 6) * Math.PI * 2;
-      p.push(`<path d="M${(120 + r * Math.cos(a1)).toFixed(1)} ${(120 + r * Math.sin(a1)).toFixed(1)}A${r} ${r} 0 0 1 ${(120 + r * Math.cos(a2)).toFixed(1)} ${(120 + r * Math.sin(a2)).toFixed(1)}" stroke="${cols[i]}"/>`);
-    }
-    wh.innerHTML = p.join('');
-  }
-}
-function buildFanBlades(elId, count = 11) {
-  const g = $(elId);
-  if (!g) return;
-  const p = [];
-  for (let i = 0; i < count; i++) {
-    p.push(`<path d="M120 96C136 82 162 72 184 82C170 96 150 108 130 113Z" transform="rotate(${(i * 360 / count).toFixed(2)} 120 120)"/>`);
-  }
-  g.innerHTML = p.join('');
-}
+  if (typeof closeBleSheet === 'function') closeBleSheet();
+  if (typeof connectBleDevice === 'function') connectBleDevice(cfg.lastAddr, cfg.lastName || 'Kiri TH28');
+};
 
-const cfg = { ...DEFAULT_CFG, devId: DEFAULT_CFG.devId.slice() };
+const cfg = Object.assign({}, DEFAULT_CFG);
 
 const state = {
-  demo: false, connected: false, transport: 'none',
+  tab: 'ctrl',
+  connected: false,
+  reconnecting: false,
+  demo: false,
+  scanning: false,
+  bleStatus: 'disconnected',
+  devAddr: '',
+  devName: '',
+  afkActive: false,
+  devMode: false,
   actual: {
-    hasB1: false, pwr: null, mode: null, temp: null, lvl: null, b18: null, pwrW: null,
-    b1: null, prevB1: null, lastB1At: 0,
-    hasB9: false, led: null, b0: null, b2: null, rgb: null, b9: null
+    hasB1: false,
+    pwr: false,
+    mode: 0x11,
+    temp: null,
+    tempRaw: null,
+    level: 0,
+    volt: 0,
+    pwrW: 0,
+    flag0: 0,
+    flag1: 0,
+    ts: 0
   },
-  optimistic: null, inferred: null, pending: null,
-  stats: { ok: 0, badCs: 0, frag: 0, minT: null, maxT: null, maxW: null, sumW: 0, cntW: 0, wh: 0, lastWhTs: 0, peakV: 0, lowVoltTicks: 0 },
-  session: { active: false, startedAt: 0, startTemp: null, minTemp: null, t0Sec: null, t10Sec: null, sumW: 0, maxW: 0, sumV: 0, cnt: 0, wh: 0 },
-  fanGuard: { highWStartAt: 0, baseTemp: null, tripped: false },
-  softStop: { active: false, token: 0, timer: null },
-  history: [], recording: false, csvRows: [], snaps: { c100: null, turbo: null },
-  ledUi: { id: 6, rgb: [255, 42, 60], dragging: false, lastInteract: 0 },
-  sliderDragging: false, alertMutedUntil: 0, lastBeepAt: 0,
-  timer: { active: false, pendingOff: false, endAt: 0, choice: 15, lastMins: 15 }
+  optimistic: null,
+  lastB1Raw: null,
+  prevB1Raw: null,
+  turboSnapBefore: null,
+  turboSnapAfter: null,
+  lastB9Raw: null,
+  csvRows: [],
+  chartPts: [],
+  ledUi: {
+    id: 6,
+    rgb: [0, 210, 255],
+    dragging: false,
+    lastInteract: 0
+  },
+  stats: {
+    txCount: 0,
+    rxCount: 0,
+    badCs: 0,
+    badLen: 0,
+    badOther: 0,
+    lastRttMs: 0,
+    rttAvgMs: 0,
+    minTemp: null,
+    maxTemp: null,
+    maxW: 0,
+    avgWAcc: 0,
+    avgWSamples: 0,
+    activeSec: 0,
+    lastTickTs: 0,
+    whTotal: 0
+  },
+  charger: {
+    rails: {},
+    currentRail: null,
+    lastVolt: 0,
+    sagV: 0,
+    grade: '--',
+    looseTicks: 0
+  },
+  alerts: {
+    overheat: false,
+    ice: false,
+    looseCable: false,
+    voltSag: false,
+    ackNonCritical: false,
+    lastOverheatCutAt: 0
+  },
+  timer: {
+    endAt: 0,
+    fired: false,
+    confirmed: false,
+    lastRetryAt: 0
+  },
+  presets: DEFAULT_PRESETS.slice(),
+  logs: []
 };
+
+// ================= 6 COLOR ORDERS (RGB/GRB/BGR/RBG/GBR/BRG) =================
+
+function ordCol(rgb, ord = 'RGB') {
+  const [r, g, b] = [clamp(rgb?.[0] ?? 0, 0, 255), clamp(rgb?.[1] ?? 0, 0, 255), clamp(rgb?.[2] ?? 0, 0, 255)];
+  switch (String(ord || 'RGB').toUpperCase()) {
+    case 'GRB': return [g, r, b];
+    case 'BGR': return [b, g, r];
+    case 'RBG': return [r, b, g];
+    case 'GBR': return [g, b, r];
+    case 'BRG': return [b, r, g];
+    default:    return [r, g, b];
+  }
+}
+
+function unOrdCol(raw, ord = 'RGB') {
+  const [a, b, c] = [clamp(raw?.[0] ?? 0, 0, 255), clamp(raw?.[1] ?? 0, 0, 255), clamp(raw?.[2] ?? 0, 0, 255)];
+  switch (String(ord || 'RGB').toUpperCase()) {
+    case 'GRB': return [b, a, c];
+    case 'BGR': return [c, b, a];
+    case 'RBG': return [a, c, b];
+    case 'GBR': return [c, a, b];
+    case 'BRG': return [b, c, a];
+    default:    return [a, b, c];
+  }
+}
+
+// ================= VERSION & SEMVER =================
+
+function parseSemver(v) {
+  const clean = String(v || '').trim().replace(/^v/i, '').split('-')[0];
+  const parts = clean.split('.').map(n => parseInt(n, 10) || 0);
+  return [parts[0] || 0, parts[1] || 0, parts[2] || 0];
+}
+
+function isNewerVersion(remote, local) {
+  const r = parseSemver(remote);
+  const l = parseSemver(local);
+  for (let i = 0; i < 3; i++) {
+    if (r[i] !== l[i]) return r[i] > l[i];
+  }
+  return false;
+}
+
+// ================= HAPTIC, TOAST, LOG, RANGE PAINT =================
+
+function haptic(ms = 12) {
+  if (!cfg.haptic) return;
+  try { navigator.vibrate?.(ms); } catch (_) {}
+}
 
 let toastTimer = null;
-function toast(msg) {
+function toast(msg, dur = 2400) {
   const el = $('toast');
+  if (!el || !msg) return;
+  el.textContent = String(msg);
+  el.classList.add('show');
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => {
+    el.classList.remove('show');
+    toastTimer = null;
+  }, dur);
+}
+
+function logMsg(msg, level = 'info') {
+  const now = new Date();
+  const ts = now.toTimeString().slice(0, 8);
+  state.logs.push({ ts, msg: String(msg), level });
+  if (state.logs.length > 180) state.logs.shift();
+  const box = $('devLogBox');
+  if (box && state.devMode) {
+    box.textContent = state.logs.slice(-60).map(l => `[${l.ts}] ${l.msg}`).join('\n');
+    box.scrollTop = box.scrollHeight;
+  }
+}
+
+function paintRangeRaf(el) {
   if (!el) return;
-  el.textContent = msg; el.classList.add('show');
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
-}
-
-const TAB_TITLES = { ctrl: 'Kiri TH28 Pro Max', led: 'Điều chỉnh màu', chart: 'Biểu đồ & cảnh báo', tx: 'Cài đặt & kết nối' };
-let curTab = 'ctrl';
-function showTab(name) {
-  if (!TAB_TITLES[name]) name = 'ctrl';
-  curTab = name;
-  document.querySelectorAll('.tab-pane').forEach(p => p.classList.toggle('active', p.id === 'tab-' + name));
-  if ($('hTitle')) $('hTitle').textContent = TAB_TITLES[name];
-  if ($('bBack')) $('bBack').classList.toggle('hide', name === 'ctrl');
-  if ($('bMenu')) $('bMenu').classList.toggle('hide', name === 'tx');
-  if (name === 'led') { updColorUi(); updLedUi(); }
-  if (name === 'chart') drawChart();
-  if (name === 'tx' && $('accB1')?.open) renderB1Table();
-  window.scrollTo({ top: 0, behavior: 'instant' });
-}
-window.switchTab = name => {
-  if (name === curTab) return;
-  try {
-    if (name === 'ctrl') { if (history.state && history.state.kiriTab) { history.back(); return; } }
-    else if (curTab === 'ctrl') history.pushState({ kiriTab: name }, '');
-    else history.replaceState({ kiriTab: name }, '');
-  } catch (_) {}
-  showTab(name);
-};
-window.goBack = () => window.switchTab('ctrl');
-window.openTx = anchor => {
-  const isChart = anchor === 'chart' || anchor === 'protectCard';
-  window.switchTab(isChart ? 'chart' : 'tx');
-  setTimeout(() => {
-    const el = $(anchor === 'chart' ? 'protectCard' : anchor);
-    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  }, 80);
-};
-window.addEventListener('popstate', () => showTab(history.state && history.state.kiriTab ? history.state.kiriTab : 'ctrl'));
-
-// ================= PENDING / TIMEOUT =================
-function startPending(label, checkFn, retryFn, uiHint = {}, timeoutMs = 4500) {
-  clearPending();
-  state.pending = { label, checkFn, retryFn, uiHint, startedAt: Date.now(), failed: false, timerId: setTimeout(onPendingTimeout, timeoutMs) };
-  renderPendingBar(); renderFromTruth();
-}
-function checkPendingSatisfied() {
-  const p = state.pending;
-  if (p && p.checkFn(state.actual)) { log(`Xác nhận OK: ${p.label}`); clearPending(); }
-}
-function onPendingTimeout() {
-  if (!state.pending) return;
-  state.pending.failed = true; state.optimistic = null;
-  log(`HẾT THỜI GIAN CHỜ: ${state.pending.label}`);
-  renderPendingBar(); renderFromTruth();
-}
-function clearPending() {
-  if (state.pending && state.pending.timerId) clearTimeout(state.pending.timerId);
-  state.pending = null; renderPendingBar(); renderFromTruth();
-}
-function renderPendingBar() {
-  const bar = $('pendingBar'), p = state.pending;
-  if (!bar) return;
-  if (!p) { bar.className = 'banner'; return; }
-  if (p.failed) {
-    bar.className = 'banner show error';
-    $('pendingSpin').style.display = 'none';
-    $('pendingTxt').textContent = t('pendingFail', { label: p.label });
-    $('bRetry').style.display = 'inline-block'; $('bDismiss').style.display = 'inline-block';
-  } else {
-    bar.className = 'banner show pending';
-    $('pendingSpin').style.display = 'block';
-    $('pendingTxt').textContent = t('pendingWait', { label: p.label });
-    $('bRetry').style.display = 'none'; $('bDismiss').style.display = 'none';
-  }
-}
-
-// ================= RENDER UI =================
-function renderFromTruth() {
-  const a = state.actual, eff = getEffectiveB1(), st = state.stats, p = state.pending;
-
-  document.querySelectorAll('.pending-btn').forEach(el => el.classList.remove('pending-btn'));
-  if (p && !p.failed && p.uiHint) {
-    if (p.uiHint.btnId && $(p.uiHint.btnId)) $(p.uiHint.btnId).classList.add('pending-btn');
-    if (p.uiHint.mode !== undefined) {
-      const mBtn = document.querySelector(`[data-mode="${p.uiHint.mode}"]`);
-      if (mBtn) mBtn.classList.add('pending-btn');
-    }
-  }
-
-  const fans = [$('fanBlades'), $('ledFanBlades')];
-  if (!eff.hasB1) {
-    if ($('pwrBadge')) {
-      $('pwrBadge').textContent = state.connected ? t('pwrWaitB1') : t('pwrNotConn');
-      $('pwrBadge').className = 'badge';
-    }
-    if ($('heroMode')) $('heroMode').textContent = t('heroModeWait');
-    if ($('chargerBadge')) $('chargerBadge').textContent = t('chargerWait');
-    if ($('subMode')) $('subMode').textContent = t('subModeWait');
-    fans.forEach(f => f && f.classList.remove('spinning'));
-    return;
-  }
-
-  $('pwrBadge').textContent = eff.pwr ? t('pwrOn') : t('pwrOff');
-  $('pwrBadge').className = 'badge ' + (eff.pwr ? 'on' : 'err');
-
-  const mName = modeLabel(eff.mode);
-  const avgW = st.cntW ? (st.sumW / st.cntW).toFixed(1) : '--';
-
-  if (a.hasB1) {
-    const v = a.b18 / 10;
-    const amp = v > 0.5 ? (a.pwrW / v).toFixed(2) : '--';
-    $('heroTemp').textContent = a.temp;
-    $('heroPwr').textContent = a.pwrW;
-    $('heroVolt').textContent = `${v.toFixed(1)} V`;
-    $('valTemp').textContent = `${a.temp} °C`;
-    $('subTemp').textContent = `Min ${st.minT ?? '--'}° | Max ${st.maxT ?? '--'}°`;
-    $('valPwr').textContent = `${a.pwrW} W`;
-    $('subPwr').textContent = `Max ${st.maxW ?? '--'}W | ${t('subPwrAvg')} ${avgW}W`;
-    $('valVolt').textContent = `${v.toFixed(1)} V`;
-    $('subVolt').textContent = `~${amp} A · ${st.wh.toFixed(2)} Wh`;
-    updateChargerBadge(a, v);
-  }
-
-  $('heroLvl').textContent = eff.mode === 0x15 ? `${eff.lvl}%` : mName;
-  $('heroMode').textContent = !eff.pwr
-    ? t('heroOff')
-    : (eff.mode === 0x15 ? t('heroCustomPct', { lvl: eff.lvl }) : t('heroModeFmt', { name: mName }));
-  $('modeDot').style.background = eff.pwr ? 'var(--acc)' : '#52525b';
-  $('valLvl').textContent = eff.mode === 0x15 ? `${eff.lvl}%` : mName;
-  $('subMode').textContent = `mode=0x${h2(eff.mode)} | b17=${eff.lvl}`;
-
-  $('bPwrToggle').classList.toggle('is-on', eff.pwr === true);
-  if (eff.pwr) {
-    let speedNorm = 0.55;
-    if (eff.mode === 0x11) speedNorm = 0.3;
-    else if (eff.mode === 0x12) speedNorm = 0.58;
-    else if (eff.mode === 0x13) speedNorm = 0.88;
-    else if (eff.mode === 0x14) speedNorm = clamp((a.pwrW || 18) / 32, 0.3, 0.9);
-    else if (eff.mode === 0x15) speedNorm = clamp((eff.lvl || 50) / 100, 0.18, 1);
-    const dur = (1.6 - speedNorm * 1.28).toFixed(2) + 's';
-    fans.forEach(f => { if (f) { f.style.setProperty('--fan-dur', dur); f.classList.add('spinning'); } });
-  } else {
-    fans.forEach(f => f && f.classList.remove('spinning'));
-  }
-
-  $('inferWrap').innerHTML = (eff.mode === 0x15 && eff.lvl === 100)
-    ? `<span class="tag-infer">${state.inferred === 'turbo' ? 'Turbo' : '100%'}</span>` : '';
-
-  $('bPwrOn').classList.toggle('pwr-on', eff.pwr === true);
-  $('bPwrOff').classList.toggle('pwr-off', eff.pwr === false);
-  document.querySelectorAll('[data-mode]').forEach(btn => {
-    btn.classList.toggle('active', eff.pwr && Number(btn.dataset.mode) === eff.mode);
-  });
-
-  const is100 = eff.pwr && eff.mode === 0x15 && eff.lvl === 100;
-  $('bTurboOn').classList.toggle('turbo-on', is100);
-  if ($('turboSwitch')) $('turboSwitch').classList.toggle('is-on', is100);
-
-  document.querySelectorAll('#lvlChips button').forEach(btn => {
-    const c = Number(btn.dataset.chip);
-    btn.classList.toggle('chip-on', eff.pwr && ((c === 0 && eff.mode === 0x14) || (c > 0 && eff.mode === 0x15 && eff.lvl === c)));
-  });
-
-  if (!state.sliderDragging && !rampTimer) {
-    $('lvlSlider').value = eff.mode === 0x15 ? eff.lvl : 0;
-    paintRange($('lvlSlider'));
-    $('lvlVal').textContent = eff.mode === 0x15 ? eff.lvl : mName;
-    $('lvlInfo').textContent = eff.mode === 0x15 ? t('lvlInfoReal', { lvl: eff.lvl }) : t('lvlInfoMode', { name: mName });
-  }
-  if (typeof applyAmbientLedTheme === 'function') applyAmbientLedTheme();
-}
-
-// ================= ĐIỀU KHIỂN LẠNH =================
-function stopRamp() { rampToken++; if (rampTimer) { clearTimeout(rampTimer); rampTimer = null; } }
-function pollSoon(cmd = 'B1') {
-  setTimeout(() => {
-    if (cmd === 'B9') enqueueCmd(cfg.pollCmdB9, cfg.pollExtB9, { priority: true, quiet: true }).catch(() => {});
-    else enqueueCmd(cfg.pollCmdB1, cfg.pollExtB1, { priority: true, quiet: true }).catch(() => {});
-  }, 240);
-}
-window.manualPollPair = () => {
-  enqueueCmd(cfg.pollCmdB1, cfg.pollExtB1, { priority: true }).catch(() => {});
-  enqueueCmd(cfg.pollCmdB9, cfg.pollExtB9, { priority: true }).catch(() => {});
-  toast(t('toastPollSent'));
-};
-window.onMainPowerToggle = () => {
-  if (!state.connected && !state.demo) { toast(t('toastConnectFirst')); return; }
-  const eff = getEffectiveB1();
-  reqPower(eff.hasB1 ? !eff.pwr : true);
-};
-function cancelSoftStop() {
-  state.softStop.token++;
-  if (state.softStop.timer) { clearTimeout(state.softStop.timer); state.softStop.timer = null; }
-  state.softStop.active = false;
-  if ($('softStopBar')) $('softStopBar').classList.remove('show');
-}
-window.forcePowerOffNow = () => {
-  cancelSoftStop();
-  reqPower(false, { forceImmediate: true });
-};
-window.reqPower = (on, opts = {}) => {
-  stopRamp(); clearTimeout(nudgeTimer);
-  if (on) {
-    cancelSoftStop();
-    if (state.timer.pendingOff) cancelSleepTimer(true);
-  } else {
-    cancelModeLedSeq();
-    if (typeof stopLedShow === 'function') stopLedShow(true);
-    if (!opts.fromTimer && (state.timer.active || state.timer.pendingOff)) cancelSleepTimer(true);
-    const a = state.actual;
-    const isHeavy = a.hasB1 && a.pwr && (a.mode === 0x13 || (a.mode === 0x15 && a.lvl >= 70) || a.pwrW >= 24);
-    if (!opts.forceImmediate && cfg.softStop && isHeavy && !state.softStop.active) {
-      startSoftStop();
-      return;
-    }
-    cancelSoftStop();
-  }
-  setOptimistic({ pwr: on }, 800);
-  startPending(on ? t('pwrOn') : t('pwrOff'), a => a.hasB1 && a.pwr === on, () => reqPower(on, { forceImmediate: true }), { btnId: 'bPwrToggle' });
-  enqueueCmd(0xB4, [on ? 1 : 0], { priority: true, coalesce: false }).then(() => pollSoon('B1')).catch(() => {});
-};
-function startSoftStop() {
-  cancelSoftStop();
-  const tok = state.softStop.token;
-  state.softStop.active = true;
-  const steps = [60, 30, 15];
-  const bar = $('softStopBar'), txt = $('softStopTxt');
-  if (bar) bar.classList.add('show');
-  log('Soft Stop: 60% → 30% → 15% → OFF');
-  (async () => {
-    try {
-      if (!state.actual.hasB1 || state.actual.mode !== 0x15) {
-        await enqueueCmd(0xB5, [0x15], { priority: true });
-        await sleep(120);
-      }
-      for (let i = 0; i < steps.length; i++) {
-        if (tok !== state.softStop.token || (!state.connected && !state.demo)) return;
-        const lv = steps[i];
-        if (txt) txt.textContent = t('softStopStep', { lv, step: i + 1 });
-        await enqueueCmd(0xB6, [lv], { priority: true });
-        await new Promise(r => { state.softStop.timer = setTimeout(r, 3400); });
-      }
-      if (tok !== state.softStop.token) return;
-      cancelSoftStop();
-      reqPower(false, { forceImmediate: true });
-    } catch (_) { cancelSoftStop(); }
-  })();
-}
-window.reqMode = (modeCode, opts = {}) => {
-  stopRamp(); clearTimeout(nudgeTimer); state.inferred = null;
-  setOptimistic({ pwr: true, mode: modeCode }, 800);
-  const label = t('heroModeFmt', { name: modeLabel(modeCode) });
-  startPending(label, a => a.hasB1 && a.pwr && a.mode === modeCode, () => reqMode(modeCode, opts), { mode: modeCode });
-  (async () => {
-    if (state.actual.hasB1 && !state.actual.pwr) { await enqueueCmd(0xB4, [1], { priority: true, coalesce: false }); await sleep(110); }
-    await enqueueCmd(0xB5, [modeCode & 0xFF], { priority: true });
-    if (!opts.skipModeLed) triggerModeLed(modeCode);
-    pollSoon('B1');
-  })().catch(() => {});
-};
-window.reqLevel = (targetLvl, source = 'custom', opts = {}) => {
-  clearTimeout(nudgeTimer); stopRamp();
-  const tok = rampToken, lvl = clamp(targetLvl, 0, 100);
-  if (lvl === 0) {
-    state.inferred = null;
-    setOptimistic({ pwr: true, mode: 0x14 }, 850);
-    startPending('Turbo → AI', a => a.hasB1 && a.mode === 0x14, () => reqLevel(0, 'ai', opts), { btnId: 'bTurboOn', mode: 0x14 });
-    (async () => {
-      await enqueueCmd(0xB6, [0x03], { priority: true }); await sleep(120);
-      if (tok !== rampToken) return;
-      await enqueueCmd(0xB5, [0x14], { priority: true });
-      if (!opts.skipModeLed) triggerModeLed(0x14);
-      pollSoon('B1');
-    })().catch(() => {});
-    return;
-  }
-  state.inferred = lvl === 100 ? source : 'custom';
-  setOptimistic({ pwr: true, mode: 0x15, lvl }, 850);
-  const curActual = (state.actual.hasB1 && state.actual.mode === 0x15) ? state.actual.lvl : 10;
-  const useRamp = $('chkRamp').checked && Math.abs(lvl - curActual) > 15;
-  const steps = useRamp ? Math.ceil(Math.abs(lvl - curActual) / 15) : 1;
-  const label = (lvl === 100 && source === 'turbo') ? 'Turbo (100%)' : t('heroCustomPct', { lvl });
-
-  startPending(label, a => a.hasB1 && a.pwr && a.mode === 0x15 && a.lvl === lvl, () => reqLevel(lvl, source, opts), { btnId: source === 'turbo' ? 'bTurboOn' : null }, 4500 + steps * 550);
-  if (lvl === 100 && source === 'turbo' && !opts.skipModeLed) triggerModeLed('turbo');
-
-  (async () => {
-    if (state.actual.hasB1 && !state.actual.pwr) { await enqueueCmd(0xB4, [1], { priority: true, coalesce: false }); await sleep(110); }
-    if (!state.actual.hasB1 || state.actual.mode !== 0x15) { await enqueueCmd(0xB5, [0x15], { priority: true }); await sleep(120); }
-    if (tok !== rampToken) return;
-    if (!useRamp) { $('wSub').textContent = t('wSubSent', { lvl }); await enqueueCmd(0xB6, [lvl], { priority: true }); pollSoon('B1'); return; }
-    let cur = curActual;
-    const step = async () => {
-      if (tok !== rampToken) return;
-      const rem = lvl - cur; cur += Math.sign(rem) * Math.min(15, Math.abs(rem));
-      $('wSub').textContent = t('wSubRamp', { cur, target: lvl });
-      await enqueueCmd(0xB6, [cur], { priority: true }).catch(() => {});
-      if (cur !== lvl) rampTimer = setTimeout(step, 450);
-      else { rampTimer = null; $('wSub').textContent = t('wSubSent', { lvl }); pollSoon('B1'); }
-    };
-    step();
-  })().catch(() => {});
-};
-window.nudgeLvl = d => {
-  const nx = clamp((Number($('lvlSlider').value) || 0) + d, 0, 100);
-  $('lvlSlider').value = nx; paintRangeRaf($('lvlSlider'));
-  $('lvlVal').textContent = nx; $('wSub').textContent = nx === 0 ? t('wSubWillAi') : t('wSubWillLvl', { lvl: nx });
-  clearTimeout(nudgeTimer); nudgeTimer = setTimeout(() => reqLevel(nx, 'custom'), 420);
-};
-
-// ================= HẸN GIỜ TẮT BỀN BỈ (LOCALSTORAGE + WEB WORKER + NATIVE + XÁC NHẬN B1) =================
-const TIMER_KEY = 'th28_sleep_timer_v1';
-let timerTick = null, timerWorker = null, timerWorkerUrl = null;
-let lastOffRetryAt = 0;
-
-function fmtDuration(totalSec) {
-  const s = Math.max(0, Math.ceil(totalSec)), h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
-  const p = n => String(n).padStart(2, '0');
-  return h > 0 ? `${p(h)}:${p(m)}:${p(sec)}` : `${p(m)}:${p(sec)}`;
-}
-function fmtMinsVi(mins) {
-  const m = Math.max(1, Math.round(mins)), h = Math.floor(m / 60), rem = m % 60;
-  if (h > 0 && rem > 0) return `${h} ${t('tUnitH')} ${rem} ${t('tUnitM')}`;
-  return h > 0 ? `${h} ${t('tUnitH')}` : `${rem} ${t('tUnitM')}`;
-}
-function fmtEta(ms) { const d = new Date(ms); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; }
-
-function persistTimer() {
-  try {
-    if (!state.timer.active && !state.timer.pendingOff) {
-      localStorage.removeItem(TIMER_KEY);
-      return;
-    }
-    localStorage.setItem(TIMER_KEY, JSON.stringify({
-      active: !!state.timer.active,
-      pendingOff: !!state.timer.pendingOff,
-      endAt: state.timer.endAt || 0,
-      lastMins: state.timer.lastMins || 15
-    }));
-  } catch (_) {}
-}
-function startTimerLoop() {
-  stopTimerLoop();
-  try {
-    const blob = new Blob(['setInterval(()=>postMessage(1),1000);'], { type: 'application/javascript' });
-    timerWorkerUrl = URL.createObjectURL(blob);
-    timerWorker = new Worker(timerWorkerUrl);
-    timerWorker.onmessage = onTimerTick;
-  } catch (_) {
-    timerTick = setInterval(onTimerTick, 1000);
-  }
-}
-function stopTimerLoop() {
-  if (timerWorker) { try { timerWorker.terminate(); } catch (_) {} timerWorker = null; }
-  if (timerWorkerUrl) { try { URL.revokeObjectURL(timerWorkerUrl); } catch (_) {} timerWorkerUrl = null; }
-  if (timerTick) { clearInterval(timerTick); timerTick = null; }
-}
-
-window.openTimerSheet = () => { $('timerSheet').classList.add('show'); updateTimerPreview(); renderTimerUi(); };
-window.closeTimerSheet = () => $('timerSheet').classList.remove('show');
-window.selectTimerPreset = val => {
-  state.timer.choice = val;
-  document.querySelectorAll('#timerPills .t-pill').forEach(b => b.classList.toggle('active', String(b.dataset.min) === String(val)));
-  $('tCustomBox').classList.toggle('show', val === 'custom');
-  updateTimerPreview();
-};
-window.nudgeTimerMin = d => {
-  const el = $('tCustomMin');
-  el.value = clamp((Number(el.value) || 0) + d, 0, 720);
-  updateTimerPreview();
-};
-window.updateTimerPreview = () => {
-  const el = $('tCustomMin'), pv = $('tCustomPreview');
-  if (!el || !pv) return;
-  const raw = Number(el.value);
-  if (!raw || raw <= 0) {
-    pv.className = 't-preview hint';
-    pv.textContent = t('tPreviewHint');
-    return;
-  }
-  const m = clamp(raw, 1, 720);
-  pv.className = 't-preview';
-  pv.textContent = t('tPreviewFmt', { dur: fmtMinsVi(m), eta: fmtEta(Date.now() + m * 60000) });
-};
-window.confirmSleepTimer = () => {
-  if (!state.connected && !state.demo) { toast(t('toastConnectFirst')); return; }
-  let mins = Number(state.timer.choice);
-  if (state.timer.choice === 'custom') {
-    const raw = Number($('tCustomMin').value);
-    if (!raw || raw <= 0) { toast(t('toastTimerMinErr')); $('tCustomMin').focus(); return; }
-    mins = clamp(raw, 1, 720);
-  }
-  startSleepTimer(mins);
-  closeTimerSheet();
-};
-window.toggleTimerQuick = () => {
-  if (state.timer.active || state.timer.pendingOff) cancelSleepTimer();
-  else openTimerSheet();
-};
-function startSleepTimer(mins) {
-  state.timer.active = true;
-  state.timer.pendingOff = false;
-  state.timer.lastMins = mins;
-  state.timer.endAt = Date.now() + mins * 60000;
-  lastOffRetryAt = 0;
-  persistTimer();
-  nativeScheduleSleepTimer(state.timer.endAt, mins);
-  startTimerLoop();
-  renderTimerUi();
-  const dur = fmtMinsVi(mins);
-  toast(t('toastTimerSet', { dur }));
-  log(`Sleep timer set: ${dur} (${fmtEta(state.timer.endAt)})`);
-}
-window.cancelSleepTimer = (silent = false) => {
-  state.timer.active = false;
-  state.timer.pendingOff = false;
-  state.timer.endAt = 0;
-  lastOffRetryAt = 0;
-  persistTimer();
-  nativeCancelSleepTimer();
-  stopTimerLoop();
-  renderTimerUi();
-  if (!silent) toast(t('toastTimerCancel'));
-};
-function restoreSleepTimer() {
-  try {
-    const nf = nativeConsumeTimerFired();
-    if (nf?.confirmed) {
-      localStorage.removeItem(TIMER_KEY);
-      toast(t('toastTimerDone'));
-      return;
-    }
-    const raw = localStorage.getItem(TIMER_KEY);
-    if (!raw) return;
-    const saved = JSON.parse(raw);
-    if (saved && (saved.active || saved.pendingOff) && Number(saved.endAt) > 0) {
-      state.timer.active = nf?.fired ? false : !!saved.active;
-      state.timer.pendingOff = nf?.fired ? true : !!saved.pendingOff;
-      state.timer.endAt = Number(saved.endAt);
-      state.timer.lastMins = Number(saved.lastMins) || 15;
-      if (state.timer.active && state.timer.endAt > Date.now()) {
-        nativeScheduleSleepTimer(state.timer.endAt, state.timer.lastMins);
-      }
-      startTimerLoop();
-      renderTimerUi();
-      log(`Restored sleep timer (${fmtEta(state.timer.endAt)})`);
-      if (state.timer.pendingOff || state.timer.endAt <= Date.now()) onTimerTick();
-    }
-  } catch (_) {}
-}
-function checkSleepTimerConfirm(a) {
-  if (!state.timer.pendingOff) return;
-  if (a.hasB1 && a.pwr === false) {
-    cancelSleepTimer(true);
-    log('B1 confirm: sleep timer turned cooler OFF');
-    toast(t('toastTimerDone'));
-  }
-}
-function onTimerTick() {
-  if (!state.timer.active && !state.timer.pendingOff) return;
-  const now = Date.now();
-  if (state.timer.pendingOff || state.timer.endAt - now <= 0) {
-    if (!state.timer.pendingOff) {
-      state.timer.pendingOff = true;
-      state.timer.active = false;
-      persistTimer();
-      log('Sleep timer expired -> sending OFF until B1 confirms');
-      toast(t('toastTimerExpired'));
-      if ($('chkBeep')?.checked) { playBeep(); haptic(180); }
-    }
-    const overdueMs = Math.max(0, now - state.timer.endAt);
-    if ((state.connected || state.demo) && now - lastOffRetryAt >= 1500) {
-      const waitSoftStop = state.softStop.active && !document.hidden && overdueMs < 18000;
-      if (!waitSoftStop) {
-        lastOffRetryAt = now;
-        const forceImmediate = document.hidden || overdueMs >= 18000 || (!cfg.softStop);
-        reqPower(false, { forceImmediate, fromTimer: true });
-        if (!$('chkPoll')?.checked || document.hidden) {
-          enqueueCmd(cfg.pollCmdB1, cfg.pollExtB1, { quiet: true }).catch(() => {});
-        }
-      }
-    }
-    renderTimerUi();
-    return;
-  }
-  renderTimerUi();
-}
-function onNativeTimerAlarm() {
-  state.timer.pendingOff = true;
-  state.timer.active = false;
-  if (!state.timer.endAt) state.timer.endAt = Date.now();
-  lastOffRetryAt = 0;
-  persistTimer();
-  log(t('logTimerNativeAlarm'));
-  if ($('chkBeep')?.checked) { playBeep(); haptic(180); }
-  onTimerTick();
-}
-function renderTimerBatButton() {
-  const note = document.querySelector('#timerSheet .bat-note');
-  if (!note) return;
-  let btn = $('btnBatteryOpt');
-  if (!btn) {
-    btn = document.createElement('button');
-    btn.id = 'btnBatteryOpt';
-    btn.type = 'button';
-    btn.className = 'sm ghost';
-    btn.style.cssText = 'width:100%;margin:-4px 0 12px;font-weight:700;';
-    btn.onclick = () => { haptic(); window.openBatteryOptSettings(); };
-    note.insertAdjacentElement('afterend', btn);
-  }
-  const ok = nativeIsIgnoringBattery() === true;
-  btn.textContent = ok ? t('btnBatteryOptOk') : t('btnBatteryOpt');
-  btn.style.borderColor = ok ? 'var(--acc)' : 'var(--bd-hi)';
-  btn.style.color = ok ? 'var(--acc-ink)' : 'var(--txt)';
-}
-function renderTimerUi() {
-  const on = state.timer.active || state.timer.pendingOff;
-  const pending = !!state.timer.pendingOff;
-  const str = pending
-    ? t('timerPendingTxt')
-    : fmtDuration(on ? Math.max(0, (state.timer.endAt - Date.now()) / 1000) : 0);
-  if ($('timerSwitch')) $('timerSwitch').classList.toggle('is-on', on);
-  if ($('timerCard')) $('timerCard').classList.toggle('active', on);
-  if ($('timerCardSub')) {
-    $('timerCardSub').textContent = pending
-      ? t('timerPendingSub')
-      : (on ? t('timerRemainSub', { str, eta: fmtEta(state.timer.endAt) }) : t('stateOff'));
-  }
-  if ($('heroTimerPill')) $('heroTimerPill').classList.toggle('show', on);
-  if ($('heroTimerTxt')) $('heroTimerTxt').textContent = str;
-  if ($('tLiveBox')) $('tLiveBox').classList.toggle('show', on);
-  if ($('tLiveClock')) $('tLiveClock').textContent = pending ? '00:00:00' : str;
-  if ($('tLiveEta')) {
-    $('tLiveEta').textContent = pending
-      ? (state.connected || state.demo ? t('timerSendingOff') : t('timerWaitBleOff'))
-      : (on ? t('timerEtaEst', { eta: fmtEta(state.timer.endAt) }) : '');
-  }
-  if ($('bCancelTimer')) $('bCancelTimer').disabled = !on;
-  renderTimerBatButton();
-}
-
-// ================= PRESETS =================
-const DEFAULT_PRESETS = [
-  { name: 'Chơi game (85%)', nameEn: 'Gaming (85%)', type: 'level', lvl: 85, source: 'custom', led: 6, b0: 85, b2: 74, rgb: [255, 42, 60] },
-  { name: 'Mát êm (AI)', nameEn: 'Quiet Cool (AI)', type: 'mode', mode: 0x14, led: 1, b0: 55, b2: 50, rgb: [92, 0, 0] },
-  { name: 'Đóng băng (Turbo)', nameEn: 'Deep Freeze (Turbo)', type: 'level', lvl: 100, source: 'turbo', led: 2, b0: 100, b2: 85, rgb: [0, 212, 255] }
-];
-const presetDisplayName = p => (cfg.lang === 'en' ? (p?.nameEn || DEFAULT_PRESETS.find(d => d.name === p?.name)?.nameEn || p?.name) : p?.name) || '';
-let presets = [];
-function loadPresets() {
-  try { const raw = localStorage.getItem('th28_presets_v2'); presets = raw ? JSON.parse(raw) : DEFAULT_PRESETS.slice(); }
-  catch (_) { presets = DEFAULT_PRESETS.slice(); }
-  renderPresets();
-}
-function savePresets() { try { localStorage.setItem('th28_presets_v2', JSON.stringify(presets)); } catch (_) {} renderPresets(); }
-function renderPresets() {
-  if (!$('presetList')) return;
-  $('presetList').innerHTML = presets.map((p, i) =>
-    `<div class="preset-chip"><button class="p-apply" onclick="haptic();applyPreset(${i})">${escHtml(presetDisplayName(p))}</button><button class="p-del" onclick="delPreset(${i})" aria-label="${escHtml(t('ariaDel'))}">×</button></div>`
-  ).join('');
-}
-window.openPresetModal = () => { $('presetNameInput').value = ''; $('presetModal').classList.add('show'); setTimeout(() => $('presetNameInput').focus(), 80); };
-window.closePresetModal = () => $('presetModal').classList.remove('show');
-window.confirmSavePreset = () => {
-  const name = $('presetNameInput').value.trim();
-  if (!name) { toast(t('toastPresetEmpty')); return; }
-  const a = state.actual;
-  presets.push({
-    name, type: a.mode === 0x15 ? 'level' : 'mode',
-    mode: a.mode || 0x14, lvl: a.lvl || 50, source: state.inferred || 'custom',
-    led: state.ledUi.id, b0: Number($('b0Slider').value), b2: Number($('b2Slider').value), rgb: state.ledUi.rgb.slice()
-  });
-  savePresets(); closePresetModal(); toast(t('toastPresetSaved', { name }));
-};
-window.delPreset = i => { presets.splice(i, 1); savePresets(); };
-window.applyPreset = i => {
-  const p = presets[i]; if (!p) return;
-  cancelModeLedSeq(); log(`Preset: ${p.name}`); toast(`Preset: ${presetDisplayName(p)}`);
-  if (p.type === 'level') reqLevel(p.lvl, p.source || 'custom', { skipModeLed: true });
-  else reqMode(p.mode, { skipModeLed: true });
-  if (typeof stopLedShow === 'function') stopLedShow(true);
-  if (p.led >= 0 && p.led <= 7) {
-    state.ledUi.id = p.led;
-    if (Array.isArray(p.rgb)) state.ledUi.rgb = p.rgb.slice();
-    $('b0Slider').value = clamp(p.b0 ?? 100, 0, 100);
-    $('b2Slider').value = clamp(p.b2 ?? 74, 0, 100);
-    state.ledUi.lastInteract = Date.now();
-    updColorUi(); updLedUi();
-    setTimeout(() => enqueueCmd(0xB7, buildLedExtra(), { priority: true }).then(() => pollSoon('B9')).catch(() => {}), 260);
-  }
-};
-
-// ================= BẢNG SOI 22 BYTE B1 =================
-const B1_META = [
-  { idx:0, st:'ok', desc: () => 'Header (0x6A)' }, { idx:1, st:'ok', desc: () => t('b1dCmd') },
-  { idx:2, st:'ok', desc: () => 'DEV_ID [0]' }, { idx:3, st:'ok', desc: () => 'DEV_ID [1]' },
-  { idx:4, st:'ok', desc: () => 'DEV_ID [2]' }, { idx:5, st:'ok', desc: () => 'DEV_ID [3]' },
-  { idx:6, st:'ok', desc: () => 'DEV_ID [4]' }, { idx:7, st:'ok', desc: () => 'DEV_ID [5]' },
-  { idx:8, st:'ok', desc: v => `Payload = ${v}B` }, { idx:9, st:'ok', desc: () => 'Version (0x01)' },
-  { idx:10, st:'ok', desc: () => 'Echo seq' }, { idx:11, st:'ok', desc: () => t('b1dTsHi') },
-  { idx:12, st:'ok', desc: () => t('b1dTsLo') }, { idx:13, st:'ok', desc: v => `${t('b1dFlag')} (0x${h2(v)})` },
-  { idx:14, st:'ok', desc: v => `${t('b1dPwr')}: ${v === 1 ? t('b1On') : v === 0 ? t('b1Off') : t('b1Other')}` },
-  { idx:15, st:'ok', desc: v => `${t('b1dMode')}: ${v === 0x15 ? t('modeCustom') : (MODE_NAME[v] || t('b1Other'))}` },
-  { idx:16, st:'ok', desc: v => `${t('b1dTemp')}: ${v - 64} °C` },
-  { idx:17, st:'ok', desc: v => `${t('b1dLvl')}: ${v}` },
-  { idx:18, st:'ok', desc: v => `${t('b1dVolt')}: ${(v / 10).toFixed(1)} V` },
-  { idx:19, st:'ok', desc: v => v === 0 ? t('b1dRsvOk') : `${t('b1dRsvErr')} (0x${h2(v)})` },
-  { idx:20, st:'ok', desc: v => `${t('b1dPwrW')}: ${v} W` },
-  { idx:21, st:'ok', desc: () => 'Checksum' }
-];
-const ST_CLASS = { ok: ['stOk', 'st-ok'], unc: ['stUnc', 'st-unc'], unk: ['stUnk', 'st-unk'] };
-function initB1Table() {
-  if (!$('b1Tbody')) return;
-  $('b1Tbody').innerHTML = B1_META.map(m => {
-    const [k, cls] = ST_CLASS[m.st];
-    return `<tr id="b1r_${m.idx}"><td class="mono">b${String(m.idx).padStart(2,'0')}</td><td class="mono" id="b1h_${m.idx}">--</td><td id="b1d_${m.idx}">--</td><td id="b1m_${m.idx}">${m.desc(0)}</td><td><span class="st ${cls}">${escHtml(t(k))}</span></td></tr>`;
-  }).join('');
-}
-function renderB1Table() {
-  const cur = state.actual.b1, prev = state.actual.prevB1;
-  if (!cur) return;
-  $('rawB1').textContent = `B1 (${cur.length}B): ${toHex(cur)}`;
-  B1_META.forEach(m => {
-    const i = m.idx, v = cur[i], changed = prev && prev[i] !== v;
-    $('b1h_' + i).textContent = h2(v); $('b1d_' + i).textContent = v;
-    $('b1m_' + i).textContent = m.desc(v) + (changed ? ` [${h2(prev[i])}→${h2(v)}]` : '');
-    $('b1r_' + i).classList.toggle('changed', !!changed);
+  requestAnimationFrame(() => {
+    const min = Number(el.min) || 0;
+    const max = Number(el.max) || 100;
+    const val = Number(el.value);
+    const pct = max > min ? ((val - min) / (max - min)) * 100 : 0;
+    el.style.setProperty('--pct', Math.max(0, Math.min(100, pct)).toFixed(1) + '%');
   });
 }
-window.snapB1 = key => {
-  if (!state.actual.b1) { toast(t('toastNoB1')); return; }
-  state.snaps[key] = new Uint8Array(state.actual.b1);
-  renderDiffBox(); toast(t('toastSnapped', { lbl: key === 'c100' ? '100%' : 'Turbo' }));
-};
-function renderDiffBox() {
-  const el = $('diffBox'); if (!el) return;
-  const a = state.snaps.c100, b = state.snaps.turbo;
-  const ns = escHtml(t('diffNotSnapped'));
-  const fmt = (pkt, other) => !pkt ? `<span style="color:var(--dim)">${ns}</span>` :
-    Array.from(pkt).map((v, i) => (other && other[i] !== v && !(i >= 10 && i <= 12) && i !== 21) ? `<span class="diff-hi">${h2(v)}</span>` : h2(v)).join(' ');
-  let summary = '';
-  if (a && b) {
-    const diffs = [];
-    for (let i = 0; i < 22; i++) { if ((i >= 10 && i <= 12) || i === 21) continue; if (a[i] !== b[i]) diffs.push(`b${i}: ${h2(a[i])} vs ${h2(b[i])}`); }
-    summary = diffs.length
-      ? `<div style="margin-top:6px;color:#ef4444">${escHtml(t('diffFound', { d: diffs.join(', ') }))}</div>`
-      : `<div style="margin-top:6px;color:var(--acc-ink)">${escHtml(t('diffSame'))}</div>`;
-  }
-  el.innerHTML = `<div><b>100%  :</b> ${fmt(a, b)}</div><div style="margin-top:4px"><b>Turbo :</b> ${fmt(b, a)}</div>${summary}`;
-}
-window.copyDiff = () => {
-  const ns = t('diffNotSnapped');
-  copyText(`B1 Custom 100: ${state.snaps.c100 ? toHex(state.snaps.c100) : `(${ns})`}\nB1 Turbo     : ${state.snaps.turbo ? toHex(state.snaps.turbo) : `(${ns})`}`, t('toastCopied'));
-};
 
-// ================= BIỂU ĐỒ & CSV & CẢNH BÁO =================
-function drawChart() {
-  const cv = $('teleChart'); if (!cv) return;
-  const ctx = cv.getContext('2d');
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  const cssW = cv.clientWidth || 320, cssH = 190;
-  if (cv.width !== Math.round(cssW * dpr) || cv.height !== Math.round(cssH * dpr)) {
-    cv.width = Math.round(cssW * dpr); cv.height = Math.round(cssH * dpr);
-  }
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.clearRect(0, 0, cssW, cssH);
+// ================= CONFIG LOAD / SAVE =================
 
-  const dark = isDarkActive();
-  const winSec = Number($('chartWin').value), now = Date.now();
-  const data = winSec > 0 ? state.history.filter(d => now - d.ts <= winSec * 1000) : state.history;
-  $('chartPts').textContent = t('chartPts', { n: data.length });
-
-  const pad = { l: 34, r: 34, t: 10, b: 18 }, pw = cssW - pad.l - pad.r, ph = cssH - pad.t - pad.b;
-  ctx.strokeStyle = dark ? '#2d3545' : '#dfe2e6'; ctx.lineWidth = 1;
-  for (let i = 0; i <= 4; i++) { const y = pad.t + (ph * i / 4); ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(cssW - pad.r, y); ctx.stroke(); }
-  if (data.length < 2) { ctx.fillStyle = dark ? '#8d96a5' : '#8a9099'; ctx.font = '12px system-ui'; ctx.fillText(t('chartWait'), pad.l + 8, pad.t + ph / 2); return; }
-
-  const temps = data.map(d => d.temp), pwrs = data.map(d => d.pwrW);
-  const minT = Math.min(-20, Math.floor(Math.min(...temps) - 2)), maxT = Math.max(25, Math.ceil(Math.max(...temps) + 2));
-  const maxW = Math.max(40, Math.ceil(Math.max(...pwrs) + 5));
-  const t0 = data[0].ts, tSpan = Math.max(1000, data[data.length - 1].ts - t0);
-  const xOf = ts => pad.l + ((ts - t0) / tSpan) * pw, yOfT = tmp => pad.t + (1 - (tmp - minT) / (maxT - minT)) * ph, yOfW = w => pad.t + (1 - w / maxW) * ph;
-
-  ctx.font = '10px monospace';
-  ctx.fillStyle = '#4cc91f'; ctx.textAlign = 'right';
-  ctx.fillText(maxT + '°', pad.l - 4, pad.t + 8); ctx.fillText(Math.round((maxT + minT) / 2) + '°', pad.l - 4, pad.t + ph / 2 + 3); ctx.fillText(minT + '°', pad.l - 4, pad.t + ph);
-  ctx.fillStyle = '#3b82f6'; ctx.textAlign = 'left';
-  ctx.fillText(maxW + 'W', cssW - pad.r + 4, pad.t + 8); ctx.fillText(Math.round(maxW / 2) + 'W', cssW - pad.r + 4, pad.t + ph / 2 + 3); ctx.fillText('0W', cssW - pad.r + 4, pad.t + ph);
-
-  if ($('chkAlert').checked) {
-    ctx.save(); ctx.setLineDash([4, 4]); ctx.strokeStyle = 'rgba(255,42,60,.5)';
-    [Number($('thHot').value), Number($('thCold').value)].forEach(v => { if (v >= minT && v <= maxT) { const y = yOfT(v); ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(cssW - pad.r, y); ctx.stroke(); } });
-    ctx.restore();
-  }
-  ctx.strokeStyle = '#3b82f6'; ctx.lineWidth = 2; ctx.beginPath();
-  data.forEach((d, i) => { const x = xOf(d.ts), y = yOfW(d.pwrW); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }); ctx.stroke();
-  ctx.strokeStyle = '#4cc91f'; ctx.lineWidth = 2.2; ctx.beginPath();
-  data.forEach((d, i) => { const x = xOf(d.ts), y = yOfT(d.temp); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }); ctx.stroke();
-}
-window.resetStats = () => { state.history = []; Object.assign(state.stats, { minT: null, maxT: null, maxW: null, sumW: 0, cntW: 0, wh: 0, lastWhTs: 0, peakV: 0, lowVoltTicks: 0 }); renderFromTruth(); drawChart(); };
-function buildCsvString() {
-  return 'timestamp,power,mode,level,temp_c,power_w,input_voltage_v,inferred_flag,raw_b1_hex\n' +
-    state.csvRows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
-}
-window.toggleRec = () => {
-  state.recording = !state.recording;
-  $('bRec').textContent = state.recording ? t('btnRecStop') : t('btnRecStart');
-  $('bRec').classList.toggle('pwr-off', state.recording);
-};
-window.clearRec = () => { state.csvRows = []; $('bCsv').textContent = `${t('csvExport')} (0)`; toast(t('toastCsvCleared')); };
-window.copyCsv = () => { if (!state.csvRows.length) { toast(t('toastCsvEmpty')); return; } copyText(buildCsvString(), t('toastCsvCopied', { n: state.csvRows.length })); };
-window.exportCsv = () => {
-  if (!state.csvRows.length) { toast(t('toastCsvEmpty')); return; }
-  const blob = new Blob([buildCsvString()], { type: 'text/csv;charset=utf-8' }), url = URL.createObjectURL(blob);
-  const a = document.createElement('a'); a.href = url; a.download = `th28_log_${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.csv`;
-  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 2500);
-};
-let sharedAudioCtx = null;
-function playBeep() {
-  try {
-    const AC = window.AudioContext || window.webkitAudioContext;
-    if (!AC) return;
-    if (!sharedAudioCtx) sharedAudioCtx = new AC();
-    if (sharedAudioCtx.state === 'suspended') sharedAudioCtx.resume().catch(() => {});
-    const osc = sharedAudioCtx.createOscillator(), g = sharedAudioCtx.createGain();
-    osc.type = 'sine'; osc.frequency.value = 880; g.gain.value = 0.12;
-    osc.connect(g); g.connect(sharedAudioCtx.destination);
-    osc.start(); osc.stop(sharedAudioCtx.currentTime + 0.18);
-  } catch (_) {}
-}
-window.ackAlert = () => { state.alertMutedUntil = Date.now() + 60000; $('alertBar').classList.remove('show'); };
-window.testBeep = () => { playBeep(); haptic(120); toast(cfg.lang === 'en' ? 'Beep / vibrate tested' : 'Đã test bíp / rung'); };
-
-function triggerAlertBanner(msg) {
-  if (Date.now() < state.alertMutedUntil) return;
-  $('alertTxt').textContent = msg;
-  $('alertBar').classList.add('show');
-  if ($('chkBeep').checked && Date.now() - state.lastBeepAt > 4000) {
-    state.lastBeepAt = Date.now(); playBeep(); haptic(180);
-  }
-}
-
-function updateChargerBadge(a, volt) {
-  const el = $('chargerBadge'); if (!el) return;
-  if (!a.pwr) {
-    el.textContent = t('chargerIdle', { v: volt.toFixed(1) });
-    el.className = 'badge info';
-    return;
-  }
-  const highDemand = a.mode === 0x13 || (a.mode === 0x15 && a.lvl >= 85);
-  const weak = highDemand && (volt <= 9.5 || a.pwrW < 22);
-  if (weak) {
-    el.textContent = t('chargerWeak', { v: volt.toFixed(1), w: a.pwrW });
-    el.className = 'badge warn';
-  } else {
-    el.textContent = t('chargerOk', { v: volt.toFixed(1) });
-    el.className = 'badge on';
-  }
-}
-
-function runProtectionGuards(a, volt) {
-  let msg = '';
-  const now = Date.now();
-
-  if ($('chkAlert').checked) {
-    const hot = Number($('thHot').value), cold = Number($('thCold').value);
-    if (!Number.isNaN(hot) && a.temp > hot) msg = t('alertHot', { t: a.temp, th: hot });
-    else if (!Number.isNaN(cold) && a.temp < cold) msg = t('alertCold', { t: a.temp, th: cold });
-  }
-
-  if (cfg.voltGuard && a.pwr && a.pwrW >= 12) {
-    const sagDrop = state.stats.peakV >= 11 && (state.stats.peakV - volt) >= 1.5;
-    const lowRail = state.stats.peakV >= 11 && volt <= 8.2;
-    if (sagDrop || lowRail) {
-      state.stats.lowVoltTicks++;
-      if (state.stats.lowVoltTicks >= 3) {
-        if (!msg) msg = t('alertVolt', { v: volt.toFixed(1), pk: state.stats.peakV.toFixed(1) });
-        if (cfg.voltAutoDrop && (a.mode === 0x13 || (a.mode === 0x15 && a.lvl > 70))) {
-          state.stats.lowVoltTicks = 0;
-          log(`VOLT GUARD (${volt.toFixed(1)}V) -> Drop to 70%`);
-          reqLevel(70, 'custom');
-        }
-      }
-    } else {
-      state.stats.lowVoltTicks = 0;
-    }
-  } else {
-    state.stats.lowVoltTicks = 0;
-  }
-
-  const fg = state.fanGuard;
-  if (cfg.fanGuard && a.pwr && a.pwrW >= 20) {
-    if (!fg.highWStartAt) { fg.highWStartAt = now; fg.baseTemp = a.temp; fg.tripped = false; }
-    else {
-      const elapsed = (now - fg.highWStartAt) / 1000;
-      const risingAnomaly = elapsed >= 45 && (a.temp - fg.baseTemp >= 4);
-      const overheat = a.temp > 38;
-      if (risingAnomaly || overheat) {
-        msg = overheat
-          ? t('alertOverheat', { t: a.temp })
-          : t('alertFan', { w: a.pwrW, dt: a.temp - fg.baseTemp });
-        if (cfg.fanAutoCut && !fg.tripped) {
-          fg.tripped = true;
-          log('FAN/OVERHEAT GUARD -> Auto cut power (B4 00)');
-          reqPower(false, { forceImmediate: true });
-        }
-      }
-    }
-  } else {
-    fg.highWStartAt = 0; fg.baseTemp = null; fg.tripped = false;
-  }
-
-  if (msg) triggerAlertBanner(msg);
-  else $('alertBar').classList.remove('show');
-}
-
-// ================= BÁO CÁO PHIÊN CHƠI & SO SÁNH =================
-let savedSessions = [];
-function loadSessions() {
-  try { savedSessions = JSON.parse(localStorage.getItem('th28_sessions_v1') || '[]'); }
-  catch (_) { savedSessions = []; }
-  renderSessionList();
-}
-function persistSessions() {
-  try { localStorage.setItem('th28_sessions_v1', JSON.stringify(savedSessions.slice(0, 12))); } catch (_) {}
-  renderSessionList();
-}
-function updateSessionMetrics(a, volt, dWh) {
-  const s = state.session;
-  if (a.pwr) {
-    if (!s.active) {
-      s.active = true; s.startedAt = a.lastB1At; s.startTemp = a.temp; s.minTemp = a.temp;
-      s.t0Sec = a.temp <= 0 ? 0 : null; s.t10Sec = a.temp <= -10 ? 0 : null;
-      s.sumW = 0; s.maxW = 0; s.sumV = 0; s.cnt = 0; s.wh = 0;
-    }
-    if (s.minTemp === null || a.temp < s.minTemp) s.minTemp = a.temp;
-    const elapsedSec = Math.max(0, Math.round((a.lastB1At - s.startedAt) / 1000));
-    if (s.t0Sec === null && a.temp <= 0) s.t0Sec = elapsedSec;
-    if (s.t10Sec === null && a.temp <= -10) s.t10Sec = elapsedSec;
-    s.sumW += a.pwrW; if (a.pwrW > s.maxW) s.maxW = a.pwrW;
-    s.sumV += volt; s.cnt++; s.wh += dWh;
-  }
-  renderSessionLive();
-}
-function renderSessionLive() {
-  const s = state.session;
-  if (!$('ssDur')) return;
-  if (!s.active || !s.startedAt) {
-    $('ssDur').textContent = '00:00'; $('ssRange').textContent = '-- → --';
-    $('ssRate').textContent = `-- ${t('sessUnitRate')}`; $('ssT0').textContent = '--';
-    $('ssT10').textContent = '--'; $('ssWh').textContent = '0.00 Wh';
-    return;
-  }
-  const sec = Math.max(1, Math.round((Date.now() - s.startedAt) / 1000));
-  const drop = (s.startTemp ?? 0) - (s.minTemp ?? 0);
-  const rate = sec >= 10 ? (drop / (sec / 60)).toFixed(1) : '--';
-  $('ssDur').textContent = fmtDuration(sec);
-  $('ssRange').textContent = `${s.startTemp}° → ${s.minTemp}°`;
-  $('ssRate').textContent = `${rate} ${t('sessUnitRate')}`;
-  $('ssT0').textContent = s.t0Sec !== null ? `${s.t0Sec}s` : '--';
-  $('ssT10').textContent = s.t10Sec !== null ? `${s.t10Sec}s` : '--';
-  $('ssWh').textContent = `${s.wh.toFixed(2)} Wh`;
-}
-window.resetSession = () => {
-  state.session = { active: false, startedAt: 0, startTemp: null, minTemp: null, t0Sec: null, t10Sec: null, sumW: 0, maxW: 0, sumV: 0, cnt: 0, wh: 0 };
-  renderSessionLive();
-  toast(cfg.lang === 'en' ? 'Started new session' : 'Đã tạo phiên đo mới');
-};
-window.saveCurrentSession = () => {
-  const s = state.session;
-  if (!s.active || !s.cnt) { toast(cfg.lang === 'en' ? 'No active session data' : 'Chưa có dữ liệu phiên để lưu'); return; }
-  const sec = Math.max(1, Math.round((Date.now() - s.startedAt) / 1000));
-  const avgW = (s.sumW / s.cnt).toFixed(1), avgV = (s.sumV / s.cnt).toFixed(1);
-  const pfx = cfg.lang === 'en' ? 'Session' : 'Phiên';
-  const label = ($('sessLabelInput').value || '').trim() || `${pfx} ${new Date().toTimeString().slice(0, 5)} (${avgV}V)`;
-  savedSessions.unshift({
-    label, dur: fmtDuration(sec), startT: s.startTemp, minT: s.minTemp,
-    t0: s.t0Sec, t10: s.t10Sec, avgW, maxW: s.maxW, avgV, wh: s.wh.toFixed(2)
-  });
-  $('sessLabelInput').value = '';
-  persistSessions();
-  toast(cfg.lang === 'en' ? 'Session saved' : 'Đã lưu báo cáo phiên');
-};
-window.delSession = i => { savedSessions.splice(i, 1); persistSessions(); };
-function renderSessionList() {
-  const el = $('sessList'); if (!el) return;
-  if (!savedSessions.length) { el.innerHTML = ''; return; }
-  el.innerHTML = savedSessions.map((x, i) => `<div class="sess-item">
-    <div style="min-width:0">
-      <b>${escHtml(x.label)} · ${x.dur}</b>
-      <small>${x.startT}°→${x.minT}° · 0°C:${x.t0 ?? '--'}s · -10°C:${x.t10 ?? '--'}s · ${x.avgV}V · ${t('sessAvgShort')} ${x.avgW}W · ${x.wh}Wh</small>
-    </div>
-    <button class="sm ghost" onclick="delSession(${i})" aria-label="${escHtml(t('ariaDel'))}">×</button>
-  </div>`).join('');
-}
-
-// ================= KIỂM TRA CẬP NHẬT (GITHUB RELEASES) =================
-function parseSemver(v) {
-  const clean = String(v || '').trim().replace(/^v/i, '');
-  const [core, pre = ''] = clean.split('-');
-  const nums = core.split('.').map(n => parseInt(n, 10) || 0);
-  while (nums.length < 3) nums.push(0);
-  return { nums, pre };
-}
-function isNewerVersion(remote, local) {
-  const a = parseSemver(remote), b = parseSemver(local);
-  for (let i = 0; i < 3; i++) if (a.nums[i] !== b.nums[i]) return a.nums[i] > b.nums[i];
-  if (b.pre && !a.pre) return true;
-  if (!b.pre && a.pre) return false;
-  return a.pre > b.pre;
-}
-window.checkUpdates = async () => {
-  const repo = $('cfgRepo').value.trim().replace(/^https?:\/\/github\.com\//i, '').replace(/\/+$/, '');
-  if (!repo || !repo.includes('/')) { toast(t('updRepoErr')); return; }
-  cfg.githubRepo = repo; saveCfg();
-  const btn = $('bCheckUpd'), box = $('updStatus');
-  btn.disabled = true; btn.textContent = t('btnCheckingUpd');
-  box.className = 'upd-box'; box.textContent = t('updChecking', { repo });
-  $('bOpenRel').style.display = 'none';
-  try {
-    const res = await fetch(`https://api.github.com/repos/${repo}/releases`, { headers: { Accept: 'application/vnd.github+json' } });
-    if (!res.ok) throw new Error(res.status === 404 ? t('updNotFound') : `HTTP ${res.status}`);
-    const list = await res.json();
-    if (!Array.isArray(list) || !list.length) {
-      box.innerHTML = t('updNone', { repo: escHtml(repo), ver: APP_VERSION });
-    } else {
-      const latest = list[0], tag = latest.tag_name || latest.name || '';
-      const apk = (latest.assets || []).find(a => /\.apk$/i.test(a.name || ''));
-      latestReleaseUrl = apk?.browser_download_url || latest.html_url || `https://github.com/${repo}/releases`;
-      if (isNewerVersion(tag, APP_VERSION)) {
-        box.className = 'upd-box has-new';
-        box.innerHTML = `${t('updHasNew', { tag: escHtml(tag), ver: APP_VERSION })}${latest.body ? '<br>' + escHtml(latest.body.slice(0, 140)) : ''}`;
-        $('bOpenRel').textContent = apk ? t('btnDlApk') : t('btnOpenRel');
-        $('bOpenRel').style.display = 'block';
-        toast(t('toastNewVer', { tag }));
-      } else {
-        box.innerHTML = t('updLatest', { ver: APP_VERSION, tag: escHtml(tag) });
-        toast(t('toastLatest'));
-      }
-    }
-  } catch (e) {
-    box.textContent = t('updFail', { msg: e.message || t('updCheckNet') });
-    toast(t('toastUpdErr'));
-  } finally { btn.disabled = false; btn.textContent = t('btnCheckUpd'); }
-};
-window.openReleaseUrl = () => { if (latestReleaseUrl) window.open(latestReleaseUrl, '_blank', 'noopener'); };
-
-// ================= CẤU HÌNH, LOG & KHỞI TẠO =================
-function applyCfgToForm() {
-  $('txWriteMode').value = cfg.txWriteMode;
-  $('chkAutoReconn').checked = !!cfg.autoReconn;
-  $('chkScanAll').checked = !!cfg.scanAll;
-  $('chkRamp').checked = !!cfg.ramp;
-  $('chkModeLed').checked = cfg.modeLedSync !== false;
-  if ($('chkBgLedShow')) $('chkBgLedShow').checked = cfg.bgLedShow !== false;
-  $('chkAlert').checked = !!cfg.alert;
-  $('chkBeep').checked = !!cfg.beep;
-  $('chkVoltGuard').checked = cfg.voltGuard !== false;
-  $('chkVoltAutoDrop').checked = !!cfg.voltAutoDrop;
-  $('chkSoftStop').checked = cfg.softStop !== false;
-  $('chkFanGuard').checked = cfg.fanGuard !== false;
-  $('chkFanAutoCut').checked = cfg.fanAutoCut !== false;
-  $('thHot').value = cfg.thHot; $('thCold').value = cfg.thCold;
-  $('colorOrd').value = cfg.ord; $('cfgRepo').value = cfg.githubRepo || '';
-  $('cfgDevId').value = toHex(cfg.devId);
-  $('cfgSvc').value = cfg.svc; $('cfgWrt').value = cfg.wrt; $('cfgNtf').value = cfg.ntf;
-  $('txCfgB1').value = h2(cfg.pollCmdB1) + (cfg.pollExtB1.length ? ' ' + toHex(cfg.pollExtB1) : '');
-  $('txCfgB9').value = h2(cfg.pollCmdB9) + (cfg.pollExtB9.length ? ' ' + toHex(cfg.pollExtB9) : '');
-}
-function parsePollField(str, defCmd) { const b = parseHex(str); return b.length ? { cmd: b[0], ext: b.slice(1) } : { cmd: defCmd, ext: [] }; }
-window.saveTxConfig = () => {
-  try {
-    const devId = parseHex($('cfgDevId').value);
-    if (devId.length !== 6) throw new Error(t('errDevIdLen'));
-    const b1 = parsePollField($('txCfgB1').value, 0xB1), b9 = parsePollField($('txCfgB9').value, 0xB9);
-    cfg.devId = devId;
-    cfg.svc = $('cfgSvc').value.trim() || DEFAULT_CFG.svc;
-    cfg.wrt = $('cfgWrt').value.trim() || DEFAULT_CFG.wrt;
-    cfg.ntf = $('cfgNtf').value.trim() || DEFAULT_CFG.ntf;
-    cfg.pollCmdB1 = b1.cmd; cfg.pollExtB1 = b1.ext; cfg.pollCmdB9 = b9.cmd; cfg.pollExtB9 = b9.ext;
-    cfg.txWriteMode = $('txWriteMode').value;
-    saveCfg(); toast(t('toastTxSaved'));
-  } catch (e) { toast(e.message); log('TX SAVE ERR: ' + e.message); }
-};
-window.resetTxConfig = () => {
-  Object.assign(cfg, DEFAULT_CFG, { devId: DEFAULT_CFG.devId.slice(), pollExtB1: [], pollExtB9: [] });
-  applyCfgToForm(); applyTheme(); applyLang(); saveCfg(); toast(t('toastResetDef'));
-};
-window.sendCustomHex = () => {
-  try {
-    const cmd = parseInt($('cCmd').value.trim(), 16);
-    if (Number.isNaN(cmd)) throw new Error(t('errCmdBad'));
-    enqueueCmd(cmd, parseHex($('cExt').value), { priority: true, coalesce: false });
-    toast(t('toastSentCmd', { cmd: h2(cmd) }));
-  } catch (e) { log('ERR: ' + e.message); toast(e.message); }
-};
-function copyText(txt, msg) {
-  if (navigator.clipboard?.writeText) navigator.clipboard.writeText(txt).then(() => toast(msg)).catch(() => fallbackCopy(txt, msg));
-  else fallbackCopy(txt, msg);
-}
-function fallbackCopy(txt, msg) {
-  const ta = document.createElement('textarea');
-  ta.value = txt; ta.setAttribute('readonly', '');
-  ta.style.cssText = 'position:fixed;top:-9999px;left:-9999px;opacity:0';
-  document.body.appendChild(ta); ta.focus(); ta.select();
-  try { ta.setSelectionRange(0, txt.length); } catch (_) {}
-  try { const ok = document.execCommand('copy'); toast(ok ? msg : t('toastCopyFail')); } catch (_) { toast(t('toastCopyFail')); }
-  ta.remove();
-}
-function log(s) {
-  const ts = new Date().toTimeString().slice(0, 8), el = $('log');
-  if (!el) return;
-  el.textContent = `[${ts}] ${s}\n` + el.textContent.slice(0, 6000);
-}
-function updateMetaStrip() {
-  if ($('stOk')) $('stOk').textContent = state.stats.ok;
-  if ($('stBad')) $('stBad').textContent = state.stats.badCs;
-  if ($('stFrag')) $('stFrag').textContent = state.stats.frag;
-  if ($('stQ')) $('stQ').textContent = txQueue.length;
+function numOrFallback(rawVal, fallback, lo, hi, asFloat = false) {
+  if (rawVal === '' || rawVal === null || rawVal === undefined) return fallback;
+  const n = Number(rawVal);
+  if (!Number.isFinite(n)) return fallback;
+  return asFloat ? clampFloat(n, lo, hi) : clamp(n, lo, hi);
 }
 
 function loadCfg() {
   try {
-    const s = { ...JSON.parse(localStorage.getItem('th28_cfg_v2') || '{}'), ...JSON.parse(localStorage.getItem('th28_cfg_v3') || '{}') };
-    if (s.led >= 0 && s.led <= 7) state.ledUi.id = s.led;
-    if (typeof ledShow !== 'undefined') {
-      if (typeof s.noStrobe === 'boolean') ledShow.noStrobe = s.noStrobe;
-      if (typeof s.showSpeed === 'number' && !Number.isNaN(s.showSpeed)) ledShow.speed = Math.max(0.6, Math.min(1.5, s.showSpeed));
+    const raw = localStorage.getItem(CFG_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object') {
+        Object.assign(cfg, DEFAULT_CFG, parsed);
+      }
     }
-    if (Array.isArray(s.rgb) && s.rgb.length === 3) state.ledUi.rgb = s.rgb.map(v => clamp(v, 0, 255));
-    if (s.b0 !== undefined) $('b0Slider').value = clamp(s.b0, 0, 100);
-    if (s.b2 !== undefined) $('b2Slider').value = clamp(s.b2, 0, 100);
-    if (['RGB', 'GRB', 'BGR', 'RBG'].includes(s.ord)) cfg.ord = s.ord;
-    if (['light', 'dark', 'auto'].includes(s.theme)) cfg.theme = s.theme;
-    if (s.lang === 'en' || s.lang === 'vi') cfg.lang = s.lang;
-    ['ramp', 'autoReconn', 'scanAll', 'modeLedSync', 'bgLedShow', 'alert', 'beep', 'voltGuard', 'voltAutoDrop', 'softStop', 'fanGuard', 'fanAutoCut'].forEach(k => { if (typeof s[k] === 'boolean') cfg[k] = s[k]; });
-    if (s.thHot !== undefined) cfg.thHot = s.thHot;
-    if (s.thCold !== undefined) cfg.thCold = s.thCold;
-    if (['writeWithoutResponse', 'writeWithResponse', 'auto'].includes(s.txWriteMode)) cfg.txWriteMode = s.txWriteMode;
-    if (typeof s.svc === 'string' && s.svc) cfg.svc = s.svc;
-    if (typeof s.wrt === 'string' && s.wrt) cfg.wrt = s.wrt;
-    if (typeof s.ntf === 'string' && s.ntf) cfg.ntf = s.ntf;
-    if (typeof s.githubRepo === 'string' && s.githubRepo) cfg.githubRepo = s.githubRepo;
-    if (Array.isArray(s.devId) && s.devId.length === 6) cfg.devId = s.devId;
-    if (typeof s.pollCmdB1 === 'number') cfg.pollCmdB1 = s.pollCmdB1;
-    if (Array.isArray(s.pollExtB1)) cfg.pollExtB1 = s.pollExtB1;
-    if (typeof s.pollCmdB9 === 'number') cfg.pollCmdB9 = s.pollCmdB9;
-    if (Array.isArray(s.pollExtB9)) cfg.pollExtB9 = s.pollExtB9;
   } catch (_) {}
-  applyCfgToForm();
-}
-window.saveCfg = () => {
+
+  if (!COLOR_ORDERS.includes(String(cfg.ord || '').toUpperCase())) cfg.ord = 'RGB';
+  cfg.showSpeed = clampFloat(cfg.showSpeed ?? 1.0, 0.5, 1.5);
+  cfg.pollMs = clamp(cfg.pollMs ?? 1200, 600, 5000);
+  cfg.overheatC = clamp(cfg.overheatC ?? 38, 30, 55);
+  cfg.iceWarnC = clamp(cfg.iceWarnC ?? 2, -10, 15);
+  cfg.sagWarnV = clampFloat(cfg.sagWarnV ?? 0.9, 0.3, 3.0);
+  cfg.tempCal = clampFloat(cfg.tempCal ?? 0, -10, 10);
+
   try {
-    cfg.txWriteMode = $('txWriteMode').value; cfg.ord = $('colorOrd').value;
-    cfg.ramp = $('chkRamp').checked; cfg.modeLedSync = $('chkModeLed').checked;
-    if ($('chkBgLedShow')) cfg.bgLedShow = $('chkBgLedShow').checked;
-    cfg.autoReconn = $('chkAutoReconn').checked; cfg.scanAll = $('chkScanAll').checked;
-    cfg.alert = $('chkAlert').checked; cfg.thHot = Number($('thHot').value);
-    cfg.thCold = Number($('thCold').value); cfg.beep = $('chkBeep').checked;
-    cfg.voltGuard = $('chkVoltGuard').checked; cfg.voltAutoDrop = $('chkVoltAutoDrop').checked;
-    cfg.softStop = $('chkSoftStop').checked; cfg.fanGuard = $('chkFanGuard').checked;
-    cfg.fanAutoCut = $('chkFanAutoCut').checked;
-    cfg.githubRepo = $('cfgRepo').value.trim();
-    localStorage.setItem('th28_cfg_v3', JSON.stringify({
-      ...cfg, led: state.ledUi.id, rgb: state.ledUi.rgb,
-      b0: Number($('b0Slider').value), b2: Number($('b2Slider').value),
-      noStrobe: typeof ledShow !== 'undefined' ? !!ledShow.noStrobe : false,
-      showSpeed: typeof ledShow !== 'undefined' ? Number(ledShow.speed) : 1.0
-    }));
-  } catch (_) {}
-  syncPivaCards();
-};
-
-let deferredPrompt = null;
-window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferredPrompt = e; $('bInstall').style.display = 'block'; });
-window.installPwa = async () => { if (!deferredPrompt) return; deferredPrompt.prompt(); await deferredPrompt.userChoice; deferredPrompt = null; $('bInstall').style.display = 'none'; };
-const isCapacitorNative = !!(window.Capacitor?.isNativePlatform?.());
-if (!isCapacitorNative && 'serviceWorker' in navigator && /^https?:/.test(location.protocol) && !location.hostname.includes('localhost')) {
-  navigator.serviceWorker.register('./sw.js').catch(() => {});
-}
-
-window.toggleTurbo = () => {
-  const eff = getEffectiveB1();
-  if (eff.hasB1 && eff.pwr && eff.mode === 0x15 && eff.lvl === 100) reqLevel(0, 'ai');
-  else reqLevel(100, 'turbo');
-};
-window.toggleAlertCard = () => { $('chkAlert').checked = !$('chkAlert').checked; saveCfg(); if (curTab === 'chart') drawChart(); };
-window.toggleAutoReconnCard = () => {
-  $('chkAutoReconn').checked = !$('chkAutoReconn').checked; saveCfg();
-  toast($('chkAutoReconn').checked ? t('toastReconnOn') : t('toastReconnOff'));
-};
-function syncPivaCards() {
-  const eff = getEffectiveB1(), st = state.stats;
-  const id = state.ledUi.id, b0 = clamp($('b0Slider')?.value ?? 100, 0, 100);
-  const name = (typeof ledName === 'function') ? ledName(id) : (LED_META[id]?.name || ('LED ' + id));
-  const showActive = (typeof getActiveShow === 'function') ? getActiveShow() : null;
-  const sName = showActive ? ((typeof showName === 'function') ? showName(showActive) : showActive.name) : '';
-  const ledDesc = showActive
-    ? `${t('showPrefix')}: ${sName}`
-    : (b0 === 0 ? t('ledOffZero') : `${name} · ${isLedCustom(id) ? rgbHex(state.ledUi.rgb) : t('ledMultiShort')}`);
-  if ($('ledCardSub')) $('ledCardSub').textContent = ledDesc;
-  if ($('ledHeroCap')) $('ledHeroCap').textContent = ledDesc;
-  const ledOnUi = b0 > 0 || !!showActive;
-  if ($('ledSwitch')) $('ledSwitch').classList.toggle('is-on', ledOnUi);
-  if ($('ledMasterSwitch')) $('ledMasterSwitch').classList.toggle('is-on', ledOnUi);
-
-  const activeGuards = [
-    $('chkAlert')?.checked, $('chkVoltGuard')?.checked, $('chkSoftStop')?.checked, $('chkFanGuard')?.checked
-  ].filter(Boolean).length;
-  if ($('alertSwitch')) $('alertSwitch').classList.toggle('is-on', activeGuards > 0);
-  if ($('alertCardSub')) {
-    $('alertCardSub').textContent = activeGuards > 0 ? t('guardsActiveSub', { n: activeGuards }) : t('stateOff');
-  }
-  if ($('protStateBadge')) {
-    $('protStateBadge').textContent = activeGuards > 0 ? t('protGuardsBadge', { n: activeGuards }) : t('stateOff');
-    $('protStateBadge').className = 'badge ' + (activeGuards > 0 ? 'on' : '');
-  }
-
-  const autoR = !!$('chkAutoReconn')?.checked;
-  if ($('reconnCardSwitch')) $('reconnCardSwitch').classList.toggle('is-on', autoR);
-  if ($('reconnCardSub')) $('reconnCardSub').textContent = autoR ? t('reconnOnSub') : t('reconnOffSub');
-
-  if ($('heroMinT')) $('heroMinT').textContent = (st.minT !== null && st.minT !== undefined) ? `${st.minT}°C` : '--';
-  const is100 = eff.hasB1 && eff.pwr && eff.mode === 0x15 && eff.lvl === 100;
-  if ($('turboSub')) $('turboSub').textContent = is100 ? t('turboSubOn') : t('turboSubOff');
-  if ($('turboSwitch')) $('turboSwitch').classList.toggle('is-on', is100);
-}
-
-// ================= GẮN SỰ KIỆN & KHỞI TẠO ỨNG DỤNG =================
-function initTouchGestures() {
-  let sx = 0, sy = 0, edge = false;
-  document.addEventListener('touchstart', e => {
-    if (e.touches.length !== 1) return;
-    sx = e.touches[0].clientX; sy = e.touches[0].clientY;
-    edge = sx < 26 && curTab !== 'ctrl';
-  }, { passive: true });
-  document.addEventListener('touchend', e => {
-    if (!edge || !e.changedTouches.length) return;
-    edge = false;
-    const dx = e.changedTouches[0].clientX - sx, dy = Math.abs(e.changedTouches[0].clientY - sy);
-    if (dx > 75 && dy < 60) goBack();
-  }, { passive: true });
-
-  [['bleSheet', closeBleSheet], ['timerSheet', closeTimerSheet]].forEach(([id, closeFn]) => {
-    const bg = $(id), sheet = bg?.querySelector('.bs');
-    if (!sheet) return;
-    let by = 0;
-    sheet.addEventListener('touchstart', e => { if (sheet.scrollTop <= 0) by = e.touches[0].clientY; else by = 0; }, { passive: true });
-    sheet.addEventListener('touchend', e => { if (by && e.changedTouches[0].clientY - by > 85) closeFn(); by = 0; }, { passive: true });
-  });
-}
-
-function bindCoreControls() {
-  $('bRetry').onclick = () => { if (state.pending?.retryFn) { const fn = state.pending.retryFn; clearPending(); fn(); } };
-  $('bDismiss').onclick = clearPending;
-  $('lvlSlider').addEventListener('pointerdown', () => { state.sliderDragging = true; });
-  $('lvlSlider').addEventListener('input', e => {
-    clearTimeout(nudgeTimer); paintRangeRaf(e.target);
-    const n = Number(e.target.value);
-    $('lvlVal').textContent = n; $('wSub').textContent = n === 0 ? t('wSubRelAi') : t('wSubRelLvl', { lvl: n });
-  });
-  $('lvlSlider').addEventListener('change', e => { state.sliderDragging = false; reqLevel(Number(e.target.value), 'custom'); });
-  $('lvlSlider').addEventListener('pointercancel', () => { state.sliderDragging = false; });
-  $('lvlSlider').addEventListener('blur', () => { state.sliderDragging = false; });
-}
-
-let b1AgeTimer = null;
-function initApp() {
-  $('hdrVer').textContent = 'v' + APP_VERSION;
-  $('verBadge').textContent = 'v' + APP_VERSION;
-  buildColorRings('mainRb', 'mainWh');
-  buildColorRings('ledRb', 'ledWh');
-  buildFanBlades('fanBlades');
-  buildFanBlades('ledFanBlades');
-  initB1Table();
-  loadCfg();
-  if (typeof initLedUi === 'function') initLedUi();
-  loadPresets();
-  loadSessions();
-  bindCoreControls();
-  initTouchGestures();
-  applyLang();
-  if (typeof updColorUi === 'function') updColorUi();
-  if (typeof updLedUi === 'function') updLedUi();
-  restoreSleepTimer();
-  showTab('ctrl');
-  syncPivaCards();
-  clearInterval(b1AgeTimer);
-  b1AgeTimer = setInterval(() => {
-    if (!state.actual.lastB1At) return;
-    const sec = Math.floor((Date.now() - state.actual.lastB1At) / 1000);
-    if ($('stAge')) $('stAge').textContent = sec + 's';
-    const hAge = $('heroAge');
-    if (hAge) {
-      hAge.textContent = t('heroAge', { sec });
-      hAge.classList.toggle('stale-warn', state.connected && sec >= 6 && sec < 12);
-      hAge.classList.toggle('stale-err', state.connected && sec >= 12);
+    const rawP = localStorage.getItem(PRESETS_KEY);
+    if (rawP) {
+      const arr = JSON.parse(rawP);
+      if (Array.isArray(arr) && arr.length) state.presets = arr;
     }
-  }, 1000);
-  log(`Boot Kiri TH28 Pro Max v${APP_VERSION} [XuanKhanh] — DEV_ID: ${toHex(cfg.devId)}`);
+  } catch (_) {}
+
+  try {
+    state.devMode = localStorage.getItem(DEV_MODE_KEY) === '1';
+  } catch (_) {
+    state.devMode = false;
+  }
 }
 
-if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initApp);
-else initApp();
+function saveCfg(showToast = false) {
+  try {
+    localStorage.setItem(CFG_KEY, JSON.stringify(cfg));
+  } catch (_) {}
+  if (typeof syncNativeConfig === 'function') syncNativeConfig();
+  if (showToast) toast(tr('Đã lưu cài đặt', 'Settings saved'));
+}
+
+function savePresets() {
+  try {
+    localStorage.setItem(PRESETS_KEY, JSON.stringify(state.presets));
+  } catch (_) {}
+}
+
+function syncSettingsInputsFromCfg() {
+  if ($('selLang')) $('selLang').value = cfg.lang;
+  if ($('selTheme')) $('selTheme').value = cfg.theme;
+  if ($('chkOled')) $('chkOled').checked = !!cfg.oledBlack;
+  if ($('chkHaptic')) $('chkHaptic').checked = cfg.haptic !== false;
+  if ($('chkAutoReconn')) $('chkAutoReconn').checked = cfg.autoReconn !== false;
+  if ($('chkSoftStop')) $('chkSoftStop').checked = cfg.softStop !== false;
+  if ($('chkModeLedSync')) $('chkModeLedSync').checked = cfg.modeLedSync !== false;
+  if ($('chkBgLedShow')) $('chkBgLedShow').checked = cfg.bgLedShow !== false;
+  if ($('chkScanAll')) $('chkScanAll').checked = !!cfg.scanAll;
+  if ($('chkAlertOn')) $('chkAlertOn').checked = cfg.alertEnabled !== false;
+  if ($('chkLooseWarn')) $('chkLooseWarn').checked = cfg.looseCableWarn !== false;
+  if ($('inpOverheatC')) $('inpOverheatC').value = String(cfg.overheatC);
+  if ($('inpIceWarnC')) $('inpIceWarnC').value = String(cfg.iceWarnC);
+  if ($('inpSagWarnV')) $('inpSagWarnV').value = String(cfg.sagWarnV);
+  if ($('inpTempCal')) $('inpTempCal').value = String(cfg.tempCal);
+  if ($('selTempEnc')) $('selTempEnc').value = cfg.tempEncoding || 'offset40';
+  if ($('inpPollMs')) $('inpPollMs').value = String(cfg.pollMs);
+  if ($('selTxMode')) $('selTxMode').value = cfg.txWriteMode || 'writeWithoutResponse';
+  if ($('inpDevId')) $('inpDevId').value = cfg.devId || '0A0300002796';
+  if ($('inpSvcUuid')) $('inpSvcUuid').value = cfg.svc;
+  if ($('inpWrtUuid')) $('inpWrtUuid').value = cfg.wrt;
+  if ($('inpNtfUuid')) $('inpNtfUuid').value = cfg.ntf;
+  if ($('colorOrd')) $('colorOrd').value = cfg.ord || 'RGB';
+}
+
+window.onSettingChange = function () {
+  cfg.lang = $('selLang')?.value === 'en' ? 'en' : 'vi';
+  cfg.theme = $('selTheme')?.value || 'system';
+  cfg.oledBlack = !!$('chkOled')?.checked;
+  cfg.haptic = $('chkHaptic')?.checked !== false;
+  cfg.autoReconn = $('chkAutoReconn')?.checked !== false;
+  cfg.softStop = $('chkSoftStop')?.checked !== false;
+  cfg.modeLedSync = $('chkModeLedSync')?.checked !== false;
+  cfg.bgLedShow = $('chkBgLedShow')?.checked !== false;
+  cfg.scanAll = !!$('chkScanAll')?.checked;
+  cfg.alertEnabled = $('chkAlertOn')?.checked !== false;
+  cfg.looseCableWarn = $('chkLooseWarn')?.checked !== false;
+
+  cfg.overheatC = numOrFallback($('inpOverheatC')?.value, cfg.overheatC, 30, 55, false);
+  cfg.iceWarnC = numOrFallback($('inpIceWarnC')?.value, cfg.iceWarnC, -10, 15, false);
+  cfg.sagWarnV = numOrFallback($('inpSagWarnV')?.value, cfg.sagWarnV, 0.3, 3.0, true);
+  cfg.tempCal = numOrFallback($('inpTempCal')?.value, cfg.tempCal, -10, 10, true);
+  cfg.tempEncoding = $('selTempEnc')?.value === 'int8' ? 'int8' : 'offset40';
+  cfg.pollMs = numOrFallback($('inpPollMs')?.value, cfg.pollMs, 600, 5000, false);
+  cfg.txWriteMode = $('selTxMode')?.value === 'writeWithResponse' ? 'writeWithResponse' : 'writeWithoutResponse';
+
+  const rawId = String($('inpDevId')?.value || '').replace(/[^0-9a-fA-F]/g, '').toUpperCase();
+  if (rawId.length === 12) cfg.devId = rawId;
+  if ($('inpSvcUuid')?.value?.trim()) cfg.svc = $('inpSvcUuid').value.trim();
+  if ($('inpWrtUuid')?.value?.trim()) cfg.wrt = $('inpWrtUuid').value.trim();
+  if ($('inpNtfUuid')?.value?.trim()) cfg.ntf = $('inpNtfUuid').value.trim();
+
+  applyTheme();
+  applyI18n();
+  saveCfg(false);
+  if (state.connected && typeof startPollLoop === 'function') startPollLoop();
+  if (typeof buildLedButtons === 'function') buildLedButtons();
+  renderFromTruth();
+};
+
+window.toggleAlertCard = function () {
+  cfg.alertEnabled = !cfg.alertEnabled;
+  if ($('chkAlertOn')) $('chkAlertOn').checked = cfg.alertEnabled;
+  saveCfg(false);
+  renderSafetyUi();
+};
+
+// ================= THEME, LANGUAGE & NAVIGATION =================
+
+function applyTheme() {
+  const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+  const isDark = cfg.theme === 'dark' || (cfg.theme === 'system' && prefersDark);
+  document.documentElement.dataset.theme = isDark ? 'dark' : 'light';
+  document.documentElement.dataset.oled = (isDark && cfg.oledBlack) ? '1' : '0';
+}
+
+function applyI18n() {
+  document.querySelectorAll('[data-i18n]').forEach(el => {
+    const k = el.dataset.i18n;
+    if (k) el.textContent = t(k);
+  });
+  updConnUi();
+  updVersionDom();
+  renderPresets();
+  renderAfkUi();
+  renderSafetyUi();
+  renderChargerUi();
+  updTimerUi();
+}
+
+function updVersionDom() {
+  const vTxt = 'v' + APP_VERSION;
+  if ($('hdrVer')) $('hdrVer').textContent = vTxt;
+  if ($('verBadge')) $('verBadge').textContent = vTxt;
+  if ($('footVer')) $('footVer').textContent = 'Kiri TH28 Pro Max · ' + vTxt;
+  if ($('btnCheckUpd') && !$('btnCheckUpd').disabled) {
+    $('btnCheckUpd').textContent = t('updCheck');
+  }
+}
+
+window.switchTab = function (tab) {
+  state.tab = tab;
+  document.querySelectorAll('.tab-pane').forEach(p => {
+    p.classList.toggle('active', p.id === 'tab-' + tab);
+  });
+  document.querySelectorAll('.nav-btn').forEach(b => {
+    b.classList.toggle('active', b.dataset.tab === tab);
+  });
+  if (tab === 'stats') {
+    setTimeout(() => drawChart(), 40);
+  }
+  if (tab === 'led' && typeof updColorUi === 'function') {
+    updColorUi();
+  }
+};
+
+// ================= BATTERY OPTIMIZATION (TOP-LEVEL SCOPE!) =================
+
+async function nativeIsIgnoringBattery() {
+  const native = typeof getNativePlugin === 'function' ? getNativePlugin() : null;
+  if (!native?.isIgnoringBatteryOptimizations) return null;
+  try {
+    const res = await native.isIgnoringBatteryOptimizations();
+    return !!res?.ignoring;
+  } catch (_) {
+    return null;
+  }
+}
+
+async function nativeRequestBatteryExemption() {
+  const native = typeof getNativePlugin === 'function' ? getNativePlugin() : null;
+  if (!native?.requestBatteryOptimizationExemption) return false;
+  try {
+    await native.requestBatteryOptimizationExemption();
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+
+window.openBatteryOptSettings = async function () {
+  haptic();
+  const ok = await nativeRequestBatteryExemption();
+  if (!ok) {
+    toast(tr(
+      'Vào Cài đặt Android → Ứng dụng → Kiri TH28 → Pin → Không hạn chế',
+      'Open Android Settings → Apps → Kiri TH28 → Battery → Unrestricted'
+    ));
+  }
+  setTimeout(refreshBatteryOptUi, 1200);
+};
+
+async function refreshBatteryOptUi() {
+  const ignoring = await nativeIsIgnoringBattery();
+  const badge = $('batOptStatus');
+  if (!badge) return;
+  if (ignoring === null) {
+    badge.textContent = tr('Chỉ dùng trên bản APK Android', 'Android APK only');
+    badge.className = 'pill muted';
+  } else if (ignoring) {
+    badge.textContent = tr('✓ Đã bỏ tối ưu pin', '✓ Unrestricted');
+    badge.className = 'pill ok';
+  } else {
+    badge.textContent = tr('⚠ Đang bị tối ưu pin (nên tắt)', '⚠ Restricted (tap to allow)');
+    badge.className = 'pill warn';
+  }
+}
+
+window.openExactAlarmSettings = async function () {
+  haptic();
+  const native = typeof getNativePlugin === 'function' ? getNativePlugin() : null;
+  if (native?.openExactAlarmSettings) {
+    try { await native.openExactAlarmSettings(); return; } catch (_) {}
+  }
+  toast(tr(
+    'Bật quyền "Báo thức & lời nhắc" trong Cài đặt ứng dụng Android',
+    'Allow Alarms & Reminders in Android App Settings'
+  ));
+};
+
+// ================= OPTIMISTIC & TRUTH RENDER =================
+
+function setOptimistic(patch, ms = 2200) {
+  state.optimistic = Object.assign({}, patch, { until: Date.now() + ms });
+}
+
+function getEffectiveState() {
+  const a = state.actual;
+  if (!a.hasB1) return a;
+  const opt = state.optimistic;
+  if (!opt || Date.now() > opt.until) {
+    state.optimistic = null;
+    return a;
+  }
+  return Object.assign({}, a, opt);
+}
+
+function requireConn() {
+  if (state.connected || state.demo) return true;
+  toast(t('needConnect'));
+  return false;
+}
+
+function updConnUi() {
+  const dot = $('connDot');
+  const txt = $('connText');
+  const btn = $('btnMainConn');
+
+  if (state.demo) {
+    if (dot) dot.className = 'dot demo';
+    if (txt) txt.textContent = t('connDemo');
+    if (btn) btn.textContent = t('btnDisconnect');
+  } else if (state.connected) {
+    if (dot) dot.className = 'dot ok';
+    if (txt) txt.textContent = state.devName || state.devAddr || 'Kiri TH28';
+    if (btn) btn.textContent = t('btnDisconnect');
+  } else if (state.bleStatus === 'reconnecting') {
+    if (dot) dot.className = 'dot warn';
+    if (txt) txt.textContent = t('connReconnecting');
+    if (btn) btn.textContent = t('btnDisconnect');
+  } else if (state.bleStatus === 'connecting') {
+    if (dot) dot.className = 'dot warn';
+    if (txt) txt.textContent = t('connConnecting');
+    if (btn) btn.textContent = t('btnDisconnect');
+  } else {
+    if (dot) dot.className = 'dot off';
+    if (txt) txt.textContent = t('connDisconnected');
+    if (btn) btn.textContent = t('btnConnect');
+  }
+
+  const demoBtn = $('btnDemoToggle');
+  if (demoBtn) demoBtn.classList.toggle('on', state.demo);
+}
+
+window.onMainConnClick = function () {
+  haptic();
+  if (state.demo) {
+    window.toggleDemo();
+  } else if (state.connected || state.bleStatus === 'connecting' || state.bleStatus === 'reconnecting') {
+    disconnectBle();
+  } else {
+    openBleSheet();
+  }
+};
+
+function renderFromTruth() {
+  const eff = getEffectiveState();
+  const isEn = cfg.lang === 'en';
+
+  const miniTemp = $('miniTemp');
+  const miniWatt = $('miniWatt');
+  const miniVolt = $('miniVolt');
+  const miniState = $('miniState');
+
+  // Nếu chưa có gói B1 (mất kết nối / tắt Demo): xóa số liệu cũ & dừng quạt thay vì return sớm
+  if (!eff.hasB1) {
+    if ($('heroTemp')) $('heroTemp').textContent = '--°C';
+    if ($('heroWatt')) $('heroWatt').textContent = '-- W';
+    if ($('heroVolt')) $('heroVolt').textContent = '-- V';
+    if ($('heroModeBadge')) $('heroModeBadge').textContent = t('pwrStandby');
+    if ($('btnPower')) {
+      $('btnPower').classList.remove('on');
+      $('btnPower').textContent = isEn ? 'POWER' : 'BẬT / TẮT';
+    }
+    if ($('btnTurboQuick')) $('btnTurboQuick').classList.remove('on');
+    document.querySelectorAll('[data-mode]').forEach(b => b.classList.remove('on'));
+    if ($('lvlVal')) $('lvlVal').textContent = '--%';
+    setFanSpin(0);
+    if (miniTemp) miniTemp.textContent = '--°C';
+    if (miniWatt) miniWatt.textContent = '--W';
+    if (miniVolt) miniVolt.textContent = '--V';
+    if (miniState) miniState.textContent = t('connDisconnected');
+    updDevStatsUi();
+    return;
+  }
+
+  const tempStr = (eff.temp !== null && eff.temp !== undefined) ? (eff.temp.toFixed(1) + '°C') : '--°C';
+  const wattStr = (eff.pwrW ?? 0) + ' W';
+  const voltStr = (eff.volt ?? 0).toFixed(1) + ' V';
+
+  if ($('heroTemp')) {
+    $('heroTemp').textContent = tempStr;
+    $('heroTemp').className = 'hero-temp ' + (eff.temp > cfg.overheatC ? 'hot' : eff.temp <= 8 ? 'cold' : '');
+  }
+  if ($('heroWatt')) $('heroWatt').textContent = wattStr;
+  if ($('heroVolt')) $('heroVolt').textContent = voltStr;
+
+  const mMeta = MODE_LABELS[eff.mode] || { vi: '0x' + eff.mode.toString(16), en: '0x' + eff.mode.toString(16), short: '--' };
+  const statusTxt = softStopRunning
+    ? t('softStopActive')
+    : (eff.pwr ? (isEn ? mMeta.en : mMeta.vi) : t('pwrOff'));
+
+  if ($('heroModeBadge')) $('heroModeBadge').textContent = statusTxt;
+  if ($('btnPower')) {
+    $('btnPower').classList.toggle('on', !!eff.pwr);
+    $('btnPower').textContent = eff.pwr ? t('pwrOn') : t('pwrOff');
+  }
+  if ($('btnTurboQuick')) $('btnTurboQuick').classList.toggle('on', eff.pwr && eff.mode === 0x13);
+
+  document.querySelectorAll('[data-mode]').forEach(btn => {
+    const m = parseInt(btn.dataset.mode, 16);
+    btn.classList.toggle('on', eff.pwr && eff.mode === m);
+  });
+
+  if (!levelDragging && !levelNudgeBusy) {
+    const shownLvl = eff.mode === 0x15
+      ? clamp(eff.level, 0, 100)
+      : (eff.pwr ? (mMeta.approxLvl ?? clamp(eff.level, 0, 100)) : 0);
+    if ($('lvlSlider')) {
+      $('lvlSlider').value = String(shownLvl);
+      paintRangeRaf($('lvlSlider'));
+    }
+    if ($('lvlVal')) $('lvlVal').textContent = shownLvl + '%';
+  }
+
+  const spin = !eff.pwr ? 0 : (eff.mode === 0x13 ? 3 : eff.pwrW >= 20 ? 2 : 1);
+  setFanSpin(spin);
+
+  if (miniTemp) miniTemp.textContent = tempStr;
+  if (miniWatt) miniWatt.textContent = (eff.pwrW ?? 0) + 'W';
+  if (miniVolt) miniVolt.textContent = (eff.volt ?? 0).toFixed(1) + 'V';
+  if (miniState) miniState.textContent = eff.pwr ? mMeta.short : 'OFF';
+
+  updDevStatsUi();
+}
+
+function setFanSpin(level) {
+  for (const id of ['ctrlFanBlades', 'ledFanBlades']) {
+    const el = $(id);
+    if (!el) continue;
+    el.classList.remove('spin-1', 'spin-2', 'spin-3');
+    if (level > 0 && !document.body.classList.contains('app-paused')) {
+      el.classList.add('spin-' + level);
+    }
+  }
+}
+
+// ================= POWER, MODE, LEVEL, TURBO, SOFT STOP =================
+
+let softStopRunning = false;
+let softStopToken = 0;
+let softStopWaitResolve = null;
+let levelDragging = false;
+let levelNudgeBusy = false;
+let levelNudgeTimer = null;
+let levelRampToken = 0;
+let presetApplyTimer = null;
+
+function sleepSoft(ms) {
+  return new Promise(resolve => {
+    const prev = softStopWaitResolve;
+    if (prev) prev();
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      if (softStopWaitResolve === finish) softStopWaitResolve = null;
+      clearTimeout(tid);
+      resolve();
+    };
+    const tid = setTimeout(finish, ms);
+    softStopWaitResolve = finish;
+  });
+}
+
+function cancelSoftStop() {
+  if (!softStopRunning && !softStopWaitResolve) return;
+  softStopToken++;
+  softStopRunning = false;
+  if (softStopWaitResolve) {
+    const fn = softStopWaitResolve;
+    softStopWaitResolve = null;
+    fn();
+  }
+  renderFromTruth();
+}
+
+async function startSoftStop(fromTimer = false) {
+  cancelSoftStop();
+  const tok = ++softStopToken;
+  softStopRunning = true;
+  renderFromTruth();
+
+  const steps = [60, 30, 15];
+  const deadline = Date.now() + 26000;
+
+  for (const lvl of steps) {
+    if (tok !== softStopToken || (!state.connected && !state.demo)) return;
+    if (Date.now() > deadline) break;
+    setOptimistic({ pwr: true, mode: 0x15, level: lvl }, 4000);
+    renderFromTruth();
+    await enqueueCmd(0xB6, [lvl], { priority: true, tag: 'lvl' }).catch(() => {});
+    await sleepSoft(3200);
+    if (tok !== softStopToken) return;
+  }
+
+  softStopRunning = false;
+  await reqPower(false, { forceImmediate: true, fromTimer });
+}
+
+window.reqPower = async function (on, opts = {}) {
+  if (!requireConn()) return;
+  if (!on && !opts.forceImmediate && cfg.softStop && state.actual.hasB1 && state.actual.pwr && state.actual.pwrW >= 12) {
+    await startSoftStop(!!opts.fromTimer);
+    return;
+  }
+
+  cancelSoftStop();
+  if (!on) {
+    state.afkActive = false;
+    renderAfkUi();
+  }
+
+  setOptimistic({ pwr: !!on }, 2400);
+  renderFromTruth();
+  try {
+    await enqueueCmd(0xB4, [on ? 1 : 0], { priority: true, tag: 'pwr' });
+    pollSoon('B1');
+  } catch (e) {
+    toast(e?.message || 'TX error');
+  }
+};
+
+window.togglePower = function () {
+  haptic();
+  const eff = getEffectiveState();
+  reqPower(!eff.pwr);
+};
+
+window.reqMode = async function (modeHex) {
+  if (!requireConn()) return;
+  cancelSoftStop();
+  levelRampToken++;
+  const mode = Number(modeHex) & 0xFF;
+
+  if (mode === 0x13 && state.lastB1Raw) {
+    state.turboSnapBefore = state.lastB1Raw.slice();
+  }
+
+  if (mode !== 0x15) {
+    state.afkActive = false;
+    renderAfkUi();
+  }
+
+  setOptimistic({ pwr: true, mode }, 2600);
+  renderFromTruth();
+
+  try {
+    if (!state.actual.pwr) {
+      await enqueueCmd(0xB4, [1], { priority: true, tag: 'pwr' });
+    }
+    await enqueueCmd(0xB5, [mode], { priority: true, tag: 'mode' });
+    if (typeof triggerModeLed === 'function') {
+      triggerModeLed(mode === 0x13 ? 'turbo' : mode);
+    }
+    pollSoon('B1');
+    if (mode === 0x13) {
+      setTimeout(() => {
+        if (state.lastB1Raw) state.turboSnapAfter = state.lastB1Raw.slice();
+        renderB1Table();
+      }, 1100);
+    }
+  } catch (e) {
+    toast(e?.message || 'TX error');
+  }
+};
+
+window.toggleTurbo = function () {
+  haptic();
+  if (!requireConn()) return;
+  const eff = getEffectiveState();
+  if (eff.pwr && eff.mode === 0x13) reqMode(0x14);
+  else reqMode(0x13);
+};
+
+window.reqLevel = async function (targetLvl, opts = {}) {
+  if (!requireConn()) return;
+  cancelSoftStop();
+  const lvl = clamp(targetLvl, 0, 100);
+  const a = state.actual;
+
+  if (lvl === 0) {
+    if (a.pwr === true) await reqPower(false, { forceImmediate: true });
+    return;
+  }
+
+  const myRamp = ++levelRampToken;
+  const curApprox = a.mode === 0x15
+    ? clamp(a.level, 0, 100)
+    : (a.pwr ? (MODE_LABELS[a.mode]?.approxLvl ?? 50) : 0);
+  const diff = Math.abs(lvl - curApprox);
+
+  if (!opts.noRamp && diff > 35 && a.pwr) {
+    const mid = Math.round((curApprox + lvl) / 2);
+    setOptimistic({ pwr: true, mode: 0x15, level: lvl }, 3500);
+    renderFromTruth();
+    await enqueueCmd(0xB6, [mid], { priority: true, tag: 'lvl' }).catch(() => {});
+    await new Promise(r => setTimeout(r, 380));
+    if (myRamp !== levelRampToken) return;
+  } else {
+    setOptimistic({ pwr: true, mode: 0x15, level: lvl }, 2400);
+    renderFromTruth();
+  }
+
+  try {
+    if (!a.pwr) await enqueueCmd(0xB4, [1], { priority: true, tag: 'pwr' });
+    await enqueueCmd(0xB6, [lvl], { priority: true, tag: 'lvl' });
+    pollSoon('B1');
+  } catch (e) {
+    toast(e?.message || 'TX error');
+  }
+};
+
+window.nudgeLvl = function (delta) {
+  haptic();
+  if (!requireConn()) return;
+  cancelSoftStop();
+  const eff = getEffectiveState();
+  const base = eff.mode === 0x15
+    ? clamp(eff.level, 0, 100)
+    : (eff.pwr ? (MODE_LABELS[eff.mode]?.approxLvl ?? 50) : 0);
+  const next = clamp(base + delta, 0, 100);
+
+  levelNudgeBusy = true;
+  if ($('lvlSlider')) {
+    $('lvlSlider').value = String(next);
+    paintRangeRaf($('lvlSlider'));
+  }
+  if ($('lvlVal')) $('lvlVal').textContent = next + '%';
+
+  if (levelNudgeTimer) clearTimeout(levelNudgeTimer);
+  levelNudgeTimer = setTimeout(() => {
+    levelNudgeBusy = false;
+    levelNudgeTimer = null;
+  }, 900);
+
+  reqLevel(next, { noRamp: true });
+};
+
+// ================= OVERNIGHT GAME / AFK MODE =================
+
+window.toggleAfkMode = async function () {
+  haptic();
+  if (!requireConn()) return;
+
+  if (state.afkActive) {
+    state.afkActive = false;
+    renderAfkUi();
+    await reqMode(0x14);
+    toast(tr('Đã tắt AFK → chuyển chế độ AI', 'AFK Mode off → AI Mode'));
+    return;
+  }
+
+  state.afkActive = true;
+  cfg.alertEnabled = true;
+  cfg.looseCableWarn = true;
+  saveCfg(false);
+  renderAfkUi();
+
+  if (typeof stopLedShow === 'function') stopLedShow(false);
+  if (typeof disablePowerReactive === 'function') disablePowerReactive();
+  if ($('b0Slider')) $('b0Slider').value = '0';
+  if (typeof updLedUi === 'function') updLedUi();
+  if (typeof sendLed === 'function') sendLed(true);
+
+  await reqLevel(55, { noRamp: false });
+  toast(tr(
+    'Đã bật chế độ AFK: Tắt LED, chạy êm 55%, bật bảo vệ quá nhiệt & lỏng cáp',
+    'AFK Mode active: LED 0%, quiet 55%, safety guards ON'
+  ));
+};
+
+function renderAfkUi() {
+  const btn = $('btnAfkToggle');
+  const card = $('afkCard');
+  if (btn) {
+    btn.classList.toggle('on', state.afkActive);
+    btn.textContent = state.afkActive ? t('afkOn') : t('afkOff');
+  }
+  if (card) card.classList.toggle('afk-on', state.afkActive);
+}
+
+// ================= PRESETS =================
+
+function renderPresets() {
+  const box = $('presetGrid');
+  if (!box) return;
+  box.innerHTML = state.presets.map((p, idx) => `
+    <div class="preset-card">
+      <button type="button" class="preset-main" onclick="haptic();applyPreset(${idx})">
+        <b>${escapeHtml(p.name)}</b>
+        <small>${p.mode === 0x15 ? p.level + '%' : (MODE_LABELS[p.mode]?.short || 'Mode')} · LED ${p.ledB0}%</small>
+      </button>
+      <button type="button" class="preset-del" aria-label="Delete" onclick="haptic();deletePreset(${idx})">×</button>
+    </div>
+  `).join('');
+}
+
+function escapeHtml(s) {
+  return String(s || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+window.applyPreset = async function (idx) {
+  if (!requireConn()) return;
+  const p = state.presets[idx];
+  if (!p) return;
+
+  if (presetApplyTimer) { clearTimeout(presetApplyTimer); presetApplyTimer = null; }
+
+  if (p.mode === 0x15) await reqLevel(p.level);
+  else await reqMode(p.mode);
+
+  presetApplyTimer = setTimeout(() => {
+    presetApplyTimer = null;
+    if (typeof stopLedShow === 'function') stopLedShow(false);
+    if ($('b0Slider')) $('b0Slider').value = String(clamp(p.ledB0 ?? 100, 0, 100));
+    state.ledUi.id = clamp(p.ledId ?? 6, 0, 7);
+    if (Array.isArray(p.rgb) && p.rgb.length === 3) state.ledUi.rgb = p.rgb.slice();
+    state.ledUi.lastInteract = Date.now();
+    if (typeof updColorUi === 'function') updColorUi();
+    if (typeof updLedUi === 'function') updLedUi();
+    if (typeof sendLed === 'function') sendLed(true);
+    saveCfg(false);
+  }, 260);
+
+  toast(tr('Đã áp dụng: ', 'Applied: ') + p.name);
+};
+
+window.openPresetModal = function () {
+  if ($('inpPresetName')) $('inpPresetName').value = '';
+  if ($('presetModal')) $('presetModal').classList.add('open');
+};
+
+window.closePresetModal = function () {
+  if ($('presetModal')) $('presetModal').classList.remove('open');
+};
+
+window.saveCurrentAsPreset = function () {
+  const name = String($('inpPresetName')?.value || '').trim();
+  if (!name) {
+    toast(tr('Hãy nhập tên cấu hình', 'Enter a preset name'));
+    return;
+  }
+  const eff = getEffectiveState();
+  state.presets.push({
+    id: 'p_' + Date.now(),
+    name,
+    mode: eff.hasB1 ? eff.mode : 0x14,
+    level: eff.hasB1 ? clamp(eff.level, 0, 100) : 60,
+    ledB0: clamp($('b0Slider')?.value ?? 100, 0, 100),
+    ledId: clamp(state.ledUi.id ?? 6, 0, 7),
+    rgb: (state.ledUi.rgb || [0, 210, 255]).slice()
+  });
+  savePresets();
+  renderPresets();
+  closePresetModal();
+  toast(tr('Đã lưu cấu hình mới', 'Preset saved'));
+};
+
+window.deletePreset = function (idx) {
+  if (state.presets.length <= 1) return;
+  state.presets.splice(idx, 1);
+  savePresets();
+  renderPresets();
+};
+
+// ================= SLEEP TIMER + NATIVE HANDOFF =================
+
+let timerLoopId = null;
+
+function persistTimer() {
+  try {
+    if (state.timer.endAt > 0) {
+      localStorage.setItem(TIMER_KEY, JSON.stringify({ endAt: state.timer.endAt }));
+    } else {
+      localStorage.removeItem(TIMER_KEY);
+    }
+  } catch (_) {}
+}
+
+window.openTimerSheet = function () {
+  refreshBatteryOptUi();
+  if ($('timerSheet')) $('timerSheet').classList.add('open');
+};
+
+window.closeTimerSheet = function () {
+  if ($('timerSheet')) $('timerSheet').classList.remove('open');
+};
+
+window.setSleepTimerMin = async function (mins) {
+  haptic();
+  const m = clamp(mins, 1, 720);
+  const endAt = Date.now() + m * 60000;
+  state.timer = { endAt, fired: false, confirmed: false, lastRetryAt: 0 };
+  persistTimer();
+
+  const native = typeof getNativePlugin === 'function' ? getNativePlugin() : null;
+  if (native?.scheduleTimer) {
+    try {
+      await native.scheduleTimer({ fireAtMs: endAt, softStop: cfg.softStop !== false });
+    } catch (_) {}
+  }
+
+  startTimerLoop();
+  updTimerUi();
+  closeTimerSheet();
+  toast(tr('Đã hẹn tắt sau ', 'Sleep timer: ') + m + tr(' phút', ' min'));
+};
+
+window.setSleepTimerCustom = function () {
+  const raw = $('tCustomMin')?.value;
+  const mins = clamp(raw, 1, 720);
+  if (!raw || mins < 1) {
+    toast(tr('Nhập số phút hợp lệ (1–720)', 'Enter minutes (1–720)'));
+    return;
+  }
+  setSleepTimerMin(mins);
+};
+
+async function nativeCancelSleepTimer() {
+  const native = typeof getNativePlugin === 'function' ? getNativePlugin() : null;
+  if (native?.cancelTimer) {
+    try { await native.cancelTimer(); } catch (_) {}
+  }
+}
+
+window.cancelSleepTimer = async function () {
+  haptic();
+  stopTimerLoop();
+  cancelSoftStop();
+  state.timer = { endAt: 0, fired: false, confirmed: false, lastRetryAt: 0 };
+  persistTimer();
+  await nativeCancelSleepTimer();
+  updTimerUi();
+};
+
+function startTimerLoop() {
+  stopTimerLoop();
+  timerLoopId = setInterval(onTimerTick, 1000);
+}
+
+function stopTimerLoop() {
+  if (timerLoopId) { clearInterval(timerLoopId); timerLoopId = null; }
+}
+
+function onTimerTick() {
+  const tm = state.timer;
+  if (!tm.endAt) { stopTimerLoop(); updTimerUi(); return; }
+
+  const rem = tm.endAt - Date.now();
+  if (rem > 0) {
+    updTimerUi();
+    return;
+  }
+
+  if (!tm.fired) {
+    tm.fired = true;
+    tm.lastRetryAt = Date.now();
+    if (state.connected || state.demo) {
+      if (cfg.softStop && state.actual.pwr) startSoftStop(true);
+      else reqPower(false, { forceImmediate: true, fromTimer: true });
+    }
+    updTimerUi();
+    return;
+  }
+
+  if (state.actual.hasB1 && !state.actual.pwr) {
+    onNativeTimerConfirmed();
+    return;
+  }
+
+  const now = Date.now();
+  if (!softStopRunning && (state.connected || state.demo) && now - tm.lastRetryAt >= 6000) {
+    tm.lastRetryAt = now;
+    enqueueCmd(0xB4, [0], { priority: true, tag: 'timerOff' }).then(() => pollSoon('B1')).catch(() => {});
+  }
+
+  if (now - tm.endAt > 35000) {
+    stopTimerLoop();
+    state.timer.endAt = 0;
+    persistTimer();
+    updTimerUi();
+  }
+}
+
+function onNativeTimerAlarm() {
+  state.timer.fired = true;
+  if (!state.timer.endAt) state.timer.endAt = Date.now();
+  startTimerLoop();
+  onTimerTick();
+}
+
+function onNativeTimerConfirmed() {
+  stopTimerLoop();
+  state.timer = { endAt: 0, fired: false, confirmed: true, lastRetryAt: 0 };
+  persistTimer();
+  updTimerUi();
+  logMsg(t('logTimerNativeConfirmed'), 'ok');
+  toast(tr('Hết giờ hẹn — Sò đã tắt an toàn', 'Sleep timer finished — Cooler OFF'));
+}
+
+async function restoreSleepTimer() {
+  let nf = null;
+  const native = typeof getNativePlugin === 'function' ? getNativePlugin() : null;
+  if (native?.getTimerStatus) {
+    try { nf = await native.getTimerStatus(); } catch (_) {}
+  }
+
+  if (nf?.confirmed) {
+    logMsg(t('logTimerNativeConfirmed'), 'ok');
+    state.timer = { endAt: 0, fired: false, confirmed: true, lastRetryAt: 0 };
+    persistTimer();
+    updTimerUi();
+    return;
+  }
+  if (nf?.fired) {
+    state.timer = { endAt: Date.now(), fired: true, confirmed: false, lastRetryAt: 0 };
+    startTimerLoop();
+    onTimerTick();
+    updTimerUi();
+    return;
+  }
+
+  const raw = localStorage.getItem(TIMER_KEY);
+  if (!raw) {
+    if (nf?.fireAtMs && nf.fireAtMs > Date.now()) {
+      state.timer = { endAt: nf.fireAtMs, fired: false, confirmed: false, lastRetryAt: 0 };
+      persistTimer();
+      startTimerLoop();
+    }
+    updTimerUi();
+    return;
+  }
+
+  try {
+    const parsed = JSON.parse(raw);
+    if (parsed?.endAt > Date.now()) {
+      state.timer = { endAt: parsed.endAt, fired: false, confirmed: false, lastRetryAt: 0 };
+      startTimerLoop();
+    } else {
+      localStorage.removeItem(TIMER_KEY);
+    }
+  } catch (_) {}
+  updTimerUi();
+}
+
+function updTimerUi() {
+  const badge = $('timerBadge');
+  const btnCancel = $('btnCancelTimer');
+  if (!state.timer.endAt) {
+    if (badge) badge.textContent = t('timerOff');
+    if (btnCancel) btnCancel.style.display = 'none';
+    return;
+  }
+  const remSec = Math.max(0, Math.ceil((state.timer.endAt - Date.now()) / 1000));
+  const mm = String(Math.floor(remSec / 60)).padStart(2, '0');
+  const ss = String(remSec % 60).padStart(2, '0');
+  if (badge) badge.textContent = state.timer.fired ? t('softStopActive') : `${t('timerRemaining')} ${mm}:${ss}`;
+  if (btnCancel) btnCancel.style.display = '';
+}
+
+// ================= CHARGER ANALYZER (USB-PD 5/9/12/15/20V) =================
+
+function detectPdRail(volt) {
+  if (!Number.isFinite(volt) || volt < 3.5) return null;
+  let best = PD_RAILS[0], bestDist = Infinity;
+  for (const r of PD_RAILS) {
+    const d = Math.abs(volt - r);
+    if (d < bestDist) { bestDist = d; best = r; }
+  }
+  return best;
+}
+
+function onChargerSample(volt, pwrW, pwr) {
+  if (!Number.isFinite(volt) || volt < 3.5) return;
+  const rail = detectPdRail(volt);
+  const ch = state.charger;
+  ch.lastVolt = volt;
+
+  if (rail !== null) {
+    ch.currentRail = rail;
+    if (!ch.rails[rail]) {
+      ch.rails[rail] = { nominal: rail, maxIdleV: volt, minLoadV: volt, maxW: pwrW || 0, samples: 0 };
+    }
+    const bucket = ch.rails[rail];
+    bucket.samples++;
+    if (!pwr || pwrW <= 5) {
+      if (volt > bucket.maxIdleV) bucket.maxIdleV = volt;
+    } else {
+      if (volt > bucket.maxIdleV && bucket.samples < 4) bucket.maxIdleV = volt;
+      if (volt < bucket.minLoadV) bucket.minLoadV = volt;
+      if (pwrW > bucket.maxW) bucket.maxW = pwrW;
+    }
+
+    const refV = Math.max(bucket.maxIdleV, rail);
+    const sag = Math.max(0, +(refV - volt).toFixed(2));
+    ch.sagV = sag;
+
+    if (pwrW >= 15) {
+      if (sag <= 0.35) ch.grade = 'A+';
+      else if (sag <= 0.65) ch.grade = 'A';
+      else if (sag <= 1.0) ch.grade = 'B';
+      else ch.grade = 'C';
+    } else if (ch.grade === '--') {
+      ch.grade = 'OK';
+    }
+  }
+
+  if (pwr && (pwrW ?? 0) <= 2) ch.looseTicks++;
+  else ch.looseTicks = 0;
+
+  renderChargerUi();
+}
+
+function renderChargerUi() {
+  const ch = state.charger;
+  if ($('chRailVal')) $('chRailVal').textContent = ch.currentRail ? (ch.currentRail + 'V PD') : '--';
+  if ($('chSagVal')) $('chSagVal').textContent = ch.currentRail ? ('-' + ch.sagV.toFixed(2) + ' V') : '--';
+  if ($('chGradeVal')) {
+    $('chGradeVal').textContent = ch.grade;
+    $('chGradeVal').className = 'grade-pill grade-' + String(ch.grade).replace('+', 'p').toLowerCase();
+  }
+
+  const list = $('chRailList');
+  if (!list) return;
+  const keys = Object.keys(ch.rails).map(Number).sort((a, b) => a - b);
+  if (!keys.length) {
+    list.textContent = tr('Đang chờ dữ liệu điện áp củ sạc...', 'Waiting for voltage samples...');
+    return;
+  }
+  list.innerHTML = keys.map(k => {
+    const b = ch.rails[k];
+    const dV = Math.max(0, +(Math.max(b.maxIdleV, k) - b.minLoadV).toFixed(2));
+    return `<div class="rail-row">
+      <b>${k}V PD</b>
+      <span>${b.minLoadV.toFixed(1)}V – ${b.maxIdleV.toFixed(1)}V</span>
+      <span>ΔV ${dV.toFixed(2)}V · Max ${b.maxW}W</span>
+    </div>`;
+  }).join('');
+}
+
+window.resetChargerAnalyzer = function () {
+  haptic();
+  state.charger = { rails: {}, currentRail: null, lastVolt: 0, sagV: 0, grade: '--', looseTicks: 0 };
+  renderChargerUi();
+};
+
+// ================= SAFETY GUARD (4 LAYERS — OVERHEAT INDEPENDENT!) =================
+
+function onSafetyTick(a) {
+  if (!a?.hasB1) return;
+  const al = state.alerts;
+
+  // 1. Quá nhiệt: kiểm tra ĐỘC LẬP với pwrW >= 20W ngay từ tick đầu tiên
+  const isOverheat = a.temp !== null && a.temp > cfg.overheatC;
+  al.overheat = isOverheat;
+
+  if (isOverheat && cfg.alertEnabled && a.pwr) {
+    const now = Date.now();
+    if (now - al.lastOverheatCutAt > 8000) {
+      al.lastOverheatCutAt = now;
+      logMsg(`SAFETY OVERHEAT (${a.temp}°C > ${cfg.overheatC}°C) -> Emergency OFF`, 'err');
+      reqPower(false, { forceImmediate: true });
+      haptic(80);
+    }
+  }
+
+  // 2. Cảnh báo đóng băng
+  al.ice = cfg.alertEnabled && a.pwr && a.temp !== null && a.temp <= cfg.iceWarnC;
+
+  // 3. Cảnh báo lỏng cáp (bật nguồn nhưng công suất <= 2W liên tiếp)
+  al.looseCable = cfg.alertEnabled && cfg.looseCableWarn && state.charger.looseTicks >= 4;
+
+  // 4. Cảnh báo sụt áp củ sạc dưới tải >= 15W
+  al.voltSag = cfg.alertEnabled && a.pwr && a.pwrW >= 15 && state.charger.sagV >= cfg.sagWarnV;
+
+  if (!al.ice && !al.looseCable && !al.voltSag) {
+    al.ackNonCritical = false;
+  }
+
+  renderSafetyUi();
+}
+
+window.ackAlert = function () {
+  haptic();
+  if (state.alerts.overheat) {
+    toast(t('alertOverheatLock'), 3200);
+    return;
+  }
+  state.alerts.ackNonCritical = true;
+  renderSafetyUi();
+};
+
+function renderSafetyUi() {
+  const banner = $('alertBanner');
+  const txt = $('alertText');
+  const btn = $('btnAckAlert');
+  const al = state.alerts;
+
+  const badge = $('alertCardState');
+  if (badge) {
+    badge.textContent = cfg.alertEnabled ? tr('Đang bật 4 lớp', '4 Layers ON') : tr('Đang tắt', 'Paused');
+    badge.className = 'pill ' + (cfg.alertEnabled ? 'ok' : 'muted');
+  }
+
+  const msgs = [];
+  if (al.overheat) {
+    msgs.push(tr(
+      `🔥 QUÁ NHIỆT ${state.actual.temp}°C (> ${cfg.overheatC}°C)! Đã tự ngắt sò.`,
+      `🔥 OVERHEAT ${state.actual.temp}°C (> ${cfg.overheatC}°C)! Cooler auto-cut.`
+    ));
+  }
+  if (!al.ackNonCritical) {
+    if (al.looseCable) {
+      msgs.push(tr('🔌 Nghi lỏng cáp! Sò đang bật nhưng công suất ≤ 2W.', '🔌 Loose cable? Cooler ON but drawing ≤ 2W.'));
+    }
+    if (al.voltSag) {
+      msgs.push(tr(
+        `⚡ Sụt áp mạnh -${state.charger.sagV.toFixed(2)}V — nên đổi củ sạc/cáp PD tốt hơn.`,
+        `⚡ Voltage sag -${state.charger.sagV.toFixed(2)}V — try better PD charger/cable.`
+      ));
+    }
+    if (al.ice) {
+      msgs.push(tr(`❄ Nhiệt độ đóng băng (${state.actual.temp}°C)`, `❄ Frost zone (${state.actual.temp}°C)`));
+    }
+  }
+
+  if (!banner) return;
+  if (!msgs.length) {
+    banner.classList.remove('show', 'critical');
+    return;
+  }
+  banner.classList.add('show');
+  banner.classList.toggle('critical', al.overheat);
+  if (txt) txt.textContent = msgs.join(' · ');
+  if (btn) btn.style.display = al.overheat ? 'none' : '';
+}
+
+// ================= SESSION METRICS & CHART (WITH 0°C LINE & TOOLTIP) =================
+
+function resetSessionStats() {
+  state.stats = {
+    txCount: 0, rxCount: 0, badCs: 0, badLen: 0, badOther: 0,
+    lastRttMs: 0, rttAvgMs: 0,
+    minTemp: null, maxTemp: null, maxW: 0,
+    avgWAcc: 0, avgWSamples: 0, activeSec: 0, lastTickTs: 0, whTotal: 0
+  };
+  state.chartPts = [];
+  state.csvRows = [];
+  renderStatsUi();
+  drawChart();
+}
+
+function updateSessionMetrics(a) {
+  const st = state.stats;
+  const now = a.ts || Date.now();
+
+  if (a.temp !== null) {
+    if (st.minTemp === null || a.temp < st.minTemp) st.minTemp = a.temp;
+    if (st.maxTemp === null || a.temp > st.maxTemp) st.maxTemp = a.temp;
+  }
+  if ((a.pwrW ?? 0) > st.maxW) st.maxW = a.pwrW;
+
+  if (a.pwr) {
+    st.avgWAcc += (a.pwrW || 0);
+    st.avgWSamples++;
+    if (st.lastTickTs > 0) {
+      const dt = Math.min(10, Math.max(0, (now - st.lastTickTs) / 1000));
+      st.activeSec += dt;
+      st.whTotal += ((a.pwrW || 0) * dt) / 3600;
+    }
+  }
+  st.lastTickTs = now;
+
+  state.chartPts.push({ ts: now, temp: a.temp, w: a.pwrW || 0, v: a.volt || 0 });
+  if (state.chartPts.length > 240) state.chartPts.shift();
+
+  renderStatsUi();
+  if (state.tab === 'stats' && !document.hidden) drawChart();
+}
+
+function renderStatsUi() {
+  const st = state.stats;
+  if ($('stMinT')) $('stMinT').textContent = st.minTemp !== null ? st.minTemp.toFixed(1) + '°C' : '--';
+  if ($('stMaxT')) $('stMaxT').textContent = st.maxTemp !== null ? st.maxTemp.toFixed(1) + '°C' : '--';
+  if ($('stMaxW')) $('stMaxW').textContent = st.maxW + ' W';
+  if ($('stAvgW')) $('stAvgW').textContent = st.avgWSamples ? (st.avgWAcc / st.avgWSamples).toFixed(1) + ' W' : '--';
+  const m = Math.floor(st.activeSec / 60);
+  const s = Math.floor(st.activeSec % 60);
+  if ($('stDur')) $('stDur').textContent = `${m}m ${String(s).padStart(2, '0')}s`;
+  if ($('stWh')) $('stWh').textContent = st.whTotal.toFixed(2) + ' Wh';
+}
+
+let chartHoverIdx = -1;
+
+function drawChart() {
+  const cv = $('statsChart');
+  if (!cv) return;
+  const rect = cv.getBoundingClientRect();
+  if (!rect.width) return;
+
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const W = Math.round(rect.width * dpr);
+  const H = Math.round(180 * dpr);
+  if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+
+  const ctx = cv.getContext('2d');
+  if (!ctx) return;
+  ctx.clearRect(0, 0, W, H);
+
+  const pts = state.chartPts;
+  const padL = 34 * dpr, padR = 12 * dpr, padT = 14 * dpr, padB = 22 * dpr;
+  const pw = W - padL - padR;
+  const ph = H - padT - padB;
+
+  if (pts.length < 2) {
+    ctx.fillStyle = 'rgba(148,163,184,0.75)';
+    ctx.font = `${12 * dpr}px system-ui`;
+    ctx.fillText(tr('Đang thu thập dữ liệu biểu đồ...', 'Collecting telemetry...'), padL, H / 2);
+    return;
+  }
+
+  const validTemps = pts.map(p => p.temp).filter(v => v !== null && Number.isFinite(v));
+  const minT = validTemps.length ? Math.min(0, Math.floor(Math.min(...validTemps) - 2)) : -5;
+  const maxT = validTemps.length ? Math.max(30, Math.ceil(Math.max(...validTemps) + 2)) : 35;
+  const spanT = Math.max(10, maxT - minT);
+
+  const xOf = i => padL + (i / (pts.length - 1)) * pw;
+  const yTemp = temp => padT + (1 - (temp - minT) / spanT) * ph;
+  const yWatt = w => padT + (1 - Math.min(45, Math.max(0, w)) / 45) * ph;
+
+  if (minT <= 0 && maxT >= 0) {
+    const y0 = yTemp(0);
+    ctx.save();
+    ctx.setLineDash([4 * dpr, 4 * dpr]);
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.55)';
+    ctx.lineWidth = 1 * dpr;
+    ctx.beginPath();
+    ctx.moveTo(padL, y0);
+    ctx.lineTo(W - padR, y0);
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(56, 189, 248, 0.85)';
+    ctx.font = `${10 * dpr}px system-ui`;
+    ctx.fillText('0°C', 4 * dpr, y0 + 3 * dpr);
+    ctx.restore();
+  }
+
+  ctx.fillStyle = 'rgba(148,163,184,0.85)';
+  ctx.font = `${10 * dpr}px system-ui`;
+  ctx.fillText(maxT + '°', 4 * dpr, padT + 6 * dpr);
+  ctx.fillText(minT + '°', 4 * dpr, H - padB);
+
+  ctx.beginPath();
+  pts.forEach((p, i) => {
+    const x = xOf(i), y = yWatt(p.w);
+    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  });
+  ctx.strokeStyle = 'rgba(251, 146, 60, 0.85)';
+  ctx.lineWidth = 1.6 * dpr;
+  ctx.stroke();
+
+  ctx.beginPath();
+  let started = false;
+  pts.forEach((p, i) => {
+    if (p.temp === null || !Number.isFinite(p.temp)) { started = false; return; }
+    const x = xOf(i), y = yTemp(p.temp);
+    if (!started) { ctx.moveTo(x, y); started = true; } else ctx.lineTo(x, y);
+  });
+  ctx.strokeStyle = '#38bdf8';
+  ctx.lineWidth = 2.2 * dpr;
+  ctx.stroke();
+
+  if (chartHoverIdx >= 0 && chartHoverIdx < pts.length) {
+    const pt = pts[chartHoverIdx];
+    const x = xOf(chartHoverIdx);
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255,255,255,0.4)';
+    ctx.lineWidth = 1 * dpr;
+    ctx.beginPath(); ctx.moveTo(x, padT); ctx.lineTo(x, H - padB); ctx.stroke();
+    const tip = `${pt.temp !== null ? pt.temp.toFixed(1) + '°C' : '--'} · ${pt.w}W · ${pt.v.toFixed(1)}V`;
+    if ($('chartTip')) $('chartTip').textContent = tip;
+    ctx.restore();
+  }
+}
+
+function initChartPointer() {
+  const cv = $('statsChart');
+  if (!cv || cv.dataset.bound) return;
+  cv.dataset.bound = '1';
+  const onMove = e => {
+    if (state.chartPts.length < 2) return;
+    const rc = cv.getBoundingClientRect();
+    const p = Math.max(0, Math.min(1, (e.clientX - rc.left) / Math.max(1, rc.width)));
+    chartHoverIdx = Math.round(p * (state.chartPts.length - 1));
+    drawChart();
+  };
+  cv.addEventListener('pointerdown', onMove);
+  cv.addEventListener('pointermove', onMove);
+  cv.addEventListener('pointerleave', () => { chartHoverIdx = -1; drawChart(); });
+}
+
+// ================= CSV EXPORT (NATIVE SHARE + FALLBACK) =================
+
+function buildCsvText() {
+  const header = 'timestamp,pwr,mode,tempC,level,volt,watts,flag0,flag1';
+  const rows = state.csvRows.map(r => r.join(','));
+  return [header, ...rows].join('\n');
+}
+
+window.exportCsvFile = async function () {
+  haptic();
+  if (!state.csvRows.length) { toast(t('csvEmpty')); return; }
+  const csv = buildCsvText();
+  const fname = 'kiri-th28-' + new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-') + '.csv';
+
+  const native = typeof getNativePlugin === 'function' ? getNativePlugin() : null;
+  if (native?.shareCsv) {
+    try {
+      await native.shareCsv({ filename: fname, content: csv });
+      toast(t('csvExported'));
+      return;
+    } catch (e) {
+      logMsg('shareCsv err: ' + (e?.message || e), 'warn');
+    }
+  }
+
+  try {
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = fname;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    toast(t('csvExported'));
+  } catch (_) {
+    window.copyCsvText();
+  }
+};
+
+window.copyCsvText = function () {
+  haptic();
+  if (!state.csvRows.length) { toast(t('csvEmpty')); return; }
+  const csv = buildCsvText();
+  if (navigator.clipboard?.writeText) {
+    navigator.clipboard.writeText(csv).then(() => toast(t('csvCopied'))).catch(() => toast('Clipboard error'));
+  }
+};
+
+// ================= HIDDEN DEVELOPER MODE + CRASH LOG =================
+
+let verTapCount = 0;
+let verTapTimer = null;
+
+window.onVersionTap = function () {
+  verTapCount++;
+  if (verTapTimer) clearTimeout(verTapTimer);
+  verTapTimer = setTimeout(() => { verTapCount = 0; }, 1600);
+  if (verTapCount >= 5) {
+    verTapCount = 0;
+    state.devMode = !state.devMode;
+    try { localStorage.setItem(DEV_MODE_KEY, state.devMode ? '1' : '0'); } catch (_) {}
+    applyDevModeUi();
+    toast(state.devMode ? t('devUnlocked') : t('devLocked'));
+    if (state.devMode) refreshJavaCrashLog();
+  }
+};
+
+function applyDevModeUi() {
+  const panel = $('devModePanel');
+  if (panel) panel.style.display = state.devMode ? '' : 'none';
+  if (state.devMode) {
+    updDevStatsUi();
+    renderB1Table();
+    refreshJavaCrashLog();
+  }
+}
+
+function updDevStatsUi() {
+  if (!state.devMode) return;
+  const st = state.stats;
+  if ($('devTxRx')) $('devTxRx').textContent = `TX ${st.txCount} · RX ${st.rxCount}`;
+  if ($('devErrs')) $('devErrs').textContent = `CS ${st.badCs} · Len ${st.badLen} · Oth ${st.badOther}`;
+  if ($('devRtt')) $('devRtt').textContent = st.rttAvgMs ? `${st.lastRttMs}ms (avg ${st.rttAvgMs}ms)` : '--';
+}
+
+function renderB1Table() {
+  const body = $('b1TableBody');
+  if (!body || !state.devMode) return;
+  const cur = state.lastB1Raw;
+  if (!Array.isArray(cur) || cur.length !== 22) {
+    body.innerHTML = '<tr><td colspan="4">--</td></tr>';
+    return;
+  }
+  const prev = state.prevB1Raw || [];
+  const names = [
+    '00 HDR', '01 CMD', '02 ID0', '03 ID1', '04 ID2', '05 ID3', '06 ID4', '07 ID5',
+    '08 LEN', '09 VER', '10 SEQ', '11 TS_H', '12 TS_L', '13 FLG0', '14 PWR', '15 MODE',
+    '16 TEMP', '17 LVL', '18 VOLT', '19 FLG1', '20 WATT', '21 CS'
+  ];
+  body.innerHTML = cur.map((b, i) => {
+    const chg = prev.length === 22 && prev[i] !== b;
+    const tDiff = (state.turboSnapBefore && state.turboSnapAfter && state.turboSnapBefore[i] !== state.turboSnapAfter[i])
+      ? `${state.turboSnapBefore[i].toString(16).toUpperCase().padStart(2, '0')}→${state.turboSnapAfter[i].toString(16).toUpperCase().padStart(2, '0')}`
+      : '';
+    return `<tr class="${chg ? 'chg' : ''}">
+      <td>${names[i]}</td>
+      <td class="mono">${b.toString(16).toUpperCase().padStart(2, '0')}</td>
+      <td>${b}</td>
+      <td class="mono">${tDiff}</td>
+    </tr>`;
+  }).join('');
+
+  if ($('b9RawHex')) {
+    $('b9RawHex').textContent = Array.isArray(state.lastB9Raw)
+      ? state.lastB9Raw.map(v => v.toString(16).toUpperCase().padStart(2, '0')).join(' ')
+      : '--';
+  }
+}
+
+window.manualPollPair = function () {
+  haptic();
+  if (!requireConn()) return;
+  pollSoon('both');
+};
+
+window.sendCustomHex = async function () {
+  haptic();
+  if (!requireConn()) return;
+  const raw = String($('inpCustomHex')?.value || '').trim();
+  if (!raw) return;
+  const tokens = raw.split(/[\s,]+/).filter(Boolean);
+  if (!tokens.length || !tokens.every(tok => /^[0-9a-fA-F]{2}$/.test(tok))) {
+    toast(tr('Chuỗi Hex sai (nhập các byte 00–FF cách nhau bằng dấu cách)', 'Invalid hex bytes (use 00–FF separated by spaces)'));
+    return;
+  }
+  const bytes = Uint8Array.from(tokens.map(tok => parseInt(tok, 16)));
+  try {
+    if (bytes[0] === 0x6A) {
+      await sendRawPacket(bytes, { priority: true });
+    } else {
+      await enqueueCmd(bytes[0], Array.from(bytes.slice(1)), { priority: true });
+    }
+    toast('TX OK');
+  } catch (e) {
+    toast('TX err: ' + (e?.message || e));
+  }
+};
+
+async function refreshJavaCrashLog() {
+  const box = $('crashLogBox');
+  if (!box) return;
+  const native = typeof getNativePlugin === 'function' ? getNativePlugin() : null;
+  if (!native?.getCrashLog) {
+    box.textContent = tr('(Chạy trên trình duyệt — không có Java Crash Log)', '(No Java bridge — running in browser)');
+    return;
+  }
+  try {
+    const res = await native.getCrashLog();
+    const txt = String(res?.log || '').trim();
+    box.textContent = txt || tr('Không có lỗi Crash Java nào được ghi nhận.', 'No Java crash recorded.');
+  } catch (e) {
+    box.textContent = 'getCrashLog err: ' + (e?.message || e);
+  }
+}
+
+window.copyJavaCrashLog = function () {
+  haptic();
+  const txt = $('crashLogBox')?.textContent || '';
+  if (!txt) return;
+  if (navigator.clipboard?.writeText) {
+    navigator.clipboard.writeText(txt).then(() => toast(tr('Đã sao chép Crash Log', 'Crash log copied'))).catch(() => {});
+  }
+};
+
+window.clearJavaCrashLog = async function () {
+  haptic();
+  const native = typeof getNativePlugin === 'function' ? getNativePlugin() : null;
+  if (native?.clearCrashLog) {
+    try { await native.clearCrashLog(); } catch (_) {}
+  }
+  refreshJavaCrashLog();
+};
+
+// ================= GITHUB UPDATE CHECK (HIGHEST SEMVER STABLE) =================
+
+window.checkUpdates = async function () {
+  haptic();
+  const btn = $('btnCheckUpd');
+  const st = $('updStatus');
+  if (btn) { btn.disabled = true; btn.textContent = t('updChecking'); }
+
+  try {
+    const res = await fetch(`https://api.github.com/repos/${GITHUB_REPO}/releases`, { cache: 'no-store' });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const list = await res.json();
+    const stables = (Array.isArray(list) ? list : []).filter(r => !r.draft && !r.prerelease && r.tag_name);
+    stables.sort((a, b) => {
+      if (isNewerVersion(a.tag_name, b.tag_name)) return -1;
+      if (isNewerVersion(b.tag_name, a.tag_name)) return 1;
+      return 0;
+    });
+    const best = stables[0];
+    if (best && isNewerVersion(best.tag_name, APP_VERSION)) {
+      if (st) {
+        st.innerHTML = `${t('updAvail')}: <b>${escapeHtml(best.tag_name)}</b> · <a href="${escapeHtml(best.html_url)}" target="_blank" rel="noopener">GitHub Releases</a>`;
+      }
+    } else {
+      if (st) st.textContent = `${t('updLatest')} (v${APP_VERSION})`;
+    }
+  } catch (_) {
+    if (st) st.textContent = t('updErr');
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = t('updCheck'); }
+  }
+};
+
+// ================= LIFECYCLE & INIT =================
+
+function handleVisibilityChange() {
+  const hidden = document.hidden;
+  document.body.classList.toggle('app-paused', hidden);
+  if (typeof onLedShowVisibilityChange === 'function') onLedShowVisibilityChange(hidden);
+  if (!hidden) {
+    renderFromTruth();
+    if (state.connected) pollSoon('both');
+  }
+}
+
+function initLevelSlider() {
+  const sl = $('lvlSlider');
+  if (!sl || sl.dataset.bound) return;
+  sl.dataset.bound = '1';
+  sl.addEventListener('pointerdown', () => { levelDragging = true; });
+  sl.addEventListener('input', () => {
+    if ($('lvlVal')) $('lvlVal').textContent = sl.value + '%';
+    paintRangeRaf(sl);
+  });
+  const commit = () => {
+    levelDragging = false;
+    reqLevel(sl.value);
+  };
+  sl.addEventListener('change', commit);
+  sl.addEventListener('pointercancel', () => { levelDragging = false; });
+}
+
+async function initApp() {
+  loadCfg();
+  applyTheme();
+  syncSettingsInputsFromCfg();
+  applyI18n();
+  initLevelSlider();
+  initChartPointer();
+  applyDevModeUi();
+
+  if (typeof initLedUi === 'function') initLedUi();
+  if (typeof initBleBridge === 'function') await initBleBridge();
+  await restoreSleepTimer();
+  refreshBatteryOptUi();
+  renderFromTruth();
+
+  document.addEventListener('visibilitychange', handleVisibilityChange);
+  window.addEventListener('pagehide', () => {
+    document.body.classList.add('app-paused');
+    if (typeof onWebViewSuspend === 'function') onWebViewSuspend();
+  });
+  window.matchMedia?.('(prefers-color-scheme: dark)').addEventListener?.('change', () => {
+    if (cfg.theme === 'system') applyTheme();
+  });
+}
+
+document.addEventListener('DOMContentLoaded', initApp);
