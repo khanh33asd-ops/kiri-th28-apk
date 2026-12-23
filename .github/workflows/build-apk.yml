@@ -15,7 +15,6 @@ jobs:
     steps:
       - name: Tai ma nguon
         uses: actions/checkout@v4
-
       - name: Cai Node.js 20
         uses: actions/setup-node@v4
         with:
@@ -35,6 +34,7 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '21'
+
 
       - name: Cai dependencies theo package.json
         run: npm install
