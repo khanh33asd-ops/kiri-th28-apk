@@ -564,6 +564,13 @@ async function connectCapDeviceById(deviceId, name, timeout = 12000) {
   catch (_) { await ble.startNotifications({ deviceId: capDeviceId, service: svc, characteristic: ntf }, val => onRxBytes(toUint8Array(val))); }
   state.connected = true; rxBuf = []; reconnAttempts = 0;
   saveLastDevice(capDeviceId, name);
+     try {
+    const sub = cfg.lang === 'en'
+      ? `Connected: ${name || capDeviceId}`
+      : `Đang kết nối: ${name || capDeviceId}`;
+    window.KiriAndroid?.startKeepAlive?.('Kiri TH28 Pro Max', sub);
+  } catch (_) {}
+   
   setConnUiKey('connOk', 'on', true); log(`Kết nối Capacitor BLE OK: ${name || capDeviceId}`); startPoll(); if (state.timer.active || state.timer.pendingOff) onTimerTick();
 }
 async function connectCapacitorSystemDialog() {
@@ -596,7 +603,11 @@ async function connectWebBle() {
 function scheduleReconnect() {
   if (userDisconnected || !cfg.autoReconn || state.demo) return;
   const delays = [1500, 3000, 5000, 8000, 12000];
-  if (reconnAttempts >= delays.length) { setConnUiKey('connLost', 'err', false); return; }
+    if (reconnAttempts >= delays.length) {
+    try { window.KiriAndroid?.stopKeepAlive?.(); } catch (_) {}
+    setConnUiKey('connLost', 'err', false);
+    return;
+  }
   const wait = delays[reconnAttempts++];
   setConnUiKey('connReconn', 'warn', false, { a: reconnAttempts, b: delays.length });
   clearTimeout(reconnTimer);
@@ -625,6 +636,8 @@ async function disconnectBle() {
     else if (webDev?.gatt?.connected) webDev.gatt.disconnect();
   } catch (_) {}
   state.connected = false; wChar = null; nChar = null; txQueue.length = 0;
+     try { window.KiriAndroid?.stopKeepAlive?.(); } catch (_) {}
+
   setConnUiKey('connDisc', '', false); log(t('logBleDiscUser'));
 }
 window.onConnectClick = async () => {
@@ -649,3 +662,13 @@ window.onConnectClick = async () => {
     toast(t('toastConnOk'));
   } catch (e) { setConnUiKey('connErr', 'err', false); log(t('logConnErr', { msg: e.message || e })); toast(t('toastErr', { msg: e.message || e })); }
 };
+window.addEventListener('kiri-native-timer-fired', () => {
+  if (typeof onNativeTimerAlarm === 'function') {
+    onNativeTimerAlarm();
+    return;
+  }
+  if (state.connected || state.demo) {
+    enqueueCmd(0xB4, [0], { priority: true, coalesce: false }).catch(() => {});
+  }
+  if (typeof cancelSleepTimer === 'function') cancelSleepTimer(true);
+});
