@@ -32,6 +32,38 @@ const showSub = s => (cfg.lang === 'en' ? (s?.subEn || s?.sub) : s?.sub) || '';
 const isLedCustom = id => LED_CUSTOM.includes(id);
 
 const HYBRID_SHOWS = [
+     ,
+  {
+    id: 'sunset_glow',
+    name: 'Hoàng Hôn Rực',
+    en: 'Sunset Glow',
+    sub: '7,2s · Đỏ → Cam hổ phách → Vàng → Hồng',
+    subEn: '7.2s · Red → Amber → Gold → Rose fade',
+    accent: '#ff7a00',
+    handoff: { led: 6, b2: 74 },
+    steps: [
+      { kind: 'fade', dur: 1800, led: 6, b0From: 100, b0To: 100, b2: 74, from: [255, 25, 25], to: [255, 110, 0] },
+      { kind: 'fade', dur: 1800, led: 6, b0From: 100, b0To: 100, b2: 74, from: [255, 110, 0], to: [255, 195, 30] },
+      { kind: 'fade', dur: 1800, led: 6, b0From: 100, b0To: 100, b2: 74, from: [255, 195, 30], to: [255, 90, 165] },
+      { kind: 'fade', dur: 1800, led: 6, b0From: 100, b0To: 100, b2: 74, from: [255, 90, 165], to: [255, 25, 25] }
+    ]
+  },
+  {
+    id: 'cyber_pulse',
+    name: 'Cyber Băng Tím',
+    en: 'Cyber Pulse',
+    sub: '6,4s · Xanh băng ↔ Tím Neon ↔ Hồng dịu',
+    subEn: '6.4s · Ice Cyan ↔ Neon Purple ↔ Pink',
+    accent: '#38bdf8',
+    handoff: { led: 5, b2: 65 },
+    steps: [
+      { kind: 'fade', dur: 1600, led: 6, b0From: 95, b0To: 95, b2: 74, from: [0, 210, 255], to: [160, 40, 255] },
+      { kind: 'fade', dur: 1600, led: 6, b0From: 95, b0To: 95, b2: 74, from: [160, 40, 255], to: [255, 70, 175] },
+      { kind: 'fade', dur: 1600, led: 6, b0From: 95, b0To: 95, b2: 74, from: [255, 70, 175], to: [20, 90, 255] },
+      { kind: 'fade', dur: 1600, led: 6, b0From: 95, b0To: 95, b2: 74, from: [20, 90, 255], to: [0, 210, 255] }
+    ]
+  }
+
   {
     id: 'arc_surge',
     name: 'Lò Phản Ứng',
@@ -702,4 +734,139 @@ window.toggleLedPower = () => {
   else s.value = lastB0On || 100;
   state.ledUi.lastInteract = Date.now();
   sendLed(false);
+};
+const COLOR_PRESETS_10 = [
+  { name: 'Băng Cực',     en: 'Ice Cyan',    rgb: [0, 210, 255] },
+  { name: 'Xanh Cobalt',  en: 'Cobalt',      rgb: [20, 90, 255] },
+  { name: 'Tím Neon',     en: 'Neon Purple', rgb: [160, 40, 255] },
+  { name: 'Hồng Sakura',  en: 'Sakura',      rgb: [255, 70, 175] },
+  { name: 'Đỏ Turbo',     en: 'Turbo Red',   rgb: [255, 25, 25] },
+  { name: 'Cam Hổ Phách', en: 'Amber',       rgb: [255, 110, 0] },
+  { name: 'Vàng Ấm',      en: 'Warm Gold',   rgb: [255, 195, 30] },
+  { name: 'Xanh Ngọc',    en: 'Mint',        rgb: [0, 240, 140] },
+  { name: 'Lục Gaming',   en: 'Acid Green',  rgb: [80, 255, 0] },
+  { name: 'Trắng Lạnh',   en: 'Pure Frost',  rgb: [235, 245, 255] }
+];
+
+let powerReactiveOn = false, lastPowerRgb = null, lastPowerTxAt = 0;
+
+function disablePowerReactive() {
+  if (!powerReactiveOn) return;
+  powerReactiveOn = false;
+  lastPowerRgb = null;
+  updatePowerReactiveBtn();
+}
+
+function updatePowerReactiveBtn() {
+  const b = $('btnPowerReactive');
+  if (!b) return;
+  const lblOn = typeof t === 'function' ? t('ledPowerReactiveOn') : 'LED đổi màu theo công suất (W): ĐANG BẬT';
+  const lblOff = typeof t === 'function' ? t('ledPowerReactiveOff') : 'LED đổi màu theo công suất (W): TẮT';
+  b.textContent = powerReactiveOn ? lblOn : lblOff;
+  b.style.borderColor = powerReactiveOn ? 'var(--acc)' : 'var(--bd)';
+  b.style.background = powerReactiveOn ? 'var(--card-act)' : 'var(--card2)';
+  b.style.color = powerReactiveOn ? 'var(--acc-ink)' : 'var(--txt)';
+}
+
+function renderColorPresets10() {
+  const anchor = $('wheelArea');
+  if (!anchor) return;
+  const old = $('colorPresets10Bar');
+  if (old) old.remove();
+  const wrap = document.createElement('div');
+  wrap.id = 'colorPresets10Bar';
+  wrap.style.cssText = 'display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:10px;';
+  wrap.innerHTML = COLOR_PRESETS_10.map((p, idx) => `
+    <button type="button" onclick="haptic();window.applyPreset10(${idx})"
+      style="display:flex;flex-direction:column;align-items:center;gap:4px;padding:7px 3px;border-radius:11px;border:1px solid var(--bd);background:var(--card2);color:var(--txt2);font-size:.63rem;font-weight:600;cursor:pointer;">
+      <span style="width:18px;height:18px;border-radius:50%;background:rgb(${p.rgb.join(',')});border:1.5px solid rgba(255,255,255,.75);box-shadow:0 0 8px rgba(${p.rgb.join(',')},.55);"></span>
+      <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;">${escHtml(cfg.lang === 'en' ? p.en : p.name)}</span>
+    </button>
+  `).join('') + `
+    <button type="button" id="btnPowerReactive" onclick="haptic();window.togglePowerReactiveLed()"
+      style="grid-column:span 5;margin-top:2px;padding:9px;border-radius:11px;border:1px solid var(--bd);background:var(--card2);color:var(--txt);font-size:.73rem;font-weight:700;cursor:pointer;"></button>`;
+  anchor.insertAdjacentElement('afterend', wrap);
+  updatePowerReactiveBtn();
+
+  const wWrap = $('wheelWrap');
+  if (wWrap && !wWrap.dataset.prBound) {
+    wWrap.dataset.prBound = '1';
+    wWrap.addEventListener('pointerdown', () => disablePowerReactive());
+  }
+}
+
+window.applyPreset10 = idx => {
+  const p = COLOR_PRESETS_10[idx];
+  if (!p) return;
+  disablePowerReactive();
+  window.setRgbPreset(p.rgb);
+};
+
+window.togglePowerReactiveLed = () => {
+  if (!powerReactiveOn) {
+    if (clamp($('b0Slider')?.value ?? 100, 0, 100) <= 0) $('b0Slider').value = lastB0On || 100;
+    stopLedShow(true);
+    cancelModeLedSeq();
+    powerReactiveOn = true;
+    lastPowerRgb = null;
+    lastPowerTxAt = 0;
+    updatePowerReactiveBtn();
+    if (state.actual?.hasB1) onLedPowerWatts(state.actual.pwrW);
+  } else {
+    disablePowerReactive();
+  }
+};
+
+function onLedPowerWatts(watts) {
+  if (!powerReactiveOn || (!state.connected && !state.demo) || isLedShowActive()) return;
+  if (state.ledUi.dragging || ledSeqTimer) return;
+  const b0 = clamp($('b0Slider')?.value ?? 100, 0, 100);
+  if (b0 <= 0) return;
+  const now = Date.now();
+  if (now - lastPowerTxAt < 1500) return;
+  const w = Number(watts) || 0;
+  let rgb;
+  if (w <= 12) rgb = [0, 210, 255];
+  else if (w <= 22) rgb = lerpRgb([0, 210, 255], [0, 240, 140], (w - 12) / 10);
+  else if (w <= 30) rgb = lerpRgb([0, 240, 140], [255, 110, 0], (w - 22) / 8);
+  else rgb = lerpRgb([255, 110, 0], [255, 25, 25], Math.min(1, (w - 30) / 7));
+  if (lastPowerRgb) {
+    const delta = Math.abs(rgb[0] - lastPowerRgb[0]) + Math.abs(rgb[1] - lastPowerRgb[1]) + Math.abs(rgb[2] - lastPowerRgb[2]);
+    if (delta < 12) return;
+  }
+  lastPowerRgb = rgb.slice();
+  lastPowerTxAt = now;
+  state.ledUi.id = 6;
+  state.ledUi.rgb = rgb.slice();
+  state.ledUi.lastInteract = now;
+  updColorUi();
+  enqueueCmd(0xB7, buildLedPayload(b0, 6, 74, rgb), { priority: true, quiet: true, noYield: true }).catch(() => {});
+}
+
+const _origBuildLedButtons = buildLedButtons;
+buildLedButtons = function () {
+  _origBuildLedButtons();
+  renderColorPresets10();
+};
+
+const _origSelectLed = window.selectLed;
+window.selectLed = id => { disablePowerReactive(); return _origSelectLed(id); };
+
+const _origSetRgbPreset = window.setRgbPreset;
+window.setRgbPreset = rgb => { disablePowerReactive(); return _origSetRgbPreset(rgb); };
+
+const _origStartLedShow = window.startLedShow;
+window.startLedShow = id => { disablePowerReactive(); return _origStartLedShow(id); };
+
+const _origToggleLedPower = window.toggleLedPower;
+window.toggleLedPower = () => {
+  const res = _origToggleLedPower();
+  if (clamp($('b0Slider')?.value ?? 100, 0, 100) <= 0) disablePowerReactive();
+  return res;
+};
+
+const _origTriggerModeLed = triggerModeLed;
+triggerModeLed = function (kind) {
+  if (cfg.modeLedSync) disablePowerReactive();
+  return _origTriggerModeLed(kind);
 };
