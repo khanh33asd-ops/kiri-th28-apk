@@ -3,1616 +3,126 @@ name: Build Kiri TH28 APK
 on:
   push:
     branches: [ main ]
+    paths-ignore:
+      - 'README.md'
+      - '*.md'
   workflow_dispatch:
 
 permissions:
   contents: write
 
 jobs:
-  build:
+  sync-lockfile:
+    name: Dong bo package-lock.json
     runs-on: ubuntu-latest
-
+    outputs:
+      updated: ${{ steps.lock.outputs.updated }}
     steps:
       - name: Tai ma nguon
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
 
       - name: Cai Node.js 20
         uses: actions/setup-node@v4
         with:
           node-version: '20'
 
-      - name: Kiem tra cu phap JS
+      - name: Tao hoac cap nhat package-lock.json neu thieu/lech
+        id: lock
         run: |
-          ERR=0
-          for f in www/core.js www/ble.js www/led.js; do
-            echo "=== Checking $f ==="
-            node --check "$f" || ERR=1
-          done
-          exit $ERR
+          if [ ! -f package-lock.json ] || ! npm ci --dry-run >/dev/null 2>&1; then
+            echo "Dang sinh package-lock.json moi tren GitHub Actions..."
+            npm install --package-lock-only --no-audit --no-fund
+            if [ -n "$(git status --porcelain package-lock.json)" ]; then
+              git config user.name "github-actions[bot]"
+              git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+              git add package-lock.json
+              git commit -m "chore: auto-update package-lock.json [skip ci]"
+              git push
+              echo "updated=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          fi
+          echo "updated=false" >> "$GITHUB_OUTPUT"
 
-      - name: Cai Java 21
+  build:
+    name: Build & Sign Kiri TH28 Pro Max APK
+    needs: sync-lockfile
+    runs-on: ubuntu-latest
+    steps:
+      - name: Tai ma nguon moi nhat
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Cai Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Kiem tra cau truc file va cu phap JS
+        run: |
+          test -f www/index.html || { echo "THIEU www/index.html"; exit 1; }
+          test -f native-android/patch-android.mjs || { echo "THIEU native-android/patch-android.mjs"; exit 1; }
+          npm run check:js
+
+      - name: Chay kiem thu giao thuc (node --test)
+        run: npm test
+
+      - name: Cai Java 17 (Temurin)
         uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
-          java-version: '21'
+          java-version: '17'
+          cache: 'gradle'
 
-      - name: Cai dependencies theo package.json
-        run: npm install
+      - name: Cai dependencies co dinh (npm ci)
+        run: npm ci --no-audit --no-fund
 
-      - name: Tao project Android
-        run: |
-          npx cap add android
-          npx cap sync android
-
-      - name: Cap nhat versionCode va versionName
+      - name: Khoi tao & dong bo project Android
         id: ver
         env:
           RUN_NUM: ${{ github.run_number }}
         run: |
-          node -e '
-            const fs = require("fs");
-            let ver = "1.0.4";
-            for (const f of ["www/core.js", "www/index.html", "index.html"]) {
-              if (fs.existsSync(f)) {
-                const m = fs.readFileSync(f, "utf8").match(/APP_VERSION\s*=\s*["\x27]([^"\x27]+)["\x27]/);
-                if (m && m[1].trim()) { ver = m[1].trim(); break; }
-              }
-            }
-            const gPath = "android/app/build.gradle";
-            let g = fs.readFileSync(gPath, "utf8");
-            g = g.replace(/versionCode\s+\d+/, "versionCode " + process.env.RUN_NUM);
-            g = g.replace(/versionName\s+"[^"]*"/, "versionName \"" + ver + "\"");
-            fs.writeFileSync(gPath, g, "utf8");
-            fs.appendFileSync(process.env.GITHUB_OUTPUT, "version=" + ver + "\n");
-            console.log(g.split("\n").filter(l => /version(Code|Name)/.test(l)).join("\n"));
-          '
-
-      - name: Them quyen chay nen va Service vao AndroidManifest.xml
-        run: |
-          node -e '
-            const fs = require("fs");
-            const p = "android/app/src/main/AndroidManifest.xml";
-            let xml = fs.readFileSync(p, "utf8");
-            const tags = [
-              ["android.permission.BLUETOOTH", "<uses-permission android:name=\"android.permission.BLUETOOTH\" android:maxSdkVersion=\"30\" />"],
-              ["android.permission.BLUETOOTH_ADMIN", "<uses-permission android:name=\"android.permission.BLUETOOTH_ADMIN\" android:maxSdkVersion=\"30\" />"],
-              ["android.permission.BLUETOOTH_SCAN", "<uses-permission android:name=\"android.permission.BLUETOOTH_SCAN\" android:usesPermissionFlags=\"neverForLocation\" />"],
-              ["android.permission.BLUETOOTH_CONNECT", "<uses-permission android:name=\"android.permission.BLUETOOTH_CONNECT\" />"],
-              ["android.permission.ACCESS_FINE_LOCATION", "<uses-permission android:name=\"android.permission.ACCESS_FINE_LOCATION\" android:maxSdkVersion=\"30\" />"],
-              ["android.permission.VIBRATE", "<uses-permission android:name=\"android.permission.VIBRATE\" />"],
-              ["android.permission.FOREGROUND_SERVICE", "<uses-permission android:name=\"android.permission.FOREGROUND_SERVICE\" />"],
-              ["android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE", "<uses-permission android:name=\"android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE\" />"],
-              ["android.permission.POST_NOTIFICATIONS", "<uses-permission android:name=\"android.permission.POST_NOTIFICATIONS\" />"],
-              ["android.permission.WAKE_LOCK", "<uses-permission android:name=\"android.permission.WAKE_LOCK\" />"],
-              ["android.permission.SCHEDULE_EXACT_ALARM", "<uses-permission android:name=\"android.permission.SCHEDULE_EXACT_ALARM\" />"],
-              ["android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS", "<uses-permission android:name=\"android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS\" />"],
-              ["android.hardware.bluetooth_le", "<uses-feature android:name=\"android.hardware.bluetooth_le\" android:required=\"true\" />"]
-            ];
-            for (const [key, tag] of tags) {
-              if (!xml.includes("\"" + key + "\"")) {
-                xml = xml.replace("<application", tag + "\n    <application");
-              }
-            }
-            if (!xml.includes("KiriKeepAliveService")) {
-              const svc = [
-                "        <service",
-                "            android:name=\"com.khanh33asd.kirith28ble.KiriKeepAliveService\"",
-                "            android:enabled=\"true\"",
-                "            android:exported=\"false\"",
-                "            android:stopWithTask=\"false\"",
-                "            android:foregroundServiceType=\"connectedDevice\" />",
-                "        <receiver",
-                "            android:name=\"com.khanh33asd.kirith28ble.TimerAlarmReceiver\"",
-                "            android:exported=\"false\" />"
-              ].join("\n");
-              xml = xml.replace("</application>", svc + "\n    </application>");
-            }
-            fs.writeFileSync(p, xml, "utf8");
-          '
-
-      - name: Tao ma Native Java (Keep-Alive Service + LED Show Runner + Native BLE Timer Off + Bridge)
-        run: |
-          PKG_DIR="android/app/src/main/java/com/khanh33asd/kirith28ble"
-          mkdir -p "$PKG_DIR"
-
-          cat <<'EOF' > "$PKG_DIR/KiriKeepAliveService.java"
-          package com.khanh33asd.kirith28ble;
-
-          import android.Manifest;
-          import android.app.Notification;
-          import android.app.NotificationChannel;
-          import android.app.NotificationManager;
-          import android.app.PendingIntent;
-          import android.app.Service;
-          import android.content.Context;
-          import android.content.Intent;
-          import android.content.pm.PackageManager;
-          import android.content.pm.ServiceInfo;
-          import android.os.Build;
-          import android.os.Handler;
-          import android.os.IBinder;
-          import android.os.Looper;
-          import android.os.PowerManager;
-          import androidx.core.app.NotificationCompat;
-          import androidx.core.content.ContextCompat;
-          import java.lang.ref.WeakReference;
-
-          public class KiriKeepAliveService extends Service {
-              public static final String CHANNEL_ID = "kiri_ble_keepalive";
-              public static final int NOTIF_ID = 1001;
-              public static final String ACTION_START = "com.khanh33asd.kirith28ble.ACTION_START";
-              public static final String ACTION_STOP = "com.khanh33asd.kirith28ble.ACTION_STOP";
-              public static final String ACTION_TIMER_OFF = "com.khanh33asd.kirith28ble.ACTION_TIMER_OFF";
-              public static final String ACTION_LED_SHOW_START = "com.khanh33asd.kirith28ble.ACTION_LED_SHOW_START";
-              public static final String ACTION_LED_SHOW_STOP = "com.khanh33asd.kirith28ble.ACTION_LED_SHOW_STOP";
-              public static final String EXTRA_TITLE = "extra_title";
-              public static final String EXTRA_TEXT = "extra_text";
-              public static final String EXTRA_SHOW_PAYLOAD = "extra_show_payload";
-              private static final long WAKELOCK_TIMEOUT_MS = 4L * 60L * 60L * 1000L;
-
-              private static WeakReference<KiriKeepAliveService> activeRef = new WeakReference<>(null);
-
-              private final Handler mainHandler = new Handler(Looper.getMainLooper());
-              private PowerManager.WakeLock wakeLock;
-              private PowerManager.WakeLock timerLock;
-              private PowerManager.WakeLock showLock;
-              private Runnable pendingTimerOff;
-              private boolean keepAliveActive = false;
-              private boolean timerRunning = false;
-              private int showGen = 0;
-              private String lastTitle = "Kiri TH28 Pro Max";
-              private String lastText = "Đang giữ kết nối sò lạnh trong nền";
-
-              public static void stopLedShowDirect() {
-                  NativeLedShowRunner.stop();
-                  KiriKeepAliveService svc = activeRef.get();
-                  if (svc != null) {
-                      svc.mainHandler.post(svc::handleLedShowStop);
-                  }
-              }
-
-              @Override
-              public void onCreate() {
-                  super.onCreate();
-                  activeRef = new WeakReference<>(this);
-                  createChannel();
-                  PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
-                  if (pm != null) {
-                      wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "kiri:BleKeepAlive");
-                      wakeLock.setReferenceCounted(false);
-                      timerLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "kiri:TimerOffRun");
-                      timerLock.setReferenceCounted(false);
-                      showLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "kiri:LedShowRun");
-                      showLock.setReferenceCounted(false);
-                  }
-              }
-
-              @Override
-              public int onStartCommand(Intent intent, int flags, int startId) {
-                  String action = intent != null ? intent.getAction() : ACTION_START;
-
-                  if (ACTION_STOP.equals(action)) {
-                      keepAliveActive = false;
-                      timerRunning = false;
-                      showGen++;
-                      if (pendingTimerOff != null) {
-                          mainHandler.removeCallbacks(pendingTimerOff);
-                          pendingTimerOff = null;
-                      }
-                      NativeLedShowRunner.stop();
-                      releaseLock(showLock);
-                      releaseLock(wakeLock);
-                      stopForegroundCompat();
-                      stopSelf();
-                      return START_NOT_STICKY;
-                  }
-
-                  if (ACTION_LED_SHOW_STOP.equals(action)) {
-                      showGen++;
-                      NativeLedShowRunner.stop();
-                      releaseLock(showLock);
-                      if (!keepAliveActive && !timerRunning) {
-                          stopForegroundCompat();
-                          stopSelf();
-                          return START_NOT_STICKY;
-                      }
-                      return START_STICKY;
-                  }
-
-                  if (ACTION_LED_SHOW_START.equals(action)) {
-                      if (!startAsForeground(lastTitle, lastText)) {
-                          showGen++;
-                          NativeLedShowRunner.stop();
-                          releaseLock(showLock);
-                          if (!keepAliveActive && !timerRunning) {
-                              stopSelf();
-                          }
-                          return START_NOT_STICKY;
-                      }
-                      String payload = intent != null ? intent.getStringExtra(EXTRA_SHOW_PAYLOAD) : null;
-                      if (payload == null || !NativeLedShowRunner.canStart(getApplicationContext(), payload)) {
-                          if (!keepAliveActive && !timerRunning && !NativeLedShowRunner.isRunning()) {
-                              stopForegroundCompat();
-                              stopSelf();
-                              return START_NOT_STICKY;
-                          }
-                          return START_STICKY;
-                      }
-                      if (showLock != null) {
-                          showLock.acquire(WAKELOCK_TIMEOUT_MS);
-                      }
-                      final int gen = ++showGen;
-                      boolean started = NativeLedShowRunner.start(getApplicationContext(), payload, () ->
-                          mainHandler.post(() -> {
-                              if (gen != showGen) return;
-                              releaseLock(showLock);
-                              if (!keepAliveActive && !timerRunning) {
-                                  stopForegroundCompat();
-                                  stopSelf();
-                              }
-                          })
-                      );
-                      if (!started) {
-                          releaseLock(showLock);
-                          if (!keepAliveActive && !timerRunning) {
-                              stopForegroundCompat();
-                              stopSelf();
-                              return START_NOT_STICKY;
-                          }
-                      }
-                      return START_STICKY;
-                  }
-
-                  if (ACTION_TIMER_OFF.equals(action)) {
-                      showGen++;
-                      NativeLedShowRunner.stop();
-                      releaseLock(showLock);
-                      if (!startAsForeground(lastTitle, "Đang gửi lệnh tắt sò lạnh theo hẹn giờ...")) {
-                          stopSelf();
-                          return START_NOT_STICKY;
-                      }
-                      timerRunning = true;
-                      if (timerLock != null) {
-                          timerLock.acquire(45000L);
-                      }
-                      if (pendingTimerOff != null) {
-                          mainHandler.removeCallbacks(pendingTimerOff);
-                      }
-                      pendingTimerOff = () -> {
-                          pendingTimerOff = null;
-                          NativeBleOffRunner.run(getApplicationContext(), (confirmed, sent, msg) -> {
-                              timerRunning = false;
-                              MainActivity.dispatchTimerFiredToJs();
-                              TimerAlarmReceiver.showTimerNotification(getApplicationContext(), msg);
-                              releaseLock(timerLock);
-                              if (!keepAliveActive && !NativeLedShowRunner.isRunning()) {
-                                  stopForegroundCompat();
-                                  stopSelf();
-                              } else {
-                                  startAsForeground(lastTitle, lastText);
-                              }
-                          });
-                      };
-                      mainHandler.postDelayed(pendingTimerOff, 200L);
-                      return keepAliveActive ? START_STICKY : START_NOT_STICKY;
-                  }
-
-                  if (intent != null && intent.getStringExtra(EXTRA_TITLE) != null) {
-                      lastTitle = intent.getStringExtra(EXTRA_TITLE);
-                  }
-                  if (intent != null && intent.getStringExtra(EXTRA_TEXT) != null) {
-                      lastText = intent.getStringExtra(EXTRA_TEXT);
-                  }
-                  if (!startAsForeground(lastTitle, lastText)) {
-                      stopSelf();
-                      return START_NOT_STICKY;
-                  }
-                  keepAliveActive = true;
-                  if (wakeLock != null) {
-                      wakeLock.acquire(WAKELOCK_TIMEOUT_MS);
-                  }
-                  return START_STICKY;
-              }
-
-              private void handleLedShowStop() {
-                  if (NativeLedShowRunner.isRunning()) return;
-                  showGen++;
-                  releaseLock(showLock);
-                  if (!keepAliveActive && !timerRunning) {
-                      stopForegroundCompat();
-                      stopSelf();
-                  }
-              }
-
-              private boolean startAsForeground(String title, String text) {
-                  if (Build.VERSION.SDK_INT >= 34) {
-                      if (ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_CONNECT)
-                          != PackageManager.PERMISSION_GRANTED) {
-                          return false;
-                      }
-                  }
-                  Intent openIntent = new Intent(this, MainActivity.class);
-                  openIntent.addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
-                  int piFlags = Build.VERSION.SDK_INT >= Build.VERSION_CODES.M
-                      ? PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
-                      : PendingIntent.FLAG_UPDATE_CURRENT;
-                  PendingIntent contentPi = PendingIntent.getActivity(this, 1002, openIntent, piFlags);
-
-                  Notification notif = new NotificationCompat.Builder(this, CHANNEL_ID)
-                      .setSmallIcon(android.R.drawable.stat_sys_data_bluetooth)
-                      .setContentTitle(title)
-                      .setContentText(text)
-                      .setContentIntent(contentPi)
-                      .setOngoing(true)
-                      .setSilent(true)
-                      .build();
-                  try {
-                      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                          startForeground(NOTIF_ID, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE);
-                      } else {
-                          startForeground(NOTIF_ID, notif);
-                      }
-                      return true;
-                  } catch (SecurityException e) {
-                      return false;
-                  }
-              }
-
-              private void stopForegroundCompat() {
-                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                      stopForeground(STOP_FOREGROUND_REMOVE);
-                  } else {
-                      stopForeground(true);
-                  }
-              }
-
-              private void createChannel() {
-                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                      NotificationChannel ch = new NotificationChannel(
-                          CHANNEL_ID, "Kết nối BLE sò lạnh", NotificationManager.IMPORTANCE_LOW
-                      );
-                      NotificationManager nm = getSystemService(NotificationManager.class);
-                      if (nm != null) nm.createNotificationChannel(ch);
-                  }
-              }
-
-              private void releaseLock(PowerManager.WakeLock wl) {
-                  if (wl != null && wl.isHeld()) {
-                      try { wl.release(); } catch (Exception ignored) {}
-                  }
-              }
-
-              @Override
-              public void onDestroy() {
-                  keepAliveActive = false;
-                  timerRunning = false;
-                  showGen++;
-                  if (pendingTimerOff != null) {
-                      mainHandler.removeCallbacks(pendingTimerOff);
-                      pendingTimerOff = null;
-                  }
-                  NativeLedShowRunner.stop();
-                  releaseLock(showLock);
-                  releaseLock(wakeLock);
-                  releaseLock(timerLock);
-                  if (activeRef.get() == this) {
-                      activeRef = new WeakReference<>(null);
-                  }
-                  super.onDestroy();
-              }
-
-              @Override
-              public IBinder onBind(Intent intent) {
-                  return null;
-              }
-          }
-          EOF
-
-          cat <<'EOF' > "$PKG_DIR/NativeLedShowRunner.java"
-          package com.khanh33asd.kirith28ble;
-
-          import android.Manifest;
-          import android.annotation.SuppressLint;
-          import android.bluetooth.BluetoothAdapter;
-          import android.bluetooth.BluetoothDevice;
-          import android.bluetooth.BluetoothGatt;
-          import android.bluetooth.BluetoothGattCallback;
-          import android.bluetooth.BluetoothGattCharacteristic;
-          import android.bluetooth.BluetoothGattService;
-          import android.bluetooth.BluetoothManager;
-          import android.bluetooth.BluetoothProfile;
-          import android.bluetooth.BluetoothStatusCodes;
-          import android.content.Context;
-          import android.content.SharedPreferences;
-          import android.content.pm.PackageManager;
-          import android.os.Build;
-          import android.os.Handler;
-          import android.os.Looper;
-          import androidx.core.content.ContextCompat;
-          import java.util.Locale;
-          import java.util.UUID;
-          import org.json.JSONArray;
-          import org.json.JSONObject;
-
-          public class NativeLedShowRunner {
-              private static final String DEF_SVC = "6e400001-b5a3-f393-e0a9-e50e24dcca9e";
-              private static final String DEF_WRT = "6e400002-b5a3-f393-e0a9-e50e24dcca9e";
-              private static final String DEF_DEVID = "0A0300002796";
-              private static final int MAX_RECONNECTS = 20;
-              private static final long MIN_TICK_MS = 200L;
-
-              private static volatile Session currentSession;
-
-              public static boolean canStart(Context ctx, String payload) {
-                  if (ctx == null || payload == null || payload.trim().isEmpty()) return false;
-                  try {
-                      JSONObject obj = new JSONObject(payload);
-                      JSONArray steps = obj.optJSONArray("steps");
-                      if (steps == null || steps.length() == 0) return false;
-                  } catch (Exception e) {
-                      return false;
-                  }
-                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-                      && ContextCompat.checkSelfPermission(ctx, Manifest.permission.BLUETOOTH_CONNECT)
-                          != PackageManager.PERMISSION_GRANTED) {
-                      return false;
-                  }
-                  SharedPreferences sp = ctx.getSharedPreferences("kiri_native", Context.MODE_PRIVATE);
-                  String rawMac = sp.getString("mac", "");
-                  String mac = rawMac != null ? rawMac.trim().toUpperCase(Locale.US) : "";
-                  if (mac.isEmpty() || !BluetoothAdapter.checkBluetoothAddress(mac)) return false;
-                  BluetoothManager bm = (BluetoothManager) ctx.getSystemService(Context.BLUETOOTH_SERVICE);
-                  BluetoothAdapter adapter = bm != null ? bm.getAdapter() : null;
-                  return adapter != null && adapter.isEnabled();
-              }
-
-              public static boolean start(Context appContext, String payload, Runnable onStopped) {
-                  Session prev;
-                  Session next;
-                  try {
-                      JSONObject obj = new JSONObject(payload);
-                      JSONArray steps = obj.optJSONArray("steps");
-                      if (steps == null || steps.length() == 0) return false;
-                      next = new Session(appContext, obj, steps, onStopped);
-                  } catch (Exception e) {
-                      return false;
-                  }
-                  synchronized (NativeLedShowRunner.class) {
-                      prev = currentSession;
-                      currentSession = next;
-                  }
-                  if (prev != null) {
-                      prev.stopInternal(false);
-                  }
-                  next.start();
-                  return true;
-              }
-
-              public static void stop() {
-                  Session s;
-                  synchronized (NativeLedShowRunner.class) {
-                      s = currentSession;
-                      currentSession = null;
-                  }
-                  if (s != null) {
-                      s.stopInternal(false);
-                  }
-              }
-
-              public static boolean isRunning() {
-                  Session s = currentSession;
-                  return s != null && !s.stopped;
-              }
-
-              private static synchronized void clearIfCurrent(Session s) {
-                  if (currentSession == s) {
-                      currentSession = null;
-                  }
-              }
-
-              private static class Session {
-                  private final Context ctx;
-                  private final Runnable onStopped;
-                  private final Handler main = new Handler(Looper.getMainLooper());
-                  private final String mac;
-                  private final UUID svcUuid;
-                  private final UUID wrtUuid;
-                  private final byte[] devId;
-                  private final JSONArray steps;
-                  private final double speed;
-                  private final boolean noStrobe;
-                  private final int masterB0;
-                  private final String ord;
-
-                  private volatile boolean stopped = false;
-                  private volatile BluetoothGatt gatt;
-                  private BluetoothGattCharacteristic wrtChar;
-                  private boolean ready = false;
-                  private int reconnects = 0;
-                  private int stepIdx;
-                  private long stepStartAt = 0L;
-                  private int seq = 1;
-
-                  private final Runnable connectTimeoutRunnable = () -> {
-                      if (!stopped && !ready) {
-                          scheduleReconnect(900L);
-                      }
-                  };
-                  private final Runnable resetRetryRunnable = () -> {
-                      if (!stopped && ready) {
-                          reconnects = 0;
-                      }
-                  };
-                  private final Runnable tickRunnable = this::runTick;
-                  private final Runnable reconnectRunnable = this::tryConnect;
-
-                  Session(Context ctx, JSONObject obj, JSONArray steps, Runnable onStopped) {
-                      this.ctx = ctx;
-                      this.onStopped = onStopped;
-                      this.steps = steps;
-                      this.speed = Math.max(0.5, obj.optDouble("speed", 1.0));
-                      this.noStrobe = obj.optBoolean("noStrobe", false);
-                      this.masterB0 = clamp(obj.optInt("masterB0", 100), 0, 100);
-                      this.ord = obj.optString("ord", "RGB");
-                      int len = steps.length();
-                      int startIdx = obj.optInt("stepIdx", 0);
-                      this.stepIdx = ((startIdx % len) + len) % len;
-
-                      SharedPreferences sp = ctx.getSharedPreferences("kiri_native", Context.MODE_PRIVATE);
-                      String rawMac = sp.getString("mac", "");
-                      this.mac = rawMac != null ? rawMac.trim().toUpperCase(Locale.US) : "";
-                      this.svcUuid = safeUuid(sp.getString("svc", DEF_SVC), DEF_SVC);
-                      this.wrtUuid = safeUuid(sp.getString("wrt", DEF_WRT), DEF_WRT);
-                      byte[] parsed = hexToBytes(sp.getString("dev_id", DEF_DEVID));
-                      this.devId = parsed.length == 6 ? parsed : hexToBytes(DEF_DEVID);
-                  }
-
-                  void start() {
-                      main.post(this::tryConnect);
-                  }
-
-                  @SuppressLint("MissingPermission")
-                  private void tryConnect() {
-                      if (stopped) return;
-                      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-                          && ContextCompat.checkSelfPermission(ctx, Manifest.permission.BLUETOOTH_CONNECT)
-                              != PackageManager.PERMISSION_GRANTED) {
-                          finishAndNotify();
-                          return;
-                      }
-                      if (mac.isEmpty() || !BluetoothAdapter.checkBluetoothAddress(mac)) {
-                          finishAndNotify();
-                          return;
-                      }
-                      BluetoothManager bm = (BluetoothManager) ctx.getSystemService(Context.BLUETOOTH_SERVICE);
-                      BluetoothAdapter adapter = bm != null ? bm.getAdapter() : null;
-                      if (adapter == null || !adapter.isEnabled()) {
-                          finishAndNotify();
-                          return;
-                      }
-                      closeGatt();
-                      ready = false;
-                      wrtChar = null;
-                      try {
-                          BluetoothDevice dev = adapter.getRemoteDevice(mac);
-                          if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                              gatt = dev.connectGatt(ctx, false, gattCb, BluetoothDevice.TRANSPORT_LE);
-                          } else {
-                              gatt = dev.connectGatt(ctx, false, gattCb);
-                          }
-                          if (gatt == null) {
-                              scheduleReconnect(1500L);
-                              return;
-                          }
-                          main.removeCallbacks(connectTimeoutRunnable);
-                          main.postDelayed(connectTimeoutRunnable, 10000L);
-                      } catch (Exception e) {
-                          scheduleReconnect(1500L);
-                      }
-                  }
-
-                  private void scheduleReconnect(long delayMs) {
-                      if (stopped) return;
-                      main.removeCallbacks(tickRunnable);
-                      main.removeCallbacks(resetRetryRunnable);
-                      main.removeCallbacks(connectTimeoutRunnable);
-                      main.removeCallbacks(reconnectRunnable);
-                      ready = false;
-                      wrtChar = null;
-                      closeGatt();
-                      reconnects++;
-                      if (reconnects > MAX_RECONNECTS) {
-                          finishAndNotify();
-                          return;
-                      }
-                      main.postDelayed(reconnectRunnable, delayMs);
-                  }
-
-                  private final BluetoothGattCallback gattCb = new BluetoothGattCallback() {
-                      @SuppressLint("MissingPermission")
-                      @Override
-                      public void onConnectionStateChange(BluetoothGatt g, int status, int newState) {
-                          main.post(() -> {
-                              if (stopped || g != gatt) return;
-                              if (newState == BluetoothProfile.STATE_CONNECTED && status == BluetoothGatt.GATT_SUCCESS) {
-                                  main.postDelayed(() -> {
-                                      if (!stopped && g == gatt) {
-                                          try {
-                                              g.discoverServices();
-                                          } catch (Exception ignored) {
-                                              scheduleReconnect(1500L);
-                                          }
-                                      }
-                                  }, 300L);
-                              } else if (newState == BluetoothProfile.STATE_DISCONNECTED || status != BluetoothGatt.GATT_SUCCESS) {
-                                  scheduleReconnect(1500L);
-                              }
-                          });
-                      }
-
-                      @Override
-                      public void onServicesDiscovered(BluetoothGatt g, int status) {
-                          main.post(() -> {
-                              if (stopped || g != gatt) return;
-                              if (status != BluetoothGatt.GATT_SUCCESS) {
-                                  scheduleReconnect(1500L);
-                                  return;
-                              }
-                              BluetoothGattService svc = g.getService(svcUuid);
-                              BluetoothGattCharacteristic w = svc != null ? svc.getCharacteristic(wrtUuid) : null;
-                              if (w == null) {
-                                  for (BluetoothGattService s : g.getServices()) {
-                                      w = s.getCharacteristic(wrtUuid);
-                                      if (w != null) break;
-                                  }
-                              }
-                              if (w == null) {
-                                  scheduleReconnect(1500L);
-                                  return;
-                              }
-                              wrtChar = w;
-                              ready = true;
-                              main.removeCallbacks(connectTimeoutRunnable);
-                              main.removeCallbacks(resetRetryRunnable);
-                              main.postDelayed(resetRetryRunnable, 10000L);
-                              main.removeCallbacks(tickRunnable);
-                              stepStartAt = 0L;
-                              runTick();
-                          });
-                      }
-                  };
-
-                  private void runTick() {
-                      if (stopped || !ready || gatt == null || wrtChar == null || steps.length() == 0) return;
-                      JSONObject step = steps.optJSONObject(stepIdx);
-                      if (step == null) {
-                          stepIdx = (stepIdx + 1) % steps.length();
-                          stepStartAt = 0L;
-                          main.postDelayed(tickRunnable, MIN_TICK_MS);
-                          return;
-                      }
-                      long now = System.currentTimeMillis();
-                      String kind = step.optString("kind", "set");
-                      long dur = step.optLong("dur", 1000L);
-                      long scaledDur = Math.max(MIN_TICK_MS, Math.round(dur / speed));
-                      int led = step.optInt("led", 2);
-                      int b2 = step.optInt("b2", 74);
-
-                      int props = wrtChar.getProperties();
-                      int writeType = (props & BluetoothGattCharacteristic.PROPERTY_WRITE_NO_RESPONSE) != 0
-                          ? BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE
-                          : BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT;
-
-                      if ("fade".equals(kind)) {
-                          if (stepStartAt == 0L) stepStartAt = now;
-                          long elapsed = Math.max(0L, now - stepStartAt);
-                          double p = Math.min(1.0, (double) elapsed / (double) scaledDur);
-                          int[] from = parseRgb(step.optJSONArray("from"));
-                          int[] to = parseRgb(step.optJSONArray("to"));
-                          int[] rgb = new int[]{
-                              clamp((int) Math.round(from[0] + (to[0] - from[0]) * p), 0, 255),
-                              clamp((int) Math.round(from[1] + (to[1] - from[1]) * p), 0, 255),
-                              clamp((int) Math.round(from[2] + (to[2] - from[2]) * p), 0, 255)
-                          };
-                          double b0From = (noStrobe && step.has("softB0From") && !step.isNull("softB0From"))
-                              ? step.optDouble("softB0From", 100.0) : step.optDouble("b0From", 100.0);
-                          double b0To = (noStrobe && step.has("softB0To") && !step.isNull("softB0To"))
-                              ? step.optDouble("softB0To", 100.0) : step.optDouble("b0To", 100.0);
-                          int b0 = scaleShowB0(b0From + (b0To - b0From) * p, masterB0);
-                          byte[] extra = buildLedPayload(b0, led, b2, rgb, ord);
-                          writeCharCompat(gatt, wrtChar, buildPacket(0xB7, extra), writeType);
-
-                          if (elapsed >= scaledDur) {
-                              stepIdx = (stepIdx + 1) % steps.length();
-                              stepStartAt = 0L;
-                              main.postDelayed(tickRunnable, MIN_TICK_MS);
-                          } else {
-                              long nextMs = Math.max(MIN_TICK_MS, Math.min(260L, scaledDur - elapsed));
-                              main.postDelayed(tickRunnable, nextMs);
-                          }
-                          return;
-                      }
-
-                      double rawB0 = ("strobe".equals(kind) && noStrobe && step.has("softB0") && !step.isNull("softB0"))
-                          ? step.optDouble("softB0", 100.0) : step.optDouble("b0", 100.0);
-                      int b0 = scaleShowB0(rawB0, masterB0);
-                      int[] rgb = parseRgb(step.optJSONArray("rgb"));
-                      byte[] extra = buildLedPayload(b0, led, b2, rgb, ord);
-                      writeCharCompat(gatt, wrtChar, buildPacket(0xB7, extra), writeType);
-
-                      stepIdx = (stepIdx + 1) % steps.length();
-                      stepStartAt = 0L;
-                      main.postDelayed(tickRunnable, scaledDur);
-                  }
-
-                  private byte[] buildPacket(int cmd, byte[] extra) {
-                      int ts = (int) (System.currentTimeMillis() & 0xFFFF);
-                      int s = (seq++) & 0xFF;
-                      byte[] pl = new byte[4 + extra.length];
-                      pl[0] = 0x01;
-                      pl[1] = (byte) s;
-                      pl[2] = (byte) ((ts >> 8) & 0xFF);
-                      pl[3] = (byte) (ts & 0xFF);
-                      System.arraycopy(extra, 0, pl, 4, extra.length);
-                      int sum = 0;
-                      for (byte b : pl) sum = (sum + (b & 0xFF)) & 0xFF;
-                      int cs = (0xFF - sum) & 0xFF;
-                      byte[] pkt = new byte[10 + pl.length];
-                      pkt[0] = 0x6A;
-                      pkt[1] = (byte) (cmd & 0xFF);
-                      System.arraycopy(devId, 0, pkt, 2, 6);
-                      pkt[8] = (byte) pl.length;
-                      System.arraycopy(pl, 0, pkt, 9, pl.length);
-                      pkt[9 + pl.length] = (byte) cs;
-                      return pkt;
-                  }
-
-                  void stopInternal(boolean notify) {
-                      if (stopped) return;
-                      stopped = true;
-                      ready = false;
-                      main.removeCallbacksAndMessages(null);
-                      if (Looper.myLooper() == Looper.getMainLooper()) {
-                          closeGatt();
-                      } else {
-                          main.post(this::closeGatt);
-                      }
-                      clearIfCurrent(this);
-                      if (notify && onStopped != null) {
-                          onStopped.run();
-                      }
-                  }
-
-                  private void finishAndNotify() {
-                      stopInternal(true);
-                  }
-
-                  @SuppressLint("MissingPermission")
-                  private void closeGatt() {
-                      if (gatt != null) {
-                          try { gatt.close(); } catch (Exception ignored) {}
-                          gatt = null;
-                      }
-                  }
-
-                  @SuppressLint("MissingPermission")
-                  private boolean writeCharCompat(BluetoothGatt g, BluetoothGattCharacteristic c, byte[] val, int type) {
-                      try {
-                          if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                              return g.writeCharacteristic(c, val, type) == BluetoothStatusCodes.SUCCESS;
-                          } else {
-                              c.setWriteType(type);
-                              c.setValue(val);
-                              return g.writeCharacteristic(c);
-                          }
-                      } catch (Exception e) {
-                          return false;
-                      }
-                  }
-              }
-
-              private static byte[] buildLedPayload(int b0, int id, int b2, int[] rgb, String ord) {
-                  int vb0 = clamp(b0, 0, 100);
-                  int vb2 = clamp(b2, 0, 100);
-                  if (id == 3 || id == 5 || id == 6) {
-                      int[] c = ordCol(rgb != null && rgb.length >= 3 ? rgb : new int[]{255, 255, 255}, ord);
-                      return new byte[]{
-                          (byte) vb0, (byte) id, (byte) vb2,
-                          (byte) c[0], (byte) c[1], (byte) c[2]
-                      };
-                  }
-                  if (id == 1) {
-                      return new byte[]{(byte) vb0, 1, (byte) vb2, 0x5C, 0x00, 0x00};
-                  }
-                  if (id == 0 || id == 7) {
-                      return new byte[]{(byte) vb0, (byte) id, (byte) vb2, 0x00, 0x00, 0x00};
-                  }
-                  return new byte[]{(byte) vb0, (byte) id, (byte) vb2};
-              }
-
-              private static int[] ordCol(int[] rgb, String ord) {
-                  int r = clamp(rgb[0], 0, 255);
-                  int g = clamp(rgb[1], 0, 255);
-                  int b = clamp(rgb[2], 0, 255);
-                  String o = ord != null ? ord.trim().toUpperCase(Locale.US) : "RGB";
-                  switch (o) {
-                      case "RBG": return new int[]{r, b, g};
-                      case "GRB": return new int[]{g, r, b};
-                      case "GBR": return new int[]{g, b, r};
-                      case "BRG": return new int[]{b, r, g};
-                      case "BGR": return new int[]{b, g, r};
-                      default:    return new int[]{r, g, b};
-                  }
-              }
-
-              private static int[] parseRgb(JSONArray arr) {
-                  if (arr == null || arr.length() < 3) return new int[]{255, 255, 255};
-                  return new int[]{
-                      clamp(arr.optInt(0, 255), 0, 255),
-                      clamp(arr.optInt(1, 255), 0, 255),
-                      clamp(arr.optInt(2, 255), 0, 255)
-                  };
-              }
-
-              private static int scaleShowB0(double rawB0, int masterB0) {
-                  if (masterB0 <= 0) return 0;
-                  return clamp((int) Math.round((rawB0 * masterB0) / 100.0), 0, 100);
-              }
-
-              private static int clamp(int v, int lo, int hi) {
-                  return Math.max(lo, Math.min(hi, v));
-              }
-
-              private static UUID safeUuid(String s, String fallback) {
-                  try {
-                      return UUID.fromString((s == null || s.trim().isEmpty()) ? fallback : s.trim());
-                  } catch (Exception e) {
-                      return UUID.fromString(fallback);
-                  }
-              }
-
-              private static byte[] hexToBytes(String hex) {
-                  if (hex == null) return new byte[0];
-                  String clean = hex.replaceAll("[^0-9a-fA-F]", "");
-                  if (clean.length() % 2 != 0) return new byte[0];
-                  byte[] out = new byte[clean.length() / 2];
-                  for (int i = 0; i < out.length; i++) {
-                      out[i] = (byte) Integer.parseInt(clean.substring(i * 2, i * 2 + 2), 16);
-                  }
-                  return out;
-              }
-          }
-          EOF
-
-          cat <<'EOF' > "$PKG_DIR/NativeBleOffRunner.java"
-          package com.khanh33asd.kirith28ble;
-
-          import android.Manifest;
-          import android.annotation.SuppressLint;
-          import android.bluetooth.BluetoothAdapter;
-          import android.bluetooth.BluetoothDevice;
-          import android.bluetooth.BluetoothGatt;
-          import android.bluetooth.BluetoothGattCallback;
-          import android.bluetooth.BluetoothGattCharacteristic;
-          import android.bluetooth.BluetoothGattDescriptor;
-          import android.bluetooth.BluetoothGattService;
-          import android.bluetooth.BluetoothManager;
-          import android.bluetooth.BluetoothProfile;
-          import android.bluetooth.BluetoothStatusCodes;
-          import android.content.Context;
-          import android.content.SharedPreferences;
-          import android.content.pm.PackageManager;
-          import android.os.Build;
-          import android.os.Handler;
-          import android.os.Looper;
-          import androidx.core.content.ContextCompat;
-          import java.io.ByteArrayOutputStream;
-          import java.util.Locale;
-          import java.util.UUID;
-
-          public class NativeBleOffRunner {
-              public interface DoneCallback {
-                  void onDone(boolean confirmed, boolean sent, String message);
-              }
-
-              private static final String DEF_SVC = "6e400001-b5a3-f393-e0a9-e50e24dcca9e";
-              private static final String DEF_WRT = "6e400002-b5a3-f393-e0a9-e50e24dcca9e";
-              private static final String DEF_NTF = "6e400003-b5a3-f393-e0a9-e50e24dcca9e";
-              private static final String DEF_DEVID = "0A0300002796";
-              private static final UUID CCCD_UUID = UUID.fromString("00002902-0000-1000-8000-00805f9b34fb");
-
-              public static void run(Context appContext, DoneCallback callback) {
-                  new Session(appContext, callback).start();
-              }
-
-              private static class Session {
-                  private final Context ctx;
-                  private final DoneCallback cb;
-                  private final Handler main = new Handler(Looper.getMainLooper());
-                  private final SharedPreferences sp;
-                  private final String mac;
-                  private final UUID svcUuid;
-                  private final UUID wrtUuid;
-                  private final UUID ntfUuid;
-                  private final byte[] devId;
-
-                  private BluetoothGatt gatt;
-                  private BluetoothGattCharacteristic wrtChar;
-                  private final ByteArrayOutputStream rxBuf = new ByteArrayOutputStream();
-                  private long rxLastMs = 0L;
-
-                  private boolean finished = false;
-                  private boolean burstStarted = false;
-                  private boolean anyWriteOk = false;
-                  private boolean confirmedOff = false;
-                  private int attempt = 0;
-                  private int seq = 1;
-                  private int rxPowerState = -1;
-
-                  private final Runnable globalTimeout = () ->
-                      finish(confirmedOff, anyWriteOk,
-                          confirmedOff ? "Đã tắt sò lạnh theo hẹn giờ"
-                              : (anyWriteOk ? "Đã gửi lệnh tắt sò lạnh (mở app để xác nhận)"
-                                            : "Hết thời gian chờ — chưa gửi được lệnh tắt sò lạnh"));
-
-                  Session(Context ctx, DoneCallback cb) {
-                      this.ctx = ctx;
-                      this.cb = cb;
-                      this.sp = ctx.getSharedPreferences("kiri_native", Context.MODE_PRIVATE);
-                      String rawMac = sp.getString("mac", "");
-                      this.mac = rawMac != null ? rawMac.trim().toUpperCase(Locale.US) : "";
-                      this.svcUuid = safeUuid(sp.getString("svc", DEF_SVC), DEF_SVC);
-                      this.wrtUuid = safeUuid(sp.getString("wrt", DEF_WRT), DEF_WRT);
-                      this.ntfUuid = safeUuid(sp.getString("ntf", DEF_NTF), DEF_NTF);
-                      byte[] parsed = hexToBytes(sp.getString("dev_id", DEF_DEVID));
-                      this.devId = parsed.length == 6 ? parsed : hexToBytes(DEF_DEVID);
-                  }
-
-                  void start() {
-                      main.post(() -> {
-                          if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-                              && ContextCompat.checkSelfPermission(ctx, Manifest.permission.BLUETOOTH_CONNECT)
-                                  != PackageManager.PERMISSION_GRANTED) {
-                              finish(false, false, "Thiếu quyền Bluetooth để tự tắt sò lạnh");
-                              return;
-                          }
-                          if (mac.isEmpty() || !BluetoothAdapter.checkBluetoothAddress(mac)) {
-                              finish(false, false, "Chưa có địa chỉ MAC sò lạnh — mở app để tắt");
-                              return;
-                          }
-                          BluetoothManager bm = (BluetoothManager) ctx.getSystemService(Context.BLUETOOTH_SERVICE);
-                          BluetoothAdapter adapter = bm != null ? bm.getAdapter() : null;
-                          if (adapter == null || !adapter.isEnabled()) {
-                              finish(false, false, "Bluetooth đang tắt — chưa tắt được sò lạnh");
-                              return;
-                          }
-                          main.postDelayed(globalTimeout, 26000L);
-                          tryConnect();
-                      });
-                  }
-
-                  @SuppressLint("MissingPermission")
-                  private void tryConnect() {
-                      if (finished) return;
-                      attempt++;
-                      if (attempt > 3) {
-                          finish(confirmedOff, anyWriteOk,
-                              anyWriteOk ? "Đã gửi lệnh tắt sò lạnh (mở app để xác nhận)"
-                                         : "Không kết nối lại được sò lạnh để tắt");
-                          return;
-                      }
-                      closeGatt();
-                      burstStarted = false;
-                      wrtChar = null;
-                      BluetoothManager bm = (BluetoothManager) ctx.getSystemService(Context.BLUETOOTH_SERVICE);
-                      BluetoothAdapter adapter = bm != null ? bm.getAdapter() : null;
-                      if (adapter == null) {
-                          finish(false, false, "Không truy cập được Bluetooth");
-                          return;
-                      }
-                      try {
-                          BluetoothDevice dev = adapter.getRemoteDevice(mac);
-                          if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                              gatt = dev.connectGatt(ctx, false, gattCb, BluetoothDevice.TRANSPORT_LE);
-                          } else {
-                              gatt = dev.connectGatt(ctx, false, gattCb);
-                          }
-                          if (gatt == null) {
-                              main.postDelayed(this::tryConnect, 1200L);
-                              return;
-                          }
-                          final int curAttempt = attempt;
-                          main.postDelayed(() -> {
-                              if (!finished && attempt == curAttempt && !burstStarted) {
-                                  tryConnect();
-                              }
-                          }, 8000L);
-                      } catch (Exception e) {
-                          main.postDelayed(this::tryConnect, 1200L);
-                      }
-                  }
-
-                  private final BluetoothGattCallback gattCb = new BluetoothGattCallback() {
-                      @SuppressLint("MissingPermission")
-                      @Override
-                      public void onConnectionStateChange(BluetoothGatt g, int status, int newState) {
-                          main.post(() -> {
-                              if (finished || g != gatt) return;
-                              if (newState == BluetoothProfile.STATE_CONNECTED && status == BluetoothGatt.GATT_SUCCESS) {
-                                  main.postDelayed(() -> {
-                                      if (!finished && g == gatt) {
-                                          try { g.discoverServices(); } catch (Exception ignored) { tryConnect(); }
-                                      }
-                                  }, 300L);
-                              } else if (newState == BluetoothProfile.STATE_DISCONNECTED || status != BluetoothGatt.GATT_SUCCESS) {
-                                  if (confirmedOff) {
-                                      finish(true, true, "Đã tắt sò lạnh theo hẹn giờ");
-                                  } else if (anyWriteOk && attempt >= 2) {
-                                      finish(false, true, "Đã gửi lệnh tắt sò lạnh (mở app để xác nhận)");
-                                  } else {
-                                      main.postDelayed(Session.this::tryConnect, 900L);
-                                  }
-                              }
-                          });
-                      }
-
-                      @SuppressLint("MissingPermission")
-                      @Override
-                      public void onServicesDiscovered(BluetoothGatt g, int status) {
-                          main.post(() -> {
-                              if (finished || g != gatt) return;
-                              if (status != BluetoothGatt.GATT_SUCCESS) {
-                                  main.postDelayed(Session.this::tryConnect, 900L);
-                                  return;
-                              }
-                              BluetoothGattService svc = g.getService(svcUuid);
-                              BluetoothGattCharacteristic w = svc != null ? svc.getCharacteristic(wrtUuid) : null;
-                              BluetoothGattCharacteristic n = svc != null ? svc.getCharacteristic(ntfUuid) : null;
-                              if (w == null || n == null) {
-                                  for (BluetoothGattService s : g.getServices()) {
-                                      if (w == null) w = s.getCharacteristic(wrtUuid);
-                                      if (n == null) n = s.getCharacteristic(ntfUuid);
-                                  }
-                              }
-                              if (w == null) {
-                                  main.postDelayed(Session.this::tryConnect, 1000L);
-                                  return;
-                              }
-                              wrtChar = w;
-                              boolean waitingCccd = false;
-                              if (n != null) {
-                                  try {
-                                      g.setCharacteristicNotification(n, true);
-                                      BluetoothGattDescriptor cccd = n.getDescriptor(CCCD_UUID);
-                                      if (cccd != null) {
-                                          waitingCccd = writeDescriptorCompat(g, cccd, BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE);
-                                      }
-                                  } catch (Exception ignored) {}
-                              }
-                              main.postDelayed(Session.this::triggerBurst, waitingCccd ? 700L : 250L);
-                          });
-                      }
-
-                      @Override
-                      public void onDescriptorWrite(BluetoothGatt g, BluetoothGattDescriptor d, int status) {
-                          main.post(() -> {
-                              if (finished || g != gatt) return;
-                              main.postDelayed(Session.this::triggerBurst, 200L);
-                          });
-                      }
-
-                      @Override
-                      public void onCharacteristicWrite(BluetoothGatt g, BluetoothGattCharacteristic c, int status) {
-                          main.post(() -> {
-                              if (finished || g != gatt) return;
-                              if (status == BluetoothGatt.GATT_SUCCESS) {
-                                  anyWriteOk = true;
-                              }
-                          });
-                      }
-
-                      @Override
-                      public void onCharacteristicChanged(BluetoothGatt g, BluetoothGattCharacteristic c, byte[] value) {
-                          main.post(() -> {
-                              if (finished || g != gatt || value == null) return;
-                              handleRx(value);
-                          });
-                      }
-
-                      @SuppressWarnings("deprecation")
-                      @Override
-                      public void onCharacteristicChanged(BluetoothGatt g, BluetoothGattCharacteristic c) {
-                          if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) return;
-                          byte[] value = c.getValue();
-                          main.post(() -> {
-                              if (finished || g != gatt || value == null) return;
-                              handleRx(value);
-                          });
-                      }
-                  };
-
-                  private void triggerBurst() {
-                      if (finished || burstStarted || gatt == null || wrtChar == null) return;
-                      burstStarted = true;
-                      sendOffBurst(0);
-                  }
-
-                  private void sendOffBurst(int round) {
-                      if (finished || confirmedOff || gatt == null || wrtChar == null) return;
-                      int props = wrtChar.getProperties();
-                      boolean canNoResp = (props & BluetoothGattCharacteristic.PROPERTY_WRITE_NO_RESPONSE) != 0;
-                      boolean canResp = (props & BluetoothGattCharacteristic.PROPERTY_WRITE) != 0;
-                      int primaryType = canNoResp ? BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE
-                          : BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT;
-                      int altType = (canNoResp && canResp) ? BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT : primaryType;
-
-                      byte[] pktOff1 = buildPacket(0xB4, new byte[]{0x00});
-                      if (writeCharCompat(gatt, wrtChar, pktOff1, primaryType)) {
-                          anyWriteOk = true;
-                      }
-                      main.postDelayed(() -> {
-                          if (finished || confirmedOff || gatt == null || wrtChar == null) return;
-                          byte[] pktOff2 = buildPacket(0xB4, new byte[]{0x00});
-                          if (writeCharCompat(gatt, wrtChar, pktOff2, altType)) {
-                              anyWriteOk = true;
-                          }
-                      }, 450L);
-                      main.postDelayed(() -> {
-                          if (finished || confirmedOff || gatt == null || wrtChar == null) return;
-                          writeCharCompat(gatt, wrtChar, buildPacket(0xB1, new byte[]{}), primaryType);
-                      }, 950L);
-                      main.postDelayed(() -> {
-                          if (finished || confirmedOff || gatt == null || wrtChar == null) return;
-                          writeCharCompat(gatt, wrtChar, buildPacket(0xB1, new byte[]{}), primaryType);
-                      }, 1700L);
-                      main.postDelayed(() -> {
-                          if (finished) return;
-                          if (confirmedOff) {
-                              finish(true, true, "Đã tắt sò lạnh theo hẹn giờ");
-                              return;
-                          }
-                          if (rxPowerState == 1 && round < 2) {
-                              sendOffBurst(round + 1);
-                              return;
-                          }
-                          if (round < 1 && !anyWriteOk) {
-                              sendOffBurst(round + 1);
-                              return;
-                          }
-                          if (anyWriteOk) {
-                              finish(false, true, "Đã gửi lệnh tắt sò lạnh (mở app để xác nhận)");
-                          } else {
-                              tryConnect();
-                          }
-                      }, 2600L);
-                  }
-
-                  private byte[] buildPacket(int cmd, byte[] extra) {
-                      int ts = (int) (System.currentTimeMillis() & 0xFFFF);
-                      int s = (seq++) & 0xFF;
-                      byte[] pl = new byte[4 + extra.length];
-                      pl[0] = 0x01;
-                      pl[1] = (byte) s;
-                      pl[2] = (byte) ((ts >> 8) & 0xFF);
-                      pl[3] = (byte) (ts & 0xFF);
-                      System.arraycopy(extra, 0, pl, 4, extra.length);
-                      int sum = 0;
-                      for (byte b : pl) sum = (sum + (b & 0xFF)) & 0xFF;
-                      int cs = (0xFF - sum) & 0xFF;
-                      byte[] pkt = new byte[10 + pl.length];
-                      pkt[0] = 0x6A;
-                      pkt[1] = (byte) (cmd & 0xFF);
-                      System.arraycopy(devId, 0, pkt, 2, 6);
-                      pkt[8] = (byte) pl.length;
-                      System.arraycopy(pl, 0, pkt, 9, pl.length);
-                      pkt[9 + pl.length] = (byte) cs;
-                      return pkt;
-                  }
-
-                  private void handleRx(byte[] chunk) {
-                      long now = System.currentTimeMillis();
-                      if (rxBuf.size() > 0 && now - rxLastMs > 600L) rxBuf.reset();
-                      rxLastMs = now;
-                      if (rxBuf.size() + chunk.length > 128) rxBuf.reset();
-                      rxBuf.write(chunk, 0, chunk.length);
-                      byte[] data = rxBuf.toByteArray();
-                      int i = 0;
-                      while (i + 1 < data.length) {
-                          if ((data[i] & 0xFF) != 0x6A) { i++; continue; }
-                          int cmd = data[i + 1] & 0xFF;
-                          if (cmd != 0xB1 && cmd != 0xB4 && cmd != 0xB5 && cmd != 0xB6 && cmd != 0xB7 && cmd != 0xB9) {
-                              i++;
-                              continue;
-                          }
-                          if (i + 10 > data.length) break;
-                          int plen = data[i + 8] & 0xFF;
-                          if (plen < 4 || plen > 32) { i++; continue; }
-                          int total = 9 + plen + 1;
-                          if (i + total > data.length) break;
-                          int sumPl = 0;
-                          for (int k = 9; k < 9 + plen; k++) sumPl = (sumPl + (data[i + k] & 0xFF)) & 0xFF;
-                          int cs = (0xFF - sumPl) & 0xFF;
-                          if ((data[i + total - 1] & 0xFF) != cs) { i++; continue; }
-                          if (cmd == 0xB1 && total == 22) {
-                              int pwr = data[i + 14] & 0xFF;
-                              rxPowerState = pwr;
-                              if (pwr == 0) {
-                                  confirmedOff = true;
-                                  anyWriteOk = true;
-                                  finish(true, true, "Đã tắt sò lạnh theo hẹn giờ");
-                                  return;
-                              }
-                          }
-                          i += total;
-                      }
-                      rxBuf.reset();
-                      if (i < data.length) rxBuf.write(data, i, data.length - i);
-                  }
-
-                  private void finish(boolean confirmed, boolean sent, String msg) {
-                      if (finished) return;
-                      finished = true;
-                      main.removeCallbacksAndMessages(null);
-                      if (confirmed) {
-                          sp.edit().putBoolean("timer_fired", false).putBoolean("timer_confirmed", true).apply();
-                      } else {
-                          sp.edit().putBoolean("timer_fired", true).putBoolean("timer_confirmed", false).apply();
-                      }
-                      closeGatt();
-                      cb.onDone(confirmed, sent, msg);
-                  }
-
-                  @SuppressLint("MissingPermission")
-                  private void closeGatt() {
-                      if (gatt != null) {
-                          try { gatt.close(); } catch (Exception ignored) {}
-                          gatt = null;
-                      }
-                  }
-
-                  @SuppressLint("MissingPermission")
-                  private boolean writeCharCompat(BluetoothGatt g, BluetoothGattCharacteristic c, byte[] val, int type) {
-                      try {
-                          if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                              return g.writeCharacteristic(c, val, type) == BluetoothStatusCodes.SUCCESS;
-                          } else {
-                              c.setWriteType(type);
-                              c.setValue(val);
-                              return g.writeCharacteristic(c);
-                          }
-                      } catch (Exception e) {
-                          return false;
-                      }
-                  }
-
-                  @SuppressLint("MissingPermission")
-                  private boolean writeDescriptorCompat(BluetoothGatt g, BluetoothGattDescriptor d, byte[] val) {
-                      try {
-                          if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                              return g.writeDescriptor(d, val) == BluetoothStatusCodes.SUCCESS;
-                          } else {
-                              d.setValue(val);
-                              return g.writeDescriptor(d);
-                          }
-                      } catch (Exception e) {
-                          return false;
-                      }
-                  }
-
-                  private static UUID safeUuid(String s, String fallback) {
-                      try {
-                          return UUID.fromString((s == null || s.trim().isEmpty()) ? fallback : s.trim());
-                      } catch (Exception e) {
-                          return UUID.fromString(fallback);
-                      }
-                  }
-
-                  private static byte[] hexToBytes(String hex) {
-                      if (hex == null) return new byte[0];
-                      String clean = hex.replaceAll("[^0-9a-fA-F]", "");
-                      if (clean.length() % 2 != 0) return new byte[0];
-                      byte[] out = new byte[clean.length() / 2];
-                      for (int i = 0; i < out.length; i++) {
-                          out[i] = (byte) Integer.parseInt(clean.substring(i * 2, i * 2 + 2), 16);
-                      }
-                      return out;
-                  }
-              }
-          }
-          EOF
-
-          cat <<'EOF' > "$PKG_DIR/TimerAlarmReceiver.java"
-          package com.khanh33asd.kirith28ble;
-
-          import android.app.NotificationChannel;
-          import android.app.NotificationManager;
-          import android.app.PendingIntent;
-          import android.content.BroadcastReceiver;
-          import android.content.Context;
-          import android.content.Intent;
-          import android.content.SharedPreferences;
-          import android.os.Build;
-          import android.os.PowerManager;
-          import androidx.core.app.NotificationCompat;
-          import androidx.core.content.ContextCompat;
-
-          public class TimerAlarmReceiver extends BroadcastReceiver {
-              private static final String CH_ID = "kiri_timer_alert";
-
-              @Override
-              public void onReceive(Context context, Intent intent) {
-                  PowerManager pm = (PowerManager) context.getSystemService(Context.POWER_SERVICE);
-                  final PowerManager.WakeLock wl;
-                  if (pm != null) {
-                      wl = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "kiri:TimerAlarm");
-                      wl.setReferenceCounted(false);
-                      wl.acquire(45000L);
-                  } else {
-                      wl = null;
-                  }
-
-                  SharedPreferences sp = context.getSharedPreferences("kiri_native", Context.MODE_PRIVATE);
-                  sp.edit().putBoolean("timer_fired", true).putBoolean("timer_confirmed", false).apply();
-
-                  MainActivity.dispatchTimerFiredToJs();
-                  showTimerNotification(context, "Đã đến giờ hẹn — đang tắt sò lạnh...");
-
-                  try {
-                      Intent svc = new Intent(context, KiriKeepAliveService.class);
-                      svc.setAction(KiriKeepAliveService.ACTION_TIMER_OFF);
-                      ContextCompat.startForegroundService(context, svc);
-                      if (wl != null && wl.isHeld()) {
-                          wl.acquire(5000L);
-                      }
-                  } catch (Exception e) {
-                      final PendingResult pr = goAsync();
-                      NativeLedShowRunner.stop();
-                      NativeBleOffRunner.run(context.getApplicationContext(), (confirmed, sent, msg) -> {
-                          MainActivity.dispatchTimerFiredToJs();
-                          showTimerNotification(context, msg);
-                          if (wl != null && wl.isHeld()) {
-                              try { wl.release(); } catch (Exception ignored) {}
-                          }
-                          pr.finish();
-                      });
-                  }
-              }
-
-              public static void showTimerNotification(Context context, String text) {
-                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                      NotificationChannel ch = new NotificationChannel(
-                          CH_ID, "Hẹn giờ tắt sò lạnh", NotificationManager.IMPORTANCE_HIGH
-                      );
-                      NotificationManager nm = context.getSystemService(NotificationManager.class);
-                      if (nm != null) nm.createNotificationChannel(ch);
-                  }
-                  Intent open = new Intent(context, MainActivity.class);
-                  open.addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
-                  int piFlags = Build.VERSION.SDK_INT >= Build.VERSION_CODES.M
-                      ? PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
-                      : PendingIntent.FLAG_UPDATE_CURRENT;
-                  PendingIntent pi = PendingIntent.getActivity(context, 7002, open, piFlags);
-
-                  NotificationCompat.Builder b = new NotificationCompat.Builder(context, CH_ID)
-                      .setSmallIcon(android.R.drawable.stat_sys_data_bluetooth)
-                      .setContentTitle("Kiri TH28 Pro Max")
-                      .setContentText(text)
-                      .setContentIntent(pi)
-                      .setAutoCancel(true)
-                      .setPriority(NotificationCompat.PRIORITY_HIGH);
-                  try {
-                      NotificationManager nm = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
-                      if (nm != null) nm.notify(7003, b.build());
-                  } catch (SecurityException ignored) {}
-              }
-          }
-          EOF
-
-          cat <<'EOF' > "$PKG_DIR/MainActivity.java"
-          package com.khanh33asd.kirith28ble;
-
-          import android.Manifest;
-          import android.app.AlarmManager;
-          import android.app.PendingIntent;
-          import android.content.Context;
-          import android.content.Intent;
-          import android.content.SharedPreferences;
-          import android.content.pm.PackageManager;
-          import android.net.Uri;
-          import android.os.Build;
-          import android.os.Bundle;
-          import android.os.PowerManager;
-          import android.provider.Settings;
-          import android.webkit.JavascriptInterface;
-          import androidx.core.content.ContextCompat;
-          import com.getcapacitor.BridgeActivity;
-          import java.lang.ref.WeakReference;
-
-          public class MainActivity extends BridgeActivity {
-              private static WeakReference<MainActivity> instanceRef = new WeakReference<>(null);
-
-              @Override
-              public void onCreate(Bundle savedInstanceState) {
-                  super.onCreate(savedInstanceState);
-                  instanceRef = new WeakReference<>(this);
-                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                      if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
-                          != PackageManager.PERMISSION_GRANTED) {
-                          requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 901);
-                      }
-                  }
-                  if (bridge != null && bridge.getWebView() != null) {
-                      bridge.getWebView().addJavascriptInterface(new KiriJsBridge(), "KiriAndroid");
-                  }
-              }
-
-              @Override
-              public void onResume() {
-                  super.onResume();
-                  instanceRef = new WeakReference<>(this);
-                  if (bridge != null && bridge.getWebView() != null) {
-                      bridge.getWebView().resumeTimers();
-                  }
-              }
-
-              public static void dispatchTimerFiredToJs() {
-                  MainActivity act = instanceRef.get();
-                  if (act == null || act.bridge == null || act.bridge.getWebView() == null) return;
-                  act.bridge.getWebView().post(() ->
-                      act.bridge.getWebView().evaluateJavascript(
-                          "window.dispatchEvent(new Event('kiri-native-timer-fired'));", null
-                      )
-                  );
-              }
-
-              private class KiriJsBridge {
-                  @JavascriptInterface
-                  public void setSavedDevice(String deviceId, String name) {
-                      SharedPreferences sp = getSharedPreferences("kiri_native", Context.MODE_PRIVATE);
-                      sp.edit().putString("mac", deviceId).putString("name", name).apply();
-                  }
-
-                  @JavascriptInterface
-                  public void setBleConfig(String mac, String name, String svc, String wrt, String ntf, String devIdHex) {
-                      SharedPreferences sp = getSharedPreferences("kiri_native", Context.MODE_PRIVATE);
-                      SharedPreferences.Editor ed = sp.edit();
-                      if (mac != null && !mac.trim().isEmpty()) ed.putString("mac", mac.trim());
-                      if (name != null && !name.trim().isEmpty()) ed.putString("name", name.trim());
-                      if (svc != null && !svc.trim().isEmpty()) ed.putString("svc", svc.trim());
-                      if (wrt != null && !wrt.trim().isEmpty()) ed.putString("wrt", wrt.trim());
-                      if (ntf != null && !ntf.trim().isEmpty()) ed.putString("ntf", ntf.trim());
-                      if (devIdHex != null && !devIdHex.trim().isEmpty()) ed.putString("dev_id", devIdHex.trim());
-                      ed.apply();
-                  }
-
-                  @JavascriptInterface
-                  public void startKeepAlive(String title, String text) {
-                      try {
-                          Intent svc = new Intent(MainActivity.this, KiriKeepAliveService.class);
-                          svc.setAction(KiriKeepAliveService.ACTION_START);
-                          svc.putExtra(KiriKeepAliveService.EXTRA_TITLE, title);
-                          svc.putExtra(KiriKeepAliveService.EXTRA_TEXT, text);
-                          ContextCompat.startForegroundService(MainActivity.this, svc);
-                      } catch (Exception ignored) {}
-                  }
-
-                  @JavascriptInterface
-                  public void stopKeepAlive() {
-                      try {
-                          Intent svc = new Intent(MainActivity.this, KiriKeepAliveService.class);
-                          svc.setAction(KiriKeepAliveService.ACTION_STOP);
-                          startService(svc);
-                      } catch (Exception ignored) {}
-                  }
-
-                  @JavascriptInterface
-                  public boolean isIgnoringBatteryOptimizations() {
-                      PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
-                      return pm != null && pm.isIgnoringBatteryOptimizations(getPackageName());
-                  }
-
-                  @JavascriptInterface
-                  public void requestBatteryOptimizationExemption() {
-                      runOnUiThread(() -> {
-                          if (isIgnoringBatteryOptimizations()) return;
-                          try {
-                              Intent i = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS);
-                              i.setData(Uri.parse("package:" + getPackageName()));
-                              startActivity(i);
-                          } catch (Exception e1) {
-                              try {
-                                  startActivity(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS));
-                              } catch (Exception e2) {
-                                  try {
-                                      Intent appInfo = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
-                                      appInfo.setData(Uri.parse("package:" + getPackageName()));
-                                      startActivity(appInfo);
-                                  } catch (Exception ignored) {}
-                              }
-                          }
-                      });
-                  }
-
-                  @JavascriptInterface
-                  public boolean scheduleSleepTimer(long triggerAtMs, int mins) {
-                      SharedPreferences sp = getSharedPreferences("kiri_native", Context.MODE_PRIVATE);
-                      sp.edit().putBoolean("timer_fired", false).putBoolean("timer_confirmed", false).apply();
-                      AlarmManager am = (AlarmManager) getSystemService(Context.ALARM_SERVICE);
-                      if (am == null) return false;
-                      Intent i = new Intent(MainActivity.this, TimerAlarmReceiver.class);
-                      int flags = Build.VERSION.SDK_INT >= Build.VERSION_CODES.M
-                          ? PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
-                          : PendingIntent.FLAG_UPDATE_CURRENT;
-                      PendingIntent pi = PendingIntent.getBroadcast(MainActivity.this, 7001, i, flags);
-                      try {
-                          if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !am.canScheduleExactAlarms()) {
-                              am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMs, pi);
-                          } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                              am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMs, pi);
-                          } else {
-                              am.set(AlarmManager.RTC_WAKEUP, triggerAtMs, pi);
-                          }
-                      } catch (SecurityException e) {
-                          if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                              am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMs, pi);
-                          } else {
-                              am.set(AlarmManager.RTC_WAKEUP, triggerAtMs, pi);
-                          }
-                      }
-                      return true;
-                  }
-
-                  @JavascriptInterface
-                  public void cancelSleepTimer() {
-                      SharedPreferences sp = getSharedPreferences("kiri_native", Context.MODE_PRIVATE);
-                      sp.edit().putBoolean("timer_fired", false).putBoolean("timer_confirmed", false).apply();
-                      AlarmManager am = (AlarmManager) getSystemService(Context.ALARM_SERVICE);
-                      if (am == null) return;
-                      Intent i = new Intent(MainActivity.this, TimerAlarmReceiver.class);
-                      int flags = Build.VERSION.SDK_INT >= Build.VERSION_CODES.M
-                          ? PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
-                          : PendingIntent.FLAG_UPDATE_CURRENT;
-                      PendingIntent pi = PendingIntent.getBroadcast(MainActivity.this, 7001, i, flags);
-                      am.cancel(pi);
-                  }
-
-                  @JavascriptInterface
-                  public String consumeTimerFired() {
-                      SharedPreferences sp = getSharedPreferences("kiri_native", Context.MODE_PRIVATE);
-                      boolean fired = sp.getBoolean("timer_fired", false);
-                      boolean confirmed = sp.getBoolean("timer_confirmed", false);
-                      if (fired || confirmed) {
-                          sp.edit().putBoolean("timer_fired", false).putBoolean("timer_confirmed", false).apply();
-                      }
-                      return "{\"fired\":" + fired + ",\"confirmed\":" + confirmed + "}";
-                  }
-
-                  @JavascriptInterface
-                  public boolean startLedShow(String payload) {
-                      try {
-                          if (!NativeLedShowRunner.canStart(MainActivity.this, payload)) {
-                              return false;
-                          }
-                          Intent svc = new Intent(MainActivity.this, KiriKeepAliveService.class);
-                          svc.setAction(KiriKeepAliveService.ACTION_LED_SHOW_START);
-                          svc.putExtra(KiriKeepAliveService.EXTRA_SHOW_PAYLOAD, payload);
-                          ContextCompat.startForegroundService(MainActivity.this, svc);
-                          return true;
-                      } catch (Exception e) {
-                          return false;
-                      }
-                  }
-
-                  @JavascriptInterface
-                  public void stopLedShow() {
-                      KiriKeepAliveService.stopLedShowDirect();
-                  }
-              }
-          }
-          EOF
-
-      - name: Build va ky file APK
+          if [ ! -d android ]; then
+            npx cap add android
+          fi
+          node native-android/patch-android.mjs --apply --run-number "$RUN_NUM"
+          npx cap sync android
+
+      - name: Xac dinh che do ky (Release vs Debug)
+        id: sign
         env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          MISSING=""
+          [ -z "$KEYSTORE_BASE64" ] && MISSING="$MISSING KEYSTORE_BASE64"
+          [ -z "$KEY_ALIAS" ] && MISSING="$MISSING KEY_ALIAS"
+          [ -z "$KEYSTORE_PASSWORD" ] && MISSING="$MISSING KEYSTORE_PASSWORD"
+          [ -z "$KEY_PASSWORD" ] && MISSING="$MISSING KEY_PASSWORD"
+
+          if [ -z "$MISSING" ]; then
+            echo "mode=release" >> "$GITHUB_OUTPUT"
+            echo "Du 4 Secrets -> Build & ky ban Release."
+          elif [ -z "$KEYSTORE_BASE64" ] && [ -z "$KEY_ALIAS" ] && [ -z "$KEYSTORE_PASSWORD" ] && [ -z "$KEY_PASSWORD" ]; then
+            echo "mode=debug" >> "$GITHUB_OUTPUT"
+            echo "Khong co Secrets (nhanh fork/test) -> Build ban Debug tach biet."
+          else
+            echo "LOI: Cau hinh Secrets ky APK bi thieu:$MISSING"
+            exit 1
+          fi
+
+      - name: Build, kiem tra Merged Manifest va ky APK
+        id: apk
+        env:
+          SIGN_MODE: ${{ steps.sign.outputs.mode }}
+          APP_VER: ${{ steps.ver.outputs.version }}
+          RUN_NUM: ${{ github.run_number }}
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
@@ -1620,22 +130,25 @@ jobs:
         run: |
           cd android
           chmod +x gradlew
-          OUT_APK="../Kiri-TH28-Pro-Max-v${{ steps.ver.outputs.version }}.apk"
 
-          if [ -n "$KEYSTORE_BASE64" ]; then
-            echo "Dang giai ma keystore..."
+          if [ "$SIGN_MODE" = "release" ]; then
             node -e '
               const fs = require("fs");
               const raw = (process.env.KEYSTORE_BASE64 || "").replace(/[^A-Za-z0-9+/=]/g, "");
               if (raw.length < 100) {
-                console.error("LOI: Secret KEYSTORE_BASE64 qua ngan hoac khong phai chuoi Base64 hop le!");
+                console.error("LOI: KEYSTORE_BASE64 khong hop le!");
                 process.exit(1);
               }
               fs.writeFileSync("release.keystore", Buffer.from(raw, "base64"));
             '
-            keytool -list -keystore release.keystore -alias "$KEY_ALIAS" -storepass "$KEYSTORE_PASSWORD" >/dev/null
-            echo "Keystore & alias hop le -> Dang build Release..."
+            keytool -list -keystore release.keystore -alias "$KEY_ALIAS" -storepass "$KEYSTORE_PASSWORD"
             ./gradlew assembleRelease -x lintVitalAnalyzeRelease -x lintVitalRelease
+
+            cd ..
+            node native-android/patch-android.mjs --verify-merged release
+            cd android
+
+            OUT_NAME="Kiri-TH28-Pro-Max-v${APP_VER}.apk"
             SDK_DIR="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
             BUILD_TOOLS=$(ls -d "$SDK_DIR"/build-tools/* | sort -V | tail -n 1)
             "$BUILD_TOOLS/zipalign" -v -p 4 app/build/outputs/apk/release/app-release-unsigned.apk app-aligned.apk
@@ -1644,25 +157,57 @@ jobs:
               --ks-key-alias "$KEY_ALIAS" \
               --ks-pass "pass:$KEYSTORE_PASSWORD" \
               --key-pass "pass:$KEY_PASSWORD" \
-              --out "$OUT_APK" app-aligned.apk
-            "$BUILD_TOOLS/apksigner" verify "$OUT_APK"
+              --out "../$OUT_NAME" app-aligned.apk
+            "$BUILD_TOOLS/apksigner" verify --verbose "../$OUT_NAME"
             rm -f release.keystore app-aligned.apk
+            echo "file=$OUT_NAME" >> "$GITHUB_OUTPUT"
+            echo "tag=v${APP_VER}" >> "$GITHUB_OUTPUT"
           else
-            echo "Chua cau hinh Secrets -> build ban Debug tam thoi..."
             ./gradlew assembleDebug
-            cp app/build/outputs/apk/debug/app-debug.apk "$OUT_APK"
+
+            cd ..
+            node native-android/patch-android.mjs --verify-merged debug
+            cd android
+
+            OUT_NAME="Kiri-TH28-Pro-Max-v${APP_VER}-debug-b${RUN_NUM}.apk"
+            cp app/build/outputs/apk/debug/app-debug.apk "../$OUT_NAME"
+            echo "file=$OUT_NAME" >> "$GITHUB_OUTPUT"
+            echo "tag=v${APP_VER}-debug-b${RUN_NUM}" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Tai APK len GitHub Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Kiri-TH28-Pro-Max-v${{ steps.ver.outputs.version }}
-          path: Kiri-TH28-Pro-Max-v${{ steps.ver.outputs.version }}.apk
+          name: ${{ steps.apk.outputs.file }}
+          path: ${{ steps.apk.outputs.file }}
+
+      - name: Kiem tra trung tag Release
+        id: relcheck
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG_NAME: ${{ steps.apk.outputs.tag }}
+          SIGN_MODE: ${{ steps.sign.outputs.mode }}
+          RUN_NUM: ${{ github.run_number }}
+        run: |
+          if [ "$SIGN_MODE" != "release" ]; then
+            echo "publish_tag=$TAG_NAME" >> "$GITHUB_OUTPUT"
+            echo "prerelease=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if gh release view "$TAG_NAME" >/dev/null 2>&1; then
+            echo "CANH BAO: Tag $TAG_NAME da ton tai tren GitHub Releases -> Khong ghi de ban cu."
+            echo "Chuyen sang prerelease rieng ${TAG_NAME}-b${RUN_NUM} de giu nguyen ban chinh."
+            echo "publish_tag=${TAG_NAME}-b${RUN_NUM}" >> "$GITHUB_OUTPUT"
+            echo "prerelease=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "publish_tag=$TAG_NAME" >> "$GITHUB_OUTPUT"
+            echo "prerelease=${{ contains(steps.ver.outputs.version, 'beta') }}" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Dang ban cap nhat len GitHub Releases
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v${{ steps.ver.outputs.version }}
-          name: Kiri TH28 Pro Max v${{ steps.ver.outputs.version }}
-          prerelease: ${{ contains(steps.ver.outputs.version, 'beta') }}
-          files: Kiri-TH28-Pro-Max-v${{ steps.ver.outputs.version }}.apk
+          tag_name: ${{ steps.relcheck.outputs.publish_tag }}
+          name: Kiri TH28 Pro Max ${{ steps.relcheck.outputs.publish_tag }}
+          prerelease: ${{ steps.relcheck.outputs.prerelease }}
+          files: ${{ steps.apk.outputs.file }}
