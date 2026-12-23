@@ -7,7 +7,6 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
-<link rel="manifest" href="manifest.json">
 <title>Kiri TH28 Pro Max</title>
 <style>
 :root{
@@ -460,20 +459,26 @@ input[type=number]{width:68px;text-align:center}
 .modal-bg.show{display:flex}
 .modal{width:100%;max-width:340px;background:var(--card);color:var(--txt);border-radius:22px;padding:18px;box-shadow:0 20px 50px rgba(0,0,0,.4)}
 .modal h3{margin:0 0 12px;font-size:.95rem;color:var(--txt)}
+.prot-sec{padding:10px 0;border-top:1px solid var(--bd)}
+.prot-sec:first-of-type{border-top:none;padding-top:2px}
+.prot-row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.prot-row b{font-size:.82rem;color:var(--txt);display:block}
+.prot-row small{font-size:.69rem;color:var(--mut);display:block;margin-top:2px}
+.prot-sub{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:8px;font-size:.76rem;color:var(--txt2)}
+.prot-sub input[type=number]{width:66px;padding:5px 7px;font-size:.78rem;text-align:center}
+.banner.soft{background:rgba(245,158,11,.15);border:1px solid rgba(245,158,11,.45);color:var(--txt)}
+.sess-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-top:8px}
+.sess-box{background:var(--card2);border:1px solid var(--bd);border-radius:11px;padding:8px 9px}
+.sess-box small{display:block;font-size:.64rem;color:var(--mut);font-weight:600}
+.sess-box b{display:block;font-size:.9rem;color:var(--txt);margin-top:2px;font-variant-numeric:tabular-nums}
+.sess-list{margin-top:10px;display:flex;flex-direction:column;gap:6px}
+.sess-item{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border-radius:11px;background:var(--card2);border:1px solid var(--bd);font-size:.73rem}
+.sess-item b{color:var(--txt);display:block;font-size:.78rem}
+.sess-item small{color:var(--mut);display:block;margin-top:2px}
+.seg2{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:var(--card2);padding:4px;border-radius:13px;border:1px solid var(--bd)}
+.seg2 button{background:transparent;border:none;border-radius:10px;padding:8px 6px;font-size:.78rem;font-weight:700;color:var(--mut);cursor:pointer;transition:.16s}
+.seg2 button.active{background:var(--card);color:var(--txt);box-shadow:0 2px 8px rgba(0,0,0,.09)}
 @media (prefers-reduced-motion:reduce){.fan-rotor.spinning,.led-layer,.radar.scanning::before{animation:none!important}}
-/* ===== VÁ v1.0.2: Vuốt chạm, Ngôn ngữ cạnh Theme & nút cân đối ===== */
-html,body{overscroll-behavior-y:contain}
-.lang-row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:11px;padding-top:11px;border-top:1px solid var(--bd)}
-.lang-lbl{font-size:.82rem;font-weight:700;color:var(--txt);white-space:nowrap}
-.seg2{display:grid;grid-template-columns:1fr 1fr;gap:5px;background:var(--card2);padding:3px;border-radius:12px;min-width:176px}
-.seg2 button{border:0;background:transparent;padding:7px 10px;border-radius:9px;font-size:.76rem;font-weight:700;color:var(--mut);box-shadow:none;min-height:34px}
-.seg2 button.active{background:var(--card);color:var(--acc-ink);box-shadow:0 2px 6px rgba(0,0,0,.09)}
-.repo-edit-row{display:grid;grid-template-columns:1fr auto;gap:7px;align-items:center}
-.span-all{grid-column:1 / -1}
-.bs-head,.bs-grab{touch-action:none}
-.pcard:focus-visible,.mcard:focus-visible,button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
-#toast{bottom:calc(20px + var(--safe-b))}
-  
 </style>
 </head>
 <body>
@@ -500,8 +505,7 @@ html,body{overscroll-behavior-y:contain}
 <header class="phdr">
   <div class="sig-row">
     <span class="sig-tag">[XuanKhanh]</span>
-        <span class="ver-pill" id="hdrVer">v1.0.2</span>
-
+    <span class="ver-pill" id="hdrVer">v1.0.2</span>
   </div>
   <div class="phdr-main">
     <button class="hbtn hide" id="bBack" onclick="goBack()" aria-label="Quay lại"><svg class="i"><use href="#i-back"/></svg></button>
@@ -521,9 +525,13 @@ html,body{overscroll-behavior-y:contain}
     <button class="sm ghost" id="bDismiss" style="display:none">Đóng</button>
   </div>
 </div>
+<div class="banner soft" id="softStopBar">
+  <span id="softStopTxt">Đang tắt êm xả nhiệt…</span>
+  <button class="sm" style="background:#d92d20;border-color:#b42318;color:#fff" onclick="forcePowerOffNow()" id="bForceOff">Tắt ngay</button>
+</div>
 <div class="banner alert" id="alertBar">
-  <span id="alertTxt">Cảnh báo nhiệt độ!</span>
-  <button class="sm ghost" onclick="ackAlert()">Tắt báo</button>
+  <span id="alertTxt">Cảnh báo bảo vệ!</span>
+  <button class="sm ghost" onclick="ackAlert()" id="bAckAlert">Tắt báo</button>
 </div>
 
 <!-- ==================== TAB 1: TRANG CHÍNH ==================== -->
@@ -619,8 +627,8 @@ html,body{overscroll-behavior-y:contain}
       </div>
       <div class="stt">
         <span class="stt-ic"><svg class="i"><use href="#i-plug"/></svg></span>
-        <b id="heroVolt">-- V?</b>
-        <small>Điện áp (b18)</small>
+        <b id="heroVolt">-- V</b>
+        <small data-i18n="heroVoltLbl">Điện áp (b18)</small>
       </div>
       <div class="stt">
         <span class="stt-ic"><svg class="i"><use href="#i-thermo"/></svg></span>
@@ -686,12 +694,12 @@ html,body{overscroll-behavior-y:contain}
         <span class="chev"><svg class="i"><use href="#i-next"/></svg></span>
       </div>
 
-      <div class="pcard" role="button" tabindex="0" onclick="openTx('chart')">
+      <div class="pcard" id="protectShortcutCard" role="button" tabindex="0" onclick="openTx('protectCard')">
         <div class="pc-top">
           <span class="pc-ic"><svg class="i"><use href="#i-shield"/></svg></span>
-          <button class="sw-t sm-sw" id="alertSwitch" onclick="event.stopPropagation();haptic();toggleAlertCard()" aria-label="Bật / tắt cảnh báo nhiệt độ"></button>
+          <button class="sw-t sm-sw" id="alertSwitch" onclick="event.stopPropagation();haptic();toggleAlertCard()" aria-label="Bật / tắt bảo vệ & cảnh báo"></button>
         </div>
-        <div><div class="pc-title">Cảnh báo nhiệt</div><div class="pc-sub" id="alertCardSub">Đang tắt</div></div>
+        <div><div class="pc-title" data-i18n="cardProtect">Bảo vệ &amp; Cảnh báo</div><div class="pc-sub" id="alertCardSub">Đang tắt</div></div>
         <span class="chev"><svg class="i"><use href="#i-next"/></svg></span>
       </div>
     </div>
@@ -743,8 +751,7 @@ html,body{overscroll-behavior-y:contain}
         <span class="chev"><svg class="i"><use href="#i-next"/></svg></span>
       </div>
     </div>
-        <p class="foot">Kiri TH28 Pro Max · v1.0.2 · [XuanKhanh]</p>
-
+    <p class="foot">Kiri TH28 Pro Max · v1.0.2 · [XuanKhanh]</p>
   </div>
 </section>
 
@@ -860,21 +867,73 @@ html,body{overscroll-behavior-y:contain}
   </div>
 </section>
 
-<!-- ==================== TAB 3: BIỂU ĐỒ & CSV ==================== -->
+<!-- ==================== TAB 3: BIỂU ĐỒ, PHIÊN CHƠI & BẢO VỆ ==================== -->
 <section class="tab-pane sub" id="tab-chart">
   <div class="card">
-    <div class="card-h"><span>Thông số thời gian thực (B1)</span></div>
+    <div class="card-h">
+      <span data-i18n="rtTitle">Thông số thời gian thực (B1)</span>
+      <span class="badge info" id="chargerBadge">Chờ nguồn</span>
+    </div>
     <div class="stat-grid">
-      <div class="sbox temp"><small>Nhiệt độ sò (b16)</small><b id="valTemp">-- °C</b><span id="subTemp">Min -- | Max --</span></div>
-      <div class="sbox pwr"><small>Công suất (b20)</small><b id="valPwr">-- W</b><span id="subPwr">Max --W | TB --W</span></div>
-      <div class="sbox"><small>Chế độ / Mức thật</small><b id="valLvl">--</b><span id="subMode">chờ B1 hợp lệ</span></div>
-      <div class="sbox unc"><small>b18 — điện áp?</small><b id="valVolt">--</b><span id="subVolt">raw: -- (chia 10)</span></div>
+      <div class="sbox temp"><small data-i18n="sTemp">Nhiệt độ sò (b16)</small><b id="valTemp">-- °C</b><span id="subTemp">Min -- | Max --</span></div>
+      <div class="sbox pwr"><small data-i18n="sPwr">Công suất (b20)</small><b id="valPwr">-- W</b><span id="subPwr">Max --W | TB --W</span></div>
+      <div class="sbox"><small data-i18n="sVolt">Điện áp USB-C (b18)</small><b id="valVolt">-- V</b><span id="subVolt">Dòng ~-- A · -- Wh</span></div>
+      <div class="sbox"><small data-i18n="sMode">Chế độ / Mức thật</small><b id="valLvl">--</b><span id="subMode">chờ B1 hợp lệ</span></div>
+    </div>
+  </div>
+
+  <div class="card" id="protectCard">
+    <div class="card-h">
+      <span data-i18n="protTitle">Bảo vệ sò &amp; Cảnh báo</span>
+      <span class="badge" id="protStateBadge">Đang tắt</span>
+    </div>
+
+    <div class="prot-sec">
+      <div class="prot-row">
+        <div><b data-i18n="protTempT">Cảnh báo ngưỡng nhiệt độ</b><small data-i18n="protTempS">Báo khi mặt lạnh quá nóng hoặc quá lạnh</small></div>
+        <label class="chk-sw"><input type="checkbox" id="chkAlert" onchange="haptic();saveCfg();if(curTab==='chart')drawChart()"><i></i></label>
+      </div>
+      <div class="prot-sub">
+        <span><span data-i18n="hotLbl">Nóng &gt;</span> <input type="number" id="thHot" value="20" onchange="saveCfg()"> °C</span>
+        <span><span data-i18n="coldLbl">Lạnh &lt;</span> <input type="number" id="thCold" value="-15" onchange="saveCfg()"> °C</span>
+      </div>
+      <div class="prot-sub">
+        <label style="display:flex;align-items:center;gap:6px"><input type="checkbox" id="chkBeep" checked onchange="saveCfg()"> <span data-i18n="beepLbl">Bíp / Rung khi báo</span></label>
+        <button class="sm ghost" onclick="testBeep()" data-i18n="testBeepBtn">Test bíp</button>
+      </div>
+    </div>
+
+    <div class="prot-sec">
+      <div class="prot-row">
+        <div><b data-i18n="protVoltT">Cảnh báo sụt áp bất thường</b><small data-i18n="protVoltS">Phát hiện củ sạc / cáp tụt áp sâu khi tải cao (b18)</small></div>
+        <label class="chk-sw"><input type="checkbox" id="chkVoltGuard" checked onchange="haptic();saveCfg()"><i></i></label>
+      </div>
+      <div class="prot-sub">
+        <label style="display:flex;align-items:center;gap:6px"><input type="checkbox" id="chkVoltAutoDrop" onchange="saveCfg()"> <span data-i18n="voltDropLbl">Tự hạ về 70% nếu sụt áp nặng</span></label>
+      </div>
+    </div>
+
+    <div class="prot-sec">
+      <div class="prot-row">
+        <div><b data-i18n="protSoftT">Tắt êm chống sốc nhiệt (Soft Stop)</b><small data-i18n="protSoftS">Hạ bậc 60% → 30% → 15% (~10s) để xả nhiệt trước khi cắt nguồn</small></div>
+        <label class="chk-sw"><input type="checkbox" id="chkSoftStop" checked onchange="haptic();saveCfg()"><i></i></label>
+      </div>
+    </div>
+
+    <div class="prot-sec">
+      <div class="prot-row">
+        <div><b data-i18n="protFanT">Chống quá nhiệt / kẹt quạt</b><small data-i18n="protFanS">Báo động khi ăn ≥20W liên tục 45s mà nhiệt tăng ngược hoặc &gt;38°C</small></div>
+        <label class="chk-sw"><input type="checkbox" id="chkFanGuard" checked onchange="haptic();saveCfg()"><i></i></label>
+      </div>
+      <div class="prot-sub">
+        <label style="display:flex;align-items:center;gap:6px"><input type="checkbox" id="chkFanAutoCut" checked onchange="saveCfg()"> <span data-i18n="fanCutLbl">Tự ngắt nguồn (B4 00) khi quá nhiệt</span></label>
+      </div>
     </div>
   </div>
 
   <div class="card">
     <div class="card-h">
-      <span>Biểu đồ Nhiệt độ &amp; Công suất</span>
+      <span data-i18n="chartTitle">Biểu đồ Nhiệt độ &amp; Công suất</span>
       <span style="display:flex;gap:5px">
         <select id="chartWin" onchange="drawChart()" style="padding:4px 7px;font-size:.69rem">
           <option value="120">2 phút</option><option value="600">10 phút</option><option value="0">Tất cả</option>
@@ -884,9 +943,9 @@ html,body{overscroll-behavior-y:contain}
     </div>
     <div id="chartWrap">
       <div class="legend">
-        <span class="leg-t">● Nhiệt độ (°C)</span>
+        <span class="leg-t" data-i18n="legTemp">● Nhiệt độ (°C)</span>
         <span id="chartPts" style="font-family:monospace">0 mẫu</span>
-        <span class="leg-p">● Công suất (W)</span>
+        <span class="leg-p" data-i18n="legPwr">● Công suất (W)</span>
       </div>
       <canvas id="teleChart" width="500" height="190"></canvas>
     </div>
@@ -898,38 +957,44 @@ html,body{overscroll-behavior-y:contain}
     </div>
   </div>
 
-  <div class="card">
-    <div class="card-h"><span>Cảnh báo ngưỡng nhiệt độ</span></div>
-    <div class="row" style="margin-top:0">
-      <label><input type="checkbox" id="chkAlert" onchange="saveCfg()"> Bật cảnh báo</label>
-      <label><input type="checkbox" id="chkBeep" checked onchange="saveCfg()"> Bíp / Rung</label>
-      <button class="sm ghost" onclick="testBeep()">Test bíp</button>
+  <div class="card" id="sessionCard">
+    <div class="card-h">
+      <span data-i18n="sessTitle">Báo cáo phiên &amp; So sánh hạ nhiệt</span>
+      <button class="sm ghost" onclick="resetSession()" style="padding:4px 8px;font-size:.69rem" data-i18n="sessNew">Phiên mới</button>
     </div>
-    <div class="row">
-      <span>Nóng &gt; <input type="number" id="thHot" value="20" onchange="saveCfg()"> °C</span>
-      <span>Lạnh &lt; <input type="number" id="thCold" value="-15" onchange="saveCfg()"> °C</span>
+    <div class="sess-grid">
+      <div class="sess-box"><small data-i18n="sessDur">Thời lượng</small><b id="ssDur">00:00</b></div>
+      <div class="sess-box"><small data-i18n="sessRange">Bắt đầu → Min</small><b id="ssRange">-- → --</b></div>
+      <div class="sess-box"><small data-i18n="sessRate">Tốc độ hạ</small><b id="ssRate">-- °C/p</b></div>
+      <div class="sess-box"><small data-i18n="sessT0">Chạm 0°C</small><b id="ssT0">--</b></div>
+      <div class="sess-box"><small data-i18n="sessT10">Chạm -10°C</small><b id="ssT10">--</b></div>
+      <div class="sess-box"><small data-i18n="sessWh">Điện năng</small><b id="ssWh">0.00 Wh</b></div>
     </div>
+    <div class="row" style="margin-top:10px">
+      <input id="sessLabelInput" type="text" placeholder="Nhãn phiên (vd: Củ 120W cáp zin)" style="flex:1;min-width:140px;font-family:inherit;font-size:.78rem;padding:7px 10px">
+      <button class="sm pri" onclick="saveCurrentSession()" data-i18n="sessSave">Lưu phiên</button>
+    </div>
+    <div class="sess-list" id="sessList"></div>
   </div>
 </section>
 
 <!-- ==================== TAB 4: CÀI ĐẶT & KẾT NỐI (GỌN GÀNG) ==================== -->
 <section class="tab-pane sub" id="tab-tx">
-    <div class="card">
-    <div class="card-h"><span data-i18n="ui_title">Giao diện hiển thị</span><span class="badge info" id="themeNowBadge">Theo hệ thống</span></div>
+  <!-- 1. Giao diện & Ngôn ngữ -->
+  <div class="card">
+    <div class="card-h"><span data-i18n="themeTitle">Giao diện hiển thị</span><span class="badge info" id="themeNowBadge">Theo hệ thống</span></div>
     <div class="seg3" id="themeSeg">
-      <button data-theme-opt="light" onclick="haptic();setThemeMode('light')" data-i18n="theme_light">Sáng</button>
-      <button data-theme-opt="dark" onclick="haptic();setThemeMode('dark')" data-i18n="theme_dark">Tối</button>
-      <button data-theme-opt="auto" onclick="haptic();setThemeMode('auto')" data-i18n="theme_auto">Hệ thống</button>
+      <button data-theme-opt="light" onclick="haptic();setThemeMode('light')" data-i18n="thLight">Sáng</button>
+      <button data-theme-opt="dark" onclick="haptic();setThemeMode('dark')" data-i18n="thDark">Tối</button>
+      <button data-theme-opt="auto" onclick="haptic();setThemeMode('auto')" data-i18n="thAuto">Hệ thống</button>
     </div>
-    <div class="lang-row">
-      <span class="lang-lbl" data-i18n="lang_label">Ngôn ngữ</span>
-      <div class="seg2" id="langSeg">
-        <button data-lang-opt="vi" onclick="haptic();setLang('vi')">Tiếng Việt</button>
-        <button data-lang-opt="en" onclick="haptic();setLang('en')">English</button>
-      </div>
+    <div class="card-h" style="margin-top:14px;padding-top:12px;border-top:1px solid var(--bd)"><span data-i18n="langTitle">Ngôn ngữ / Language</span><span class="badge info" id="langNowBadge">Tiếng Việt</span></div>
+    <div class="seg2" id="langSeg">
+      <button data-lang-opt="vi" onclick="haptic();setLang('vi')">Tiếng Việt</button>
+      <button data-lang-opt="en" onclick="haptic();setLang('en')">English</button>
     </div>
-  </div> 
-  
+  </div>
+
   <!-- 2. Tiện ích kết nối & Chế độ thử -->
   <div class="card">
     <div class="card-h"><span>Kết nối &amp; Chế độ thử</span><span id="bridgeStatus" class="badge info">Web BLE</span></div>
@@ -949,27 +1014,25 @@ html,body{overscroll-behavior-y:contain}
       <button id="bPwrOn" onclick="haptic();reqPower(true)">Bật nguồn (B4 01)</button>
       <button id="bPwrOff" onclick="haptic();reqPower(false)">Tắt hẳn (B4 00)</button>
     </div>
-        <div class="g2" style="margin-top:8px">
-      <button class="ghost span-all" id="bPollPair" onclick="haptic();manualPollPair()" data-i18n="btn_poll_pair">Hỏi B1 + B9 ngay</button>
-      <button class="ghost span-all" id="bInstall" style="display:none" onclick="installPwa()" data-i18n="btn_install_pwa">Cài PWA offline</button>
-    </div> 
+    <div class="g2" style="margin-top:8px">
+      <button class="ghost" onclick="haptic();manualPollPair()">Hỏi B1 + B9 ngay</button>
+      <button class="ghost" id="bInstall" style="display:none" onclick="installPwa()">Cài PWA offline</button>
+    </div>
   </div>
 
   <!-- 3. Phiên bản & Cập nhật -->
   <div class="card">
-        <div class="card-h"><span>Phiên bản &amp; Cập nhật</span><span class="badge on" id="verBadge">v1.0.2</span></div>
-        <div class="fld" style="margin-top:0">
-      <label data-i18n="repo_label">Kho GitHub phát hành (owner/repo)</label>
-      <div class="repo-edit-row">
-        <input id="cfgRepo" type="text" placeholder="khanh33asd-ops/kiri-th28-apk" onchange="saveCfg()">
-        <button class="sm ghost" type="button" onclick="haptic();resetUpdateRepo()" data-i18n="btn_default">Mặc định</button>
-      </div>
+    <div class="card-h"><span>Phiên bản &amp; Cập nhật</span><span class="badge on" id="verBadge">v1.0.2</span></div>
+    <div class="fld" style="margin-top:0">
+      <label>Kho GitHub phát hành (owner/repo)</label>
+      <input id="cfgRepo" type="text" placeholder="vd: khanh33asd-ops/kiri-th28-apk" onchange="saveCfg()">
     </div>
     <div class="g2" style="margin-top:9px">
-      <button class="pri span-all" id="bCheckUpd" onclick="checkUpdates()" data-i18n="btn_check_upd">Kiểm tra cập nhật</button>
-      <button class="ghost" id="bOpenRel" style="display:none" onclick="openReleaseUrl()" data-i18n="btn_open_rel">Mở trang tải</button>
+      <button class="pri" id="bCheckUpd" onclick="checkUpdates()">Kiểm tra cập nhật</button>
+      <button class="ghost" id="bOpenRel" style="display:none" onclick="openReleaseUrl()">Mở trang tải</button>
     </div>
-    <div class="upd-box" id="updStatus">Đang chạy bản <b>1.0.2</b> · [XuanKhanh].</div>
+    <div class="upd-box" id="updStatus">Đang chạy phiên bản <b>1.0.2</b> · [XuanKhanh].</div>
+  </div>
 
   <!-- 4. Thu gọn: Cấu hình BLE & TX nâng cao -->
   <details class="acc-card">
@@ -991,7 +1054,7 @@ html,body{overscroll-behavior-y:contain}
         <div class="fld"><label>TX hỏi B9</label><input id="txCfgB9" type="text" value="B9"></div>
       </div>
       <div class="fld"><label>DEV_ID (6 byte hex)</label><input id="cfgDevId" type="text" value="0A 03 00 00 27 96"></div>
-        <details class="acc-card" id="accB1" ontoggle="if(this.open){renderB1Table();renderB9Raw();}">
+      <div class="fld"><label>Service UUID (SVC)</label><input id="cfgSvc" type="text" value="6e400001-b5a3-f393-e0a9-e50e24dcca9e"></div>
       <div class="g2">
         <div class="fld"><label>Write UUID (WRT)</label><input id="cfgWrt" type="text" value="6e400002-b5a3-f393-e0a9-e50e24dcca9e"></div>
         <div class="fld"><label>Notify UUID (NTF)</label><input id="cfgNtf" type="text" value="6e400003-b5a3-f393-e0a9-e50e24dcca9e"></div>
@@ -1139,13 +1202,12 @@ html,body{overscroll-behavior-y:contain}
 </div>
 
 <div id="toast"></div>
-
 <script>
 /* =====================================================================
    KIRI TH28 PRO MAX — v1.0.2-beta · [XuanKhanh]
    ===================================================================== */
 
-const APP_VERSION = '1.0.2-beta';
+const APP_VERSION = '1.0.2';
 
 const DEFAULT_CFG = {
   svc: '6e400001-b5a3-f393-e0a9-e50e24dcca9e',
@@ -1156,9 +1218,11 @@ const DEFAULT_CFG = {
   pollCmdB1: 0xB1, pollExtB1: [],
   pollCmdB9: 0xB9, pollExtB9: [],
   ord: 'RGB', ramp: true, autoReconn: true, scanAll: true,
-  modeLedSync: true, theme: 'auto',
+  modeLedSync: true, theme: 'auto', lang: 'vi',
   alert: false, thHot: 20, thCold: -15, beep: true,
-  githubRepo: 'khanh33asd-ops/kiri-th28'
+  voltGuard: true, voltAutoDrop: false,
+  softStop: true, fanGuard: true, fanAutoCut: true,
+  githubRepo: 'khanh33asd-ops/kiri-th28-apk'
 };
 
 const VALID_CMDS = new Set([0xB1, 0xB4, 0xB5, 0xB6, 0xB7, 0xB9]);
@@ -1213,6 +1277,59 @@ window.setThemeMode = mode => {
   cfg.theme = ['light', 'dark', 'auto'].includes(mode) ? mode : 'auto';
   applyTheme(); saveCfg();
 };
+
+// ================= NGÔN NGỮ (VI / EN) =================
+const I18N = {
+  vi: {
+    tabCtrl: 'Kiri TH28 Pro Max', tabLed: 'Điều chỉnh màu', tabChart: 'Biểu đồ & Bảo vệ', tabTx: 'Cài đặt & Kết nối',
+    heroVoltLbl: 'Điện áp (b18)', cardProtect: 'Bảo vệ & Cảnh báo',
+    rtTitle: 'Thông số thời gian thực (B1)', sTemp: 'Nhiệt độ sò (b16)', sPwr: 'Công suất (b20)', sVolt: 'Điện áp USB-C (b18)', sMode: 'Chế độ / Mức thật',
+    protTitle: 'Bảo vệ sò & Cảnh báo', protTempT: 'Cảnh báo ngưỡng nhiệt độ', protTempS: 'Báo khi mặt lạnh quá nóng hoặc quá lạnh',
+    hotLbl: 'Nóng >', coldLbl: 'Lạnh <', beepLbl: 'Bíp / Rung khi báo', testBeepBtn: 'Test bíp',
+    protVoltT: 'Cảnh báo sụt áp bất thường', protVoltS: 'Phát hiện củ sạc / cáp tụt áp sâu khi tải cao (b18)', voltDropLbl: 'Tự hạ về 70% nếu sụt áp nặng',
+    protSoftT: 'Tắt êm chống sốc nhiệt (Soft Stop)', protSoftS: 'Hạ bậc 60% → 30% → 15% (~10s) để xả nhiệt trước khi cắt nguồn',
+    protFanT: 'Chống quá nhiệt / kẹt quạt', protFanS: 'Báo động khi ăn ≥20W liên tục 45s mà nhiệt tăng ngược hoặc >38°C', fanCutLbl: 'Tự ngắt nguồn (B4 00) khi quá nhiệt',
+    chartTitle: 'Biểu đồ Nhiệt độ & Công suất', legTemp: '● Nhiệt độ (°C)', legPwr: '● Công suất (W)',
+    sessTitle: 'Báo cáo phiên & So sánh hạ nhiệt', sessNew: 'Phiên mới', sessDur: 'Thời lượng', sessRange: 'Bắt đầu → Min',
+    sessRate: 'Tốc độ hạ', sessT0: 'Chạm 0°C', sessT10: 'Chạm -10°C', sessWh: 'Điện năng', sessSave: 'Lưu phiên',
+    themeTitle: 'Giao diện hiển thị', thLight: 'Sáng', thDark: 'Tối', thAuto: 'Hệ thống', langTitle: 'Ngôn ngữ / Language',
+    bForceOff: 'Tắt ngay', bAckAlert: 'Tắt báo'
+  },
+  en: {
+    tabCtrl: 'Kiri TH28 Pro Max', tabLed: 'LED Lighting', tabChart: 'Charts & Protection', tabTx: 'Settings & BLE',
+    heroVoltLbl: 'Input Volt (b18)', cardProtect: 'Protection & Alerts',
+    rtTitle: 'Real-time Telemetry (B1)', sTemp: 'Cold Plate (b16)', sPwr: 'Power (b20)', sVolt: 'USB-C Voltage (b18)', sMode: 'Mode / Actual Level',
+    protTitle: 'Cooler Protection & Alerts', protTempT: 'Temperature Threshold Alert', protTempS: 'Alert when cold plate is too hot or too cold',
+    hotLbl: 'Hot >', coldLbl: 'Cold <', beepLbl: 'Beep / Vibrate', testBeepBtn: 'Test Beep',
+    protVoltT: 'Voltage Sag Guard', protVoltS: 'Detect weak charger/cable voltage drop under load (b18)', voltDropLbl: 'Auto drop to 70% on severe sag',
+    protSoftT: 'Soft Stop (Anti Thermal Shock)', protSoftS: 'Step down 60% → 30% → 15% (~10s) to vent heat before power off',
+    protFanT: 'Overheat / Fan Stall Guard', protFanS: 'Alarm if ≥20W for 45s with rising temp or >38°C', fanCutLbl: 'Auto cut power (B4 00) on overheat',
+    chartTitle: 'Temperature & Power Chart', legTemp: '● Temp (°C)', legPwr: '● Power (W)',
+    sessTitle: 'Session Report & Cooling Speed', sessNew: 'New', sessDur: 'Duration', sessRange: 'Start → Min',
+    sessRate: 'Cool Rate', sessT0: 'Time to 0°C', sessT10: 'Time to -10°C', sessWh: 'Energy', sessSave: 'Save',
+    themeTitle: 'Appearance', thLight: 'Light', thDark: 'Dark', thAuto: 'System', langTitle: 'Language / Ngôn ngữ',
+    bForceOff: 'Cut Now', bAckAlert: 'Mute'
+  }
+};
+function t(key) { return (I18N[cfg.lang] && I18N[cfg.lang][key]) || I18N.vi[key] || key; }
+function applyLang() {
+  const isEn = cfg.lang === 'en';
+  document.documentElement.lang = isEn ? 'en' : 'vi';
+  TAB_TITLES.ctrl = t('tabCtrl'); TAB_TITLES.led = t('tabLed'); TAB_TITLES.chart = t('tabChart'); TAB_TITLES.tx = t('tabTx');
+  if ($('hTitle')) $('hTitle').textContent = TAB_TITLES[curTab] || TAB_TITLES.ctrl;
+  document.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = t(el.dataset.i18n); });
+  if ($('bForceOff')) $('bForceOff').textContent = t('bForceOff');
+  if ($('bAckAlert')) $('bAckAlert').textContent = t('bAckAlert');
+  document.querySelectorAll('#langSeg button').forEach(b => b.classList.toggle('active', b.dataset.langOpt === cfg.lang));
+  if ($('langNowBadge')) $('langNowBadge').textContent = isEn ? 'English' : 'Tiếng Việt';
+  syncPivaCards();
+}
+window.setLang = lang => {
+  cfg.lang = lang === 'en' ? 'en' : 'vi';
+  applyLang(); saveCfg();
+  toast(cfg.lang === 'en' ? 'Switched to English' : 'Đã chuyển sang Tiếng Việt');
+};
+
 if (sysDarkMq) {
   const onSysTheme = () => { if (cfg.theme === 'auto') applyTheme(); };
   if (sysDarkMq.addEventListener) sysDarkMq.addEventListener('change', onSysTheme);
@@ -1272,7 +1389,10 @@ const state = {
     hasB9: false, led: null, b0: null, b2: null, rgb: null, b9: null
   },
   optimistic: null, inferred: null, pending: null,
-  stats: { ok: 0, badCs: 0, frag: 0, minT: null, maxT: null, maxW: null, sumW: 0, cntW: 0 },
+  stats: { ok: 0, badCs: 0, frag: 0, minT: null, maxT: null, maxW: null, sumW: 0, cntW: 0, wh: 0, lastWhTs: 0, peakV: 0, lowVoltTicks: 0 },
+  session: { active: false, startedAt: 0, startTemp: null, minTemp: null, t0Sec: null, t10Sec: null, sumW: 0, maxW: 0, sumV: 0, cnt: 0, wh: 0 },
+  fanGuard: { highWStartAt: 0, baseTemp: null, tripped: false },
+  softStop: { active: false, token: 0, timer: null },
   history: [], recording: false, csvRows: [], snaps: { c100: null, turbo: null },
   ledUi: { id: 6, rgb: [255, 42, 60], dragging: false, lastInteract: 0 },
   sliderDragging: false, alertMutedUntil: 0, lastBeepAt: 0,
@@ -1287,7 +1407,7 @@ let userDisconnected = false, reconnAttempts = 0, reconnTimer = null;
 let seq = 1, pollTimer = null, pollTog = false, pollYieldUntil = 0;
 let rampTimer = null, rampToken = 0, nudgeTimer = null, ledDebounce = null, lastLedTx = 0;
 let ledSeqToken = 0, ledSeqTimer = null;
-let discArmUntil = 0, latestReleaseUrl = '';
+let discArmUntil = 0, latestReleaseUrl = '', bleConnecting = false;
 
 const txQueue = [];
 let txBusy = false;
@@ -1326,10 +1446,11 @@ window.switchTab = name => {
 };
 window.goBack = () => window.switchTab('ctrl');
 window.openTx = anchor => {
-  window.switchTab(anchor === 'chart' ? 'chart' : 'tx');
+  const isChart = anchor === 'chart' || anchor === 'protectCard';
+  window.switchTab(isChart ? 'chart' : 'tx');
   setTimeout(() => {
-    const el = $(anchor === 'chart' ? 'chkAlert' : anchor);
-    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    const el = $(anchor === 'chart' ? 'protectCard' : anchor);
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }, 80);
 };
 window.addEventListener('popstate', () => showTab(history.state && history.state.kiriTab ? history.state.kiriTab : 'ctrl'));
@@ -1560,10 +1681,19 @@ function handleB1(pkt) {
   if (!(a.mode === 0x15 && a.lvl === 100)) state.inferred = null;
 
   const st = state.stats;
+  const dtHr = st.lastWhTs ? Math.min(10, Math.max(0, (a.lastB1At - st.lastWhTs) / 1000)) / 3600 : 0;
+  st.lastWhTs = a.lastB1At;
+  const dWh = a.pwrW * dtHr;
+  st.wh += dWh;
+  const volt = a.b18 / 10;
+  if (volt > st.peakV) st.peakV = volt;
+
   if (st.minT === null || a.temp < st.minT) st.minT = a.temp;
   if (st.maxT === null || a.temp > st.maxT) st.maxT = a.temp;
   if (st.maxW === null || a.pwrW > st.maxW) st.maxW = a.pwrW;
   st.sumW += a.pwrW; st.cntW++;
+
+  updateSessionMetrics(a, volt, dWh);
 
   state.history.push({ ts: a.lastB1At, temp: a.temp, pwrW: a.pwrW });
   if (state.history.length > 3600) state.history.shift();
@@ -1572,16 +1702,17 @@ function handleB1(pkt) {
     state.csvRows.push([
       new Date(a.lastB1At).toISOString(), a.pwr ? 1 : 0,
       MODE_NAME[a.mode] || ('0x' + h2(a.mode)), a.lvl, a.temp, a.pwrW,
-      (a.b18 / 10).toFixed(1), state.inferred || '', toHex(pkt)
+      volt.toFixed(1), state.inferred || '', toHex(pkt)
     ]);
     $('bCsv').textContent = `Xuất CSV (${state.csvRows.length})`;
   }
 
+  if ($('rawB1')) $('rawB1').textContent = `B1 (${pkt.length}B): ${toHex(pkt)}`;
   checkPendingSatisfied();
   renderFromTruth();
   if (curTab === 'tx' && $('accB1')?.open) renderB1Table();
   if (curTab === 'chart') drawChart();
-  checkTempAlert(a.temp);
+  runProtectionGuards(a, volt);
 }
 
 function handleB9(pkt) {
@@ -1719,15 +1850,18 @@ function renderFromTruth() {
   const avgW = st.cntW ? (st.sumW / st.cntW).toFixed(1) : '--';
 
   if (a.hasB1) {
+    const v = a.b18 / 10;
+    const amp = v > 0.5 ? (a.pwrW / v).toFixed(2) : '--';
     $('heroTemp').textContent = a.temp;
     $('heroPwr').textContent = a.pwrW;
-    $('heroVolt').textContent = `${(a.b18 / 10).toFixed(1)} V?`;
+    $('heroVolt').textContent = `${v.toFixed(1)} V`;
     $('valTemp').textContent = `${a.temp} °C`;
     $('subTemp').textContent = `Min ${st.minT ?? '--'}° | Max ${st.maxT ?? '--'}°`;
     $('valPwr').textContent = `${a.pwrW} W`;
     $('subPwr').textContent = `Max ${st.maxW ?? '--'}W | TB ${avgW}W`;
-    $('valVolt').textContent = (a.b18 / 10).toFixed(1) + ' V?';
-    $('subVolt').textContent = `b18=${a.b18} (0x${h2(a.b18)})`;
+    $('valVolt').textContent = `${v.toFixed(1)} V`;
+    $('subVolt').textContent = `~${amp} A · ${st.wh.toFixed(2)} Wh`;
+    updateChargerBadge(a, v);
   }
 
   $('heroLvl').textContent = eff.mode === 0x15 ? `${eff.lvl}%` : mName;
@@ -1834,13 +1968,63 @@ window.onMainPowerToggle = () => {
   const eff = getEffectiveB1();
   reqPower(eff.hasB1 ? !eff.pwr : true);
 };
-window.reqPower = on => {
+function cancelSoftStop() {
+  state.softStop.token++;
+  if (state.softStop.timer) { clearTimeout(state.softStop.timer); state.softStop.timer = null; }
+  state.softStop.active = false;
+  if ($('softStopBar')) $('softStopBar').classList.remove('show');
+}
+window.forcePowerOffNow = () => {
+  cancelSoftStop();
+  reqPower(false, { forceImmediate: true });
+};
+window.reqPower = (on, opts = {}) => {
   stopRamp(); clearTimeout(nudgeTimer);
-  if (!on) { cancelModeLedSeq(); if (state.timer.active) cancelSleepTimer(true); }
+  if (on) { cancelSoftStop(); }
+  else {
+    cancelModeLedSeq();
+    if (state.timer.active) cancelSleepTimer(true);
+    const a = state.actual;
+    const isHeavy = a.hasB1 && a.pwr && (a.mode === 0x13 || (a.mode === 0x15 && a.lvl >= 70) || a.pwrW >= 24);
+    if (!opts.forceImmediate && cfg.softStop && isHeavy && !state.softStop.active) {
+      startSoftStop();
+      return;
+    }
+    cancelSoftStop();
+  }
   setOptimistic({ pwr: on }, 800);
-  startPending(on ? 'Bật nguồn' : 'Tắt nguồn', a => a.hasB1 && a.pwr === on, () => reqPower(on), { btnId: 'bPwrToggle' });
+  startPending(on ? 'Bật nguồn' : 'Tắt nguồn', a => a.hasB1 && a.pwr === on, () => reqPower(on, { forceImmediate: true }), { btnId: 'bPwrToggle' });
   enqueueCmd(0xB4, [on ? 1 : 0], { priority: true, coalesce: false }).then(() => pollSoon('B1')).catch(() => {});
 };
+function startSoftStop() {
+  cancelSoftStop();
+  const tok = state.softStop.token;
+  state.softStop.active = true;
+  const steps = [60, 30, 15];
+  const bar = $('softStopBar'), txt = $('softStopTxt');
+  if (bar) bar.classList.add('show');
+  log('Bắt đầu Tắt êm (Soft Stop): 60% → 30% → 15% → Tắt');
+  (async () => {
+    try {
+      if (!state.actual.hasB1 || state.actual.mode !== 0x15) {
+        await enqueueCmd(0xB5, [0x15], { priority: true });
+        await sleep(120);
+      }
+      for (let i = 0; i < steps.length; i++) {
+        if (tok !== state.softStop.token || (!state.connected && !state.demo)) return;
+        const lv = steps[i];
+        if (txt) txt.textContent = cfg.lang === 'en'
+          ? `Soft Stop: cooling down (${lv}%) — step ${i + 1}/3…`
+          : `Tắt êm xả nhiệt: ${lv}% (bước ${i + 1}/3)…`;
+        await enqueueCmd(0xB6, [lv], { priority: true });
+        await new Promise(r => { state.softStop.timer = setTimeout(r, 3400); });
+      }
+      if (tok !== state.softStop.token) return;
+      cancelSoftStop();
+      reqPower(false, { forceImmediate: true });
+    } catch (_) { cancelSoftStop(); }
+  })();
+}
 window.reqMode = (modeCode, opts = {}) => {
   stopRamp(); clearTimeout(nudgeTimer); state.inferred = null;
   setOptimistic({ pwr: true, mode: modeCode }, 800);
@@ -1909,6 +2093,8 @@ $('lvlSlider').addEventListener('input', e => {
   $('lvlVal').textContent = n; $('wSub').textContent = n === 0 ? 'Thả tay để Tắt Turbo → AI' : `Thả tay gửi mức ${n}%`;
 });
 $('lvlSlider').addEventListener('change', e => { state.sliderDragging = false; reqLevel(Number(e.target.value), 'custom'); });
+$('lvlSlider').addEventListener('pointercancel', () => { state.sliderDragging = false; });
+$('lvlSlider').addEventListener('blur', () => { state.sliderDragging = false; });
 
 // ================= ĐÈN LED RGB =================
 function buildLedButtons() {
@@ -2167,13 +2353,13 @@ const B1_META = [
   { idx:6, st:'ok', desc: () => 'DEV_ID [4]' }, { idx:7, st:'ok', desc: () => 'DEV_ID [5]' },
   { idx:8, st:'ok', desc: v => `Payload = ${v}B` }, { idx:9, st:'ok', desc: () => 'Version (0x01)' },
   { idx:10, st:'ok', desc: () => 'Echo seq' }, { idx:11, st:'ok', desc: () => 'TS cao' },
-  { idx:12, st:'ok', desc: () => 'TS thấp' }, { idx:13, st:'unk', desc: () => 'Chưa rõ (0x03)' },
+  { idx:12, st:'ok', desc: () => 'TS thấp' }, { idx:13, st:'ok', desc: v => `Cờ firmware (0x${h2(v)})` },
   { idx:14, st:'ok', desc: v => `Nguồn: ${v === 1 ? 'BẬT' : v === 0 ? 'TẮT' : 'khác'}` },
   { idx:15, st:'ok', desc: v => `Chế độ: ${MODE_NAME[v] || 'khác'}` },
   { idx:16, st:'ok', desc: v => `Nhiệt độ: ${v - 64} °C` },
   { idx:17, st:'ok', desc: v => `Mức chạy: ${v}` },
-  { idx:18, st:'unc', desc: v => `Điện áp?: ${(v / 10).toFixed(1)} V` },
-  { idx:19, st:'unk', desc: () => 'Chưa rõ (0x00)' },
+  { idx:18, st:'ok', desc: v => `Điện áp USB-C: ${(v / 10).toFixed(1)} V` },
+  { idx:19, st:'ok', desc: v => v === 0 ? 'Dự phòng / Lỗi = 0' : `Cờ/Lỗi (0x${h2(v)})` },
   { idx:20, st:'ok', desc: v => `Công suất: ${v} W` },
   { idx:21, st:'ok', desc: () => 'Checksum' }
 ];
@@ -2259,9 +2445,9 @@ function drawChart() {
   ctx.strokeStyle = '#4cc91f'; ctx.lineWidth = 2.2; ctx.beginPath();
   data.forEach((d, i) => { const x = xOf(d.ts), y = yOfT(d.temp); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }); ctx.stroke();
 }
-window.resetStats = () => { state.history = []; Object.assign(state.stats, { minT: null, maxT: null, maxW: null, sumW: 0, cntW: 0 }); renderFromTruth(); drawChart(); };
+window.resetStats = () => { state.history = []; Object.assign(state.stats, { minT: null, maxT: null, maxW: null, sumW: 0, cntW: 0, wh: 0, lastWhTs: 0, peakV: 0, lowVoltTicks: 0 }); renderFromTruth(); drawChart(); };
 function buildCsvString() {
-  return 'timestamp,power,mode,level,temp_c,power_w,b18_v_unconfirmed,inferred_flag,raw_b1_hex\n' +
+  return 'timestamp,power,mode,level,temp_c,power_w,input_voltage_v,inferred_flag,raw_b1_hex\n' +
     state.csvRows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
 }
 window.toggleRec = () => { state.recording = !state.recording; $('bRec').textContent = state.recording ? '■ Dừng ghi CSV' : '● Ghi CSV'; $('bRec').classList.toggle('pwr-off', state.recording); };
@@ -2273,25 +2459,180 @@ window.exportCsv = () => {
   const a = document.createElement('a'); a.href = url; a.download = `th28_log_${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.csv`;
   document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 2500);
 };
-function checkTempAlert(temp) {
-  if (!$('chkAlert').checked || Date.now() < state.alertMutedUntil) { $('alertBar').classList.remove('show'); return; }
-  const hot = Number($('thHot').value), cold = Number($('thCold').value);
-  let msg = '';
-  if (!Number.isNaN(hot) && temp > hot) msg = `CẢNH BÁO NÓNG: ${temp}°C > ${hot}°C`;
-  else if (!Number.isNaN(cold) && temp < cold) msg = `CẢNH BÁO LẠNH (đọng sương): ${temp}°C < ${cold}°C`;
-  if (msg) {
-    $('alertTxt').textContent = msg; $('alertBar').classList.add('show');
-    if ($('chkBeep').checked && Date.now() - state.lastBeepAt > 4000) { state.lastBeepAt = Date.now(); playBeep(); haptic(180); }
-  } else $('alertBar').classList.remove('show');
-}
-window.ackAlert = () => { state.alertMutedUntil = Date.now() + 60000; $('alertBar').classList.remove('show'); };
-window.testBeep = () => { playBeep(); haptic(120); toast('Đã test bíp / rung'); };
+let sharedAudioCtx = null;
 function playBeep() {
   try {
-    const AC = window.AudioContext || window.webkitAudioContext, ctx = new AC(), osc = ctx.createOscillator(), g = ctx.createGain();
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    if (!sharedAudioCtx) sharedAudioCtx = new AC();
+    if (sharedAudioCtx.state === 'suspended') sharedAudioCtx.resume().catch(() => {});
+    const osc = sharedAudioCtx.createOscillator(), g = sharedAudioCtx.createGain();
     osc.type = 'sine'; osc.frequency.value = 880; g.gain.value = 0.12;
-    osc.connect(g); g.connect(ctx.destination); osc.start(); osc.stop(ctx.currentTime + 0.18);
+    osc.connect(g); g.connect(sharedAudioCtx.destination);
+    osc.start(); osc.stop(sharedAudioCtx.currentTime + 0.18);
   } catch (_) {}
+}
+window.ackAlert = () => { state.alertMutedUntil = Date.now() + 60000; $('alertBar').classList.remove('show'); };
+window.testBeep = () => { playBeep(); haptic(120); toast(cfg.lang === 'en' ? 'Beep / vibrate tested' : 'Đã test bíp / rung'); };
+
+function triggerAlertBanner(msg) {
+  if (Date.now() < state.alertMutedUntil) return;
+  $('alertTxt').textContent = msg;
+  $('alertBar').classList.add('show');
+  if ($('chkBeep').checked && Date.now() - state.lastBeepAt > 4000) {
+    state.lastBeepAt = Date.now(); playBeep(); haptic(180);
+  }
+}
+
+function updateChargerBadge(a, volt) {
+  const el = $('chargerBadge'); if (!el) return;
+  if (!a.pwr) {
+    el.textContent = `${volt.toFixed(1)}V · Chờ tải`;
+    el.className = 'badge info';
+    return;
+  }
+  const highDemand = a.mode === 0x13 || (a.mode === 0x15 && a.lvl >= 85);
+  const weak = highDemand && (volt <= 9.5 || a.pwrW < 22);
+  if (weak) {
+    el.textContent = cfg.lang === 'en' ? `Weak Charger (${volt.toFixed(1)}V · ${a.pwrW}W)` : `Củ sạc / Cáp yếu (${volt.toFixed(1)}V · ${a.pwrW}W)`;
+    el.className = 'badge warn';
+  } else {
+    el.textContent = cfg.lang === 'en' ? `Power OK (${volt.toFixed(1)}V)` : `Nguồn ổn định (${volt.toFixed(1)}V)`;
+    el.className = 'badge on';
+  }
+}
+
+function runProtectionGuards(a, volt) {
+  let msg = '';
+  const now = Date.now();
+
+  // 1. Ngưỡng nhiệt độ
+  if ($('chkAlert').checked) {
+    const hot = Number($('thHot').value), cold = Number($('thCold').value);
+    if (!Number.isNaN(hot) && a.temp > hot) msg = `CẢNH BÁO NÓNG: ${a.temp}°C > ${hot}°C`;
+    else if (!Number.isNaN(cold) && a.temp < cold) msg = `CẢNH BÁO LẠNH: ${a.temp}°C < ${cold}°C`;
+  }
+
+  // 2. Sụt áp bất thường (b18)
+  if (cfg.voltGuard && a.pwr && a.pwrW >= 12) {
+    const sagDrop = state.stats.peakV >= 11 && (state.stats.peakV - volt) >= 1.5;
+    const lowRail = state.stats.peakV >= 11 && volt <= 8.2;
+    if (sagDrop || lowRail) {
+      state.stats.lowVoltTicks++;
+      if (state.stats.lowVoltTicks >= 3) {
+        if (!msg) msg = `SỤT ÁP BẤT THƯỜNG: ${volt.toFixed(1)}V (đỉnh ${state.stats.peakV.toFixed(1)}V)`;
+        if (cfg.voltAutoDrop && (a.mode === 0x13 || (a.mode === 0x15 && a.lvl > 70))) {
+          state.stats.lowVoltTicks = 0;
+          log(`BẢO VỆ SỤT ÁP (${volt.toFixed(1)}V) -> Tự hạ về 70%`);
+          reqLevel(70, 'custom');
+        }
+      }
+    } else {
+      state.stats.lowVoltTicks = 0;
+    }
+  } else {
+    state.stats.lowVoltTicks = 0;
+  }
+
+  // 3. Chống quá nhiệt / kẹt quạt
+  const fg = state.fanGuard;
+  if (cfg.fanGuard && a.pwr && a.pwrW >= 20) {
+    if (!fg.highWStartAt) { fg.highWStartAt = now; fg.baseTemp = a.temp; fg.tripped = false; }
+    else {
+      const elapsed = (now - fg.highWStartAt) / 1000;
+      const risingAnomaly = elapsed >= 45 && (a.temp - fg.baseTemp >= 4);
+      const overheat = a.temp > 38;
+      if (risingAnomaly || overheat) {
+        msg = overheat ? `QUÁ NHIỆT NGUY HIỂM: ${a.temp}°C!` : `NGHI KẸT QUẠT / BÍ GIÓ: ${a.pwrW}W nhưng tăng +${a.temp - fg.baseTemp}°C!`;
+        if (cfg.fanAutoCut && !fg.tripped) {
+          fg.tripped = true;
+          log('BẢO VỆ QUÁ NHIỆT/KẸT QUẠT -> Tự ngắt nguồn (B4 00)');
+          reqPower(false, { forceImmediate: true });
+        }
+      }
+    }
+  } else {
+    fg.highWStartAt = 0; fg.baseTemp = null; fg.tripped = false;
+  }
+
+  if (msg) triggerAlertBanner(msg);
+  else $('alertBar').classList.remove('show');
+}
+
+// ================= BÁO CÁO PHIÊN CHƠI & SO SÁNH =================
+let savedSessions = [];
+function loadSessions() {
+  try { savedSessions = JSON.parse(localStorage.getItem('th28_sessions_v1') || '[]'); }
+  catch (_) { savedSessions = []; }
+  renderSessionList();
+}
+function persistSessions() {
+  try { localStorage.setItem('th28_sessions_v1', JSON.stringify(savedSessions.slice(0, 12))); } catch (_) {}
+  renderSessionList();
+}
+function updateSessionMetrics(a, volt, dWh) {
+  const s = state.session;
+  if (a.pwr) {
+    if (!s.active) {
+      s.active = true; s.startedAt = a.lastB1At; s.startTemp = a.temp; s.minTemp = a.temp;
+      s.t0Sec = a.temp <= 0 ? 0 : null; s.t10Sec = a.temp <= -10 ? 0 : null;
+      s.sumW = 0; s.maxW = 0; s.sumV = 0; s.cnt = 0; s.wh = 0;
+    }
+    if (s.minTemp === null || a.temp < s.minTemp) s.minTemp = a.temp;
+    const elapsedSec = Math.max(0, Math.round((a.lastB1At - s.startedAt) / 1000));
+    if (s.t0Sec === null && a.temp <= 0) s.t0Sec = elapsedSec;
+    if (s.t10Sec === null && a.temp <= -10) s.t10Sec = elapsedSec;
+    s.sumW += a.pwrW; if (a.pwrW > s.maxW) s.maxW = a.pwrW;
+    s.sumV += volt; s.cnt++; s.wh += dWh;
+  }
+  renderSessionLive();
+}
+function renderSessionLive() {
+  const s = state.session;
+  if (!s.active || !s.startedAt) {
+    if ($('ssDur')) { $('ssDur').textContent = '00:00'; $('ssRange').textContent = '-- → --'; $('ssRate').textContent = '-- °C/p'; $('ssT0').textContent = '--'; $('ssT10').textContent = '--'; $('ssWh').textContent = '0.00 Wh'; }
+    return;
+  }
+  const sec = Math.max(1, Math.round((Date.now() - s.startedAt) / 1000));
+  const drop = (s.startTemp ?? 0) - (s.minTemp ?? 0);
+  const rate = sec >= 10 ? (drop / (sec / 60)).toFixed(1) : '--';
+  $('ssDur').textContent = fmtDuration(sec);
+  $('ssRange').textContent = `${s.startTemp}° → ${s.minTemp}°`;
+  $('ssRate').textContent = `${rate} °C/p`;
+  $('ssT0').textContent = s.t0Sec !== null ? `${s.t0Sec}s` : '--';
+  $('ssT10').textContent = s.t10Sec !== null ? `${s.t10Sec}s` : '--';
+  $('ssWh').textContent = `${s.wh.toFixed(2)} Wh`;
+}
+window.resetSession = () => {
+  state.session = { active: false, startedAt: 0, startTemp: null, minTemp: null, t0Sec: null, t10Sec: null, sumW: 0, maxW: 0, sumV: 0, cnt: 0, wh: 0 };
+  renderSessionLive();
+  toast(cfg.lang === 'en' ? 'Started new session' : 'Đã tạo phiên đo mới');
+};
+window.saveCurrentSession = () => {
+  const s = state.session;
+  if (!s.active || !s.cnt) { toast(cfg.lang === 'en' ? 'No active session data' : 'Chưa có dữ liệu phiên để lưu'); return; }
+  const sec = Math.max(1, Math.round((Date.now() - s.startedAt) / 1000));
+  const avgW = (s.sumW / s.cnt).toFixed(1), avgV = (s.sumV / s.cnt).toFixed(1);
+  const label = ($('sessLabelInput').value || '').trim() || `Phiên ${new Date().toTimeString().slice(0, 5)} (${avgV}V)`;
+  savedSessions.unshift({
+    label, dur: fmtDuration(sec), startT: s.startTemp, minT: s.minTemp,
+    t0: s.t0Sec, t10: s.t10Sec, avgW, maxW: s.maxW, avgV, wh: s.wh.toFixed(2)
+  });
+  $('sessLabelInput').value = '';
+  persistSessions();
+  toast(cfg.lang === 'en' ? 'Session saved' : 'Đã lưu báo cáo phiên');
+};
+window.delSession = i => { savedSessions.splice(i, 1); persistSessions(); };
+function renderSessionList() {
+  const el = $('sessList'); if (!el) return;
+  if (!savedSessions.length) { el.innerHTML = ''; return; }
+  el.innerHTML = savedSessions.map((x, i) => `<div class="sess-item">
+    <div style="min-width:0">
+      <b>${escHtml(x.label)} · ${x.dur}</b>
+      <small>${x.startT}°→${x.minT}° · 0°C:${x.t0 ?? '--'}s · -10°C:${x.t10 ?? '--'}s · ${x.avgV}V · TB ${x.avgW}W · ${x.wh}Wh</small>
+    </div>
+    <button class="sm ghost" onclick="delSession(${i})" aria-label="Xóa">×</button>
+  </div>`).join('');
 }
 
 // ================= CHẾ ĐỘ XEM THỬ (CHỈ TRONG CÀI ĐẶT) =================
@@ -2346,7 +2687,7 @@ window.toggleDemo = () => {
 };
 function stopDemo() {
   state.demo = false; clearInterval(demoSim.timer); demoSim.timer = null;
-  stopPoll(); stopRamp(); clearPending(); cancelModeLedSeq();
+  stopPoll(); stopRamp(); cancelSoftStop(); clearPending(); cancelModeLedSeq();
   state.connected = false; state.transport = 'none'; txQueue.length = 0; rxBuf = [];
   $('demoPill').style.display = 'none';
   $('demoSwitch').classList.remove('is-on');
@@ -2557,14 +2898,14 @@ function scheduleReconnect() {
   }, wait);
 }
 function onUnexpectedDisconnect() {
-  stopPoll(); stopRamp(); clearPending(); cancelModeLedSeq();
+  stopPoll(); stopRamp(); cancelSoftStop(); clearPending(); cancelModeLedSeq();
   state.connected = false; wChar = null; nChar = null; txQueue.length = 0;
   if (userDisconnected) setConnUi('Đã ngắt', '', false);
   else { log('Rớt kết nối BLE ngoài ý muốn!'); scheduleReconnect(); }
 }
 async function disconnectBle() {
   userDisconnected = true; clearTimeout(reconnTimer);
-  stopPoll(); stopRamp(); clearPending(); cancelModeLedSeq();
+  stopPoll(); stopRamp(); cancelSoftStop(); clearPending(); cancelModeLedSeq();
   try {
     if (state.transport === 'custom') await window.KiriNativeBridge?.disconnect?.();
     else if (state.transport === 'capacitor' && capDeviceId) { await cleanupCapListeners(); await window.Capacitor.Plugins.BluetoothLe.disconnect({ deviceId: capDeviceId }); }
@@ -2656,6 +2997,11 @@ function applyCfgToForm() {
   $('chkModeLed').checked = cfg.modeLedSync !== false;
   $('chkAlert').checked = !!cfg.alert;
   $('chkBeep').checked = !!cfg.beep;
+  $('chkVoltGuard').checked = cfg.voltGuard !== false;
+  $('chkVoltAutoDrop').checked = !!cfg.voltAutoDrop;
+  $('chkSoftStop').checked = cfg.softStop !== false;
+  $('chkFanGuard').checked = cfg.fanGuard !== false;
+  $('chkFanAutoCut').checked = cfg.fanAutoCut !== false;
   $('thHot').value = cfg.thHot; $('thCold').value = cfg.thCold;
   $('colorOrd').value = cfg.ord; $('cfgRepo').value = cfg.githubRepo || '';
   $('cfgDevId').value = toHex(cfg.devId);
@@ -2695,9 +3041,12 @@ function copyText(txt, msg) {
   else fallbackCopy(txt, msg);
 }
 function fallbackCopy(txt, msg) {
-  const ta = document.createElement('textarea'); ta.value = txt; ta.style.position = 'fixed'; ta.style.opacity = '0';
-  document.body.appendChild(ta); ta.select();
-  try { document.execCommand('copy'); toast(msg); } catch (_) { toast('Không copy được'); }
+  const ta = document.createElement('textarea');
+  ta.value = txt; ta.setAttribute('readonly', '');
+  ta.style.cssText = 'position:fixed;top:-9999px;left:-9999px;opacity:0';
+  document.body.appendChild(ta); ta.focus(); ta.select();
+  try { ta.setSelectionRange(0, txt.length); } catch (_) {}
+  try { const ok = document.execCommand('copy'); toast(ok ? msg : 'Không copy được'); } catch (_) { toast('Không copy được'); }
   ta.remove();
 }
 function log(s) { const t = new Date().toTimeString().slice(0, 8), el = $('log'); el.textContent = `[${t}] ${s}\n` + el.textContent.slice(0, 6000); }
@@ -2720,7 +3069,8 @@ function loadCfg() {
     if (s.b2 !== undefined) $('b2Slider').value = clamp(s.b2, 0, 100);
     if (['RGB', 'GRB', 'BGR', 'RBG'].includes(s.ord)) cfg.ord = s.ord;
     if (['light', 'dark', 'auto'].includes(s.theme)) cfg.theme = s.theme;
-    ['ramp', 'autoReconn', 'scanAll', 'modeLedSync', 'alert', 'beep'].forEach(k => { if (typeof s[k] === 'boolean') cfg[k] = s[k]; });
+    if (s.lang === 'en' || s.lang === 'vi') cfg.lang = s.lang;
+    ['ramp', 'autoReconn', 'scanAll', 'modeLedSync', 'alert', 'beep', 'voltGuard', 'voltAutoDrop', 'softStop', 'fanGuard', 'fanAutoCut'].forEach(k => { if (typeof s[k] === 'boolean') cfg[k] = s[k]; });
     if (s.thHot !== undefined) cfg.thHot = s.thHot;
     if (s.thCold !== undefined) cfg.thCold = s.thCold;
     if (['writeWithoutResponse', 'writeWithResponse', 'auto'].includes(s.txWriteMode)) cfg.txWriteMode = s.txWriteMode;
@@ -2743,6 +3093,9 @@ window.saveCfg = () => {
     cfg.autoReconn = $('chkAutoReconn').checked; cfg.scanAll = $('chkScanAll').checked;
     cfg.alert = $('chkAlert').checked; cfg.thHot = Number($('thHot').value);
     cfg.thCold = Number($('thCold').value); cfg.beep = $('chkBeep').checked;
+    cfg.voltGuard = $('chkVoltGuard').checked; cfg.voltAutoDrop = $('chkVoltAutoDrop').checked;
+    cfg.softStop = $('chkSoftStop').checked; cfg.fanGuard = $('chkFanGuard').checked;
+    cfg.fanAutoCut = $('chkFanAutoCut').checked;
     cfg.githubRepo = $('cfgRepo').value.trim();
     localStorage.setItem('th28_cfg_v3', JSON.stringify({
       ...cfg, led: state.ledUi.id, rgb: state.ledUi.rgb,
@@ -2787,9 +3140,17 @@ function syncPivaCards() {
   $('ledSwitch').classList.toggle('is-on', b0 > 0);
   if ($('ledMasterSwitch')) $('ledMasterSwitch').classList.toggle('is-on', b0 > 0);
 
-  const on = $('chkAlert').checked;
-  $('alertSwitch').classList.toggle('is-on', on);
-  $('alertCardSub').textContent = on ? `Nóng > ${$('thHot').value}° · Lạnh < ${$('thCold').value}°` : 'Đang tắt';
+  const activeGuards = [
+    $('chkAlert').checked, $('chkVoltGuard').checked, $('chkSoftStop').checked, $('chkFanGuard').checked
+  ].filter(Boolean).length;
+  $('alertSwitch').classList.toggle('is-on', activeGuards > 0);
+  $('alertCardSub').textContent = activeGuards > 0
+    ? (cfg.lang === 'en' ? `${activeGuards}/4 guards active` : `Đang bật ${activeGuards}/4 lớp bảo vệ`)
+    : (cfg.lang === 'en' ? 'All off' : 'Đang tắt');
+  if ($('protStateBadge')) {
+    $('protStateBadge').textContent = activeGuards > 0 ? `${activeGuards}/4 Bật` : 'Đang tắt';
+    $('protStateBadge').className = 'badge ' + (activeGuards > 0 ? 'on' : '');
+  }
 
   const autoR = $('chkAutoReconn').checked;
   if ($('reconnCardSwitch')) $('reconnCardSwitch').classList.toggle('is-on', autoR);
@@ -2812,7 +3173,34 @@ initB1Table();
 buildLedButtons();
 loadCfg();
 applyTheme();
+applyLang();
 loadPresets();
+loadSessions();
+
+// ================= VUỐT CHẠM (SWIPE BACK & BOTTOM SHEET) =================
+(function initTouchGestures() {
+  let sx = 0, sy = 0, edge = false;
+  document.addEventListener('touchstart', e => {
+    if (e.touches.length !== 1) return;
+    sx = e.touches[0].clientX; sy = e.touches[0].clientY;
+    edge = sx < 26 && curTab !== 'ctrl';
+  }, { passive: true });
+  document.addEventListener('touchend', e => {
+    if (!edge || !e.changedTouches.length) return;
+    edge = false;
+    const dx = e.changedTouches[0].clientX - sx, dy = Math.abs(e.changedTouches[0].clientY - sy);
+    if (dx > 75 && dy < 60) goBack();
+  }, { passive: true });
+
+  [['bleSheet', closeBleSheet], ['timerSheet', closeTimerSheet]].forEach(([id, closeFn]) => {
+    const bg = $(id), sheet = bg?.querySelector('.bs');
+    if (!sheet) return;
+    let by = 0;
+    sheet.addEventListener('touchstart', e => { if (sheet.scrollTop <= 0) by = e.touches[0].clientY; else by = 0; }, { passive: true });
+    sheet.addEventListener('touchend', e => { if (by && e.changedTouches[0].clientY - by > 85) closeFn(); by = 0; }, { passive: true });
+  });
+})();
+
 refreshTransportBadge();
 updColorUi();
 updLedUi();
@@ -2821,732 +3209,6 @@ renderTimerUi();
 showTab('ctrl');
 syncPivaCards();
 log(`Khởi động Kiri TH28 Pro Max v${APP_VERSION} [XuanKhanh] — DEV_ID: ${toHex(cfg.devId)}`);
-/* =====================================================================
-   PATCH v1.0.2: BLE Hardening + VI/EN + Touch/Swipe + Updater
-   ===================================================================== */
-
-// --- 1. Song ngữ Tiếng Việt / English ---
-const I18N_MAP = {
-  vi: {
-    ui_title: 'Giao diện hiển thị',
-    theme_light: 'Sáng', theme_dark: 'Tối', theme_auto: 'Hệ thống',
-    lang_label: 'Ngôn ngữ',
-    btn_poll_pair: 'Hỏi B1 + B9 ngay',
-    btn_install_pwa: 'Cài PWA offline',
-    repo_label: 'Kho GitHub phát hành (owner/repo)',
-    btn_default: 'Mặc định',
-    btn_check_upd: 'Kiểm tra cập nhật',
-    btn_checking: 'Đang kiểm tra…',
-    btn_open_rel: 'Mở trang tải',
-    btn_dl_apk: 'Tải APK mới',
-    need_conn: 'Hãy bấm Kết nối trước nhé',
-    conn_lbl: 'Kết nối', disc_lbl: 'Ngắt', disc_sure: 'Chắc chắn?',
-    st_disc: 'Đã ngắt', st_unconn: 'Chưa kết nối', st_conn: 'Đã kết nối',
-    st_scan: 'Đang quét…', st_pair: 'Đang ghép…', st_lost: 'Mất kết nối',
-    st_err: 'Lỗi kết nối', st_demo: 'Đang xem thử',
-    demo_pill: 'XEM THỬ',
-    tab_ctrl: 'Kiri TH28 Pro Max', tab_led: 'Điều chỉnh màu',
-    tab_chart: 'Biểu đồ & cảnh báo', tab_tx: 'Cài đặt & kết nối',
-    upd_bad_repo: 'Nhập đúng dạng owner/repo',
-    upd_checking: 'Đang kiểm tra phát hành từ',
-    upd_404: 'Không thấy kho GitHub hoặc chưa có bản Release nào.',
-    upd_403: 'Vượt giới hạn gọi GitHub API, vui lòng thử lại sau.',
-    upd_net: 'Lỗi mạng hoặc không kết nối được GitHub.',
-    upd_empty: 'Chưa có bản Release nào trên',
-    upd_latest: 'Bạn đang ở bản mới nhất',
-    upd_new: 'Có bản mới',
-    upd_err_toast: 'Lỗi kiểm tra cập nhật',
-    scan_bt_off: 'Bluetooth đang tắt — hãy bật Bluetooth để quét',
-    scan_empty: 'Chưa thấy thiết bị nào. Bấm Quét lại hoặc đưa sò gần máy hơn.',
-    scan_searching: 'Đang tìm sò lạnh xung quanh…',
-    scan_found: 'Tìm thấy', scan_dev_unit: 'thiết bị',
-    scan_cancelled: 'Đã hủy chọn thiết bị',
-    repo_reset_ok: 'Đã đặt lại kho mặc định',
-    no_b9: 'Chờ gói B9…',
-    curr_ver: 'Đang chạy bản',
-    // Bảng text cố định trên UI (khớp theo bộ chọn)
-    sel_txt: {
-      '.ro-col .ro:nth-child(1) .ro-l': 'Nhiệt độ mặt lạnh',
-      '.ro-col .ro:nth-child(2) .ro-l': 'Công suất hiện tại',
-      '.stats4 .stt:nth-child(1) small': 'Mức hiện tại',
-      '.stats4 .stt:nth-child(2) small': 'Điện áp (b18)',
-      '.stats4 .stt:nth-child(3) small': 'Lạnh nhất',
-      '.stats4 .stt:nth-child(4) small': 'Công tắc sò',
-      '.mcard[data-mode="17"] small': 'Im lặng',
-      '.mcard[data-mode="18"] small': 'Trung bình',
-      '.mcard[data-mode="19"] small': 'Cực nhanh',
-      '.mcard[data-mode="20"] small': 'Tự động',
-      '#bTurboOn .pc-title': 'Làm mát cực mạnh',
-      '#tab-ctrl .pgrid:first-of-type .pcard:nth-child(2) .pc-title': 'Điều chỉnh màu',
-      '#timerCard .pc-title': 'Hẹn giờ tắt',
-      '#tab-ctrl .pgrid:first-of-type .pcard:nth-child(4) .pc-title': 'Cảnh báo nhiệt',
-      '#tab-ctrl .pgrid:last-of-type .pcard:nth-child(1) .pc-title': 'Biểu đồ & CSV',
-      '#tab-ctrl .pgrid:last-of-type .pcard:nth-child(1) .pc-sub': 'Nhiệt độ, công suất & log',
-      '#tab-ctrl .pgrid:last-of-type .pcard:nth-child(2) .pc-title': 'Cài đặt & BLE',
-      '#bPwrOn': 'Bật nguồn (B4 01)',
-      '#bPwrOff': 'Tắt hẳn (B4 00)',
-      '#bleSheet .bs-head h3': 'Kết nối Bluetooth',
-      '#timerSheet .bs-head h3': 'Hẹn giờ tắt sò lạnh',
-      '#presetModal h3': 'Lưu cấu hình hiện tại làm Preset',
-      '#bCancelTimer': 'Hủy hẹn giờ'
-    },
-    led_meta: {
-      1: { name: 'Cầu vồng', sub: 'Đa sắc xoay' },
-      2: { name: 'Cánh bướm', sub: 'Vỗ cánh Turbo' },
-      3: { name: 'Xoay nhịp', sub: 'Bánh xe + nhịp' },
-      4: { name: 'Vòng xoay', sub: 'Bánh xe màu' },
-      5: { name: 'Nhịp thở', sub: 'Đập theo màu' },
-      6: { name: 'Đơn sắc', sub: 'Sáng tĩnh 1 màu' }
-    }
-  },
-  en: {
-    ui_title: 'Appearance',
-    theme_light: 'Light', theme_dark: 'Dark', theme_auto: 'System',
-    lang_label: 'Language',
-    btn_poll_pair: 'Poll B1 + B9 now',
-    btn_install_pwa: 'Install offline PWA',
-    repo_label: 'GitHub release repo (owner/repo)',
-    btn_default: 'Default',
-    btn_check_upd: 'Check for updates',
-    btn_checking: 'Checking…',
-    btn_open_rel: 'Open release',
-    btn_dl_apk: 'Download APK',
-    need_conn: 'Please connect first',
-    conn_lbl: 'Connect', disc_lbl: 'Disconnect', disc_sure: 'Sure?',
-    st_disc: 'Disconnected', st_unconn: 'Not connected', st_conn: 'Connected',
-    st_scan: 'Scanning…', st_pair: 'Connecting…', st_lost: 'Connection lost',
-    st_err: 'Connection error', st_demo: 'Demo active',
-    demo_pill: 'DEMO',
-    tab_ctrl: 'Kiri TH28 Pro Max', tab_led: 'LED Color',
-    tab_chart: 'Charts & Alerts', tab_tx: 'Settings & BLE',
-    upd_bad_repo: 'Use owner/repo format',
-    upd_checking: 'Checking releases from',
-    upd_404: 'GitHub repo not found or no releases published yet.',
-    upd_403: 'GitHub API rate limit reached, try again later.',
-    upd_net: 'Network error or unable to reach GitHub.',
-    upd_empty: 'No releases published yet on',
-    upd_latest: 'You are on the latest version',
-    upd_new: 'Update available',
-    upd_err_toast: 'Update check failed',
-    scan_bt_off: 'Bluetooth is off — please turn it on to scan',
-    scan_empty: 'No devices found. Tap Rescan or move closer.',
-    scan_searching: 'Searching for cooler nearby…',
-    scan_found: 'Found', scan_dev_unit: 'devices',
-    scan_cancelled: 'Device selection cancelled',
-    repo_reset_ok: 'Default repo restored',
-    no_b9: 'Waiting for B9 packet…',
-    curr_ver: 'Running version',
-    sel_txt: {
-      '.ro-col .ro:nth-child(1) .ro-l': 'Cold plate temp',
-      '.ro-col .ro:nth-child(2) .ro-l': 'Current power',
-      '.stats4 .stt:nth-child(1) small': 'Current level',
-      '.stats4 .stt:nth-child(2) small': 'Voltage (b18)',
-      '.stats4 .stt:nth-child(3) small': 'Lowest temp',
-      '.stats4 .stt:nth-child(4) small': 'Power switch',
-      '.mcard[data-mode="17"] small': 'Silent',
-      '.mcard[data-mode="18"] small': 'Balanced',
-      '.mcard[data-mode="19"] small': 'Turbo',
-      '.mcard[data-mode="20"] small': 'Auto',
-      '#bTurboOn .pc-title': 'Extreme Cooling',
-      '#tab-ctrl .pgrid:first-of-type .pcard:nth-child(2) .pc-title': 'LED Colors',
-      '#timerCard .pc-title': 'Sleep Timer',
-      '#tab-ctrl .pgrid:first-of-type .pcard:nth-child(4) .pc-title': 'Temp Alert',
-      '#tab-ctrl .pgrid:last-of-type .pcard:nth-child(1) .pc-title': 'Charts & CSV',
-      '#tab-ctrl .pgrid:last-of-type .pcard:nth-child(1) .pc-sub': 'Temp, power & log',
-      '#tab-ctrl .pgrid:last-of-type .pcard:nth-child(2) .pc-title': 'Settings & BLE',
-      '#bPwrOn': 'Power On (B4 01)',
-      '#bPwrOff': 'Power Off (B4 00)',
-      '#bleSheet .bs-head h3': 'Bluetooth Connection',
-      '#timerSheet .bs-head h3': 'Sleep Timer',
-      '#presetModal h3': 'Save current setup as Preset',
-      '#bCancelTimer': 'Cancel timer'
-    },
-    led_meta: {
-      1: { name: 'Rainbow', sub: 'Rotating RGB' },
-      2: { name: 'Butterfly', sub: 'Turbo flap' },
-      3: { name: 'Pulse Wheel', sub: 'Spin + pulse' },
-      4: { name: 'Color Wheel', sub: 'Spinning wheel' },
-      5: { name: 'Breathing', sub: 'Fade pulse' },
-      6: { name: 'Static', sub: 'Solid 1 color' }
-    }
-  }
-};
-
-const T = k => (I18N_MAP[cfg.lang === 'en' ? 'en' : 'vi'][k]) ?? I18N_MAP.vi[k] ?? k;
-
-const _origApplyTheme = window.applyTheme || applyTheme;
-function applyThemeV2() {
-  const dark = isDarkActive();
-  document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
-  document.querySelectorAll('#themeSeg button').forEach(b => b.classList.toggle('active', b.dataset.themeOpt === cfg.theme));
-  const en = cfg.lang === 'en';
-  const lbl = cfg.theme === 'light' ? (en ? 'Light' : 'Sáng')
-    : cfg.theme === 'dark' ? (en ? 'Dark' : 'Tối')
-    : (en ? `System (${dark ? 'Dark' : 'Light'})` : `Hệ thống (${dark ? 'Tối' : 'Sáng'})`);
-  if ($('themeNowBadge')) $('themeNowBadge').textContent = lbl;
-  paintRange($('lvlSlider')); paintRange($('b0Slider')); paintRange($('b2Slider'));
-  if (curTab === 'chart') drawChart();
-}
-applyTheme = applyThemeV2;
-
-function applyLang(lang) {
-  cfg.lang = lang === 'en' ? 'en' : 'vi';
-  document.documentElement.lang = cfg.lang;
-  document.querySelectorAll('#langSeg button').forEach(b => b.classList.toggle('active', b.dataset.langOpt === cfg.lang));
-  document.querySelectorAll('[data-i18n]').forEach(el => {
-    const k = el.getAttribute('data-i18n');
-    if (I18N_MAP[cfg.lang][k]) el.textContent = I18N_MAP[cfg.lang][k];
-  });
-  TAB_TITLES.ctrl = T('tab_ctrl');
-  TAB_TITLES.led = T('tab_led');
-  TAB_TITLES.chart = T('tab_chart');
-  TAB_TITLES.tx = T('tab_tx');
-  $('hTitle').textContent = TAB_TITLES[curTab] || TAB_TITLES.ctrl;
-  Object.entries(I18N_MAP[cfg.lang].sel_txt).forEach(([sel, txt]) => {
-    const el = document.querySelector(sel);
-    if (el) el.textContent = txt;
-  });
-  Object.entries(I18N_MAP[cfg.lang].led_meta).forEach(([id, v]) => {
-    LED_META[id].name = v.name;
-    LED_META[id].sub = v.sub;
-  });
-  buildLedButtons();
-  updLedUi();
-  applyThemeV2();
-  $('demoPill').textContent = T('demo_pill');
-  if (!state.connected && !state.demo) setConnUi(T('st_unconn'), '', false);
-  else if (state.demo) setConnUi(T('st_demo'), 'demo', true);
-  else setConnUi(T('st_conn'), 'on', true);
-  if ($('updStatus') && !$('updStatus').classList.contains('has-new')) {
-    $('updStatus').innerHTML = `${T('curr_ver')} <b>${APP_VERSION}</b> · [XuanKhanh].`;
-  }
-  syncPivaCards();
-  renderFromTruth();
-  renderTimerUi();
-}
-window.setLang = lang => { applyLang(lang); saveCfg(); };
-
-// --- 2. Nguồn cập nhật mặc định + tự sửa chuỗi cũ ---
-function normalizeRepo(raw) {
-  let s = String(raw || '').trim()
-    .replace(/^https?:\/\/github\.com\//i, '')
-    .replace(/\/releases.*$/i, '')
-    .replace(/\.git$/i, '')
-    .replace(/^\/+|\/+$/g, '');
-  if (!s || s === LEGACY_BAD_REPO) return DEFAULT_UPDATE_REPO;
-  const parts = s.split('/').filter(Boolean);
-  return parts.length >= 2 ? `${parts[0]}/${parts[1]}` : '';
-}
-window.resetUpdateRepo = () => {
-  cfg.githubRepo = DEFAULT_UPDATE_REPO;
-  $('cfgRepo').value = DEFAULT_UPDATE_REPO;
-  saveCfg();
-  toast(`${T('repo_reset_ok')}: ${DEFAULT_UPDATE_REPO}`);
-};
-function parseSemverV2(v) {
-  const clean = String(v || '').trim().replace(/^v/i, '');
-  const [core, pre = ''] = clean.split('-');
-  const nums = core.split('.').map(n => parseInt(n, 10) || 0);
-  while (nums.length < 3) nums.push(0);
-  const preParts = pre ? pre.split('.').map(p => /^\d+$/.test(p) ? Number(p) : p) : [];
-  return { nums, preParts };
-}
-function compareSemverV2(aStr, bStr) {
-  const a = parseSemverV2(aStr), b = parseSemverV2(bStr);
-  for (let i = 0; i < 3; i++) if (a.nums[i] !== b.nums[i]) return a.nums[i] > b.nums[i] ? 1 : -1;
-  if (!a.preParts.length && b.preParts.length) return 1;
-  if (a.preParts.length && !b.preParts.length) return -1;
-  for (let i = 0; i < Math.max(a.preParts.length, b.preParts.length); i++) {
-    const x = a.preParts[i], y = b.preParts[i];
-    if (x === undefined) return -1;
-    if (y === undefined) return 1;
-    if (x === y) continue;
-    if (typeof x === 'number' && typeof y === 'number') return x > y ? 1 : -1;
-    return String(x).localeCompare(String(y));
-  }
-  return 0;
-}
-window.checkUpdates = async () => {
-  const repo = normalizeRepo($('cfgRepo').value);
-  if (!repo || !repo.includes('/')) { toast(T('upd_bad_repo')); return; }
-  $('cfgRepo').value = repo;
-  cfg.githubRepo = repo;
-  saveCfg();
-  const btn = $('bCheckUpd'), openBtn = $('bOpenRel'), box = $('updStatus');
-  btn.disabled = true; btn.textContent = T('btn_checking');
-  btn.classList.add('span-all');
-  openBtn.style.display = 'none';
-  box.className = 'upd-box';
-  box.textContent = `${T('upd_checking')} ${repo}…`;
-  try {
-    const res = await fetch(`https://api.github.com/repos/${repo}/releases`, { headers: { Accept: 'application/vnd.github+json' } });
-    if (res.status === 404) throw new Error(T('upd_404'));
-    if (res.status === 403) throw new Error(T('upd_403'));
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const list = await res.json();
-    const valid = Array.isArray(list) ? list.filter(r => !r.draft && (r.tag_name || r.name)) : [];
-    if (!valid.length) {
-      box.innerHTML = `${T('upd_empty')} <b>${escHtml(repo)}</b> (v${APP_VERSION}).`;
-    } else {
-      valid.sort((x, y) => compareSemverV2(y.tag_name || y.name, x.tag_name || x.name));
-      const latest = valid[0], tag = latest.tag_name || latest.name || '';
-      const apk = (latest.assets || []).find(a => /\.apk$/i.test(a.name || ''));
-      latestReleaseUrl = apk?.browser_download_url || latest.html_url || `https://github.com/${repo}/releases`;
-      if (compareSemverV2(tag, APP_VERSION) > 0) {
-        box.className = 'upd-box has-new';
-        box.innerHTML = `${T('upd_new')} <b>${escHtml(tag)}</b> (v${APP_VERSION}).${latest.body ? '<br>' + escHtml(latest.body.slice(0, 140)) : ''}`;
-        openBtn.textContent = apk ? T('btn_dl_apk') : T('btn_open_rel');
-        openBtn.style.display = 'block';
-        btn.classList.remove('span-all');
-        toast(`${T('upd_new')}: ${tag}`);
-      } else {
-        box.innerHTML = `${T('upd_latest')} (<b>v${APP_VERSION}</b> · GitHub: ${escHtml(tag)}).`;
-        toast(T('upd_latest'));
-      }
-    }
-  } catch (e) {
-    box.textContent = (e && e.name === 'TypeError') ? T('upd_net') : (e.message || T('upd_net'));
-    toast(T('upd_err_toast'));
-  } finally {
-    btn.disabled = false;
-    btn.textContent = T('btn_check_upd');
-  }
-};
-
-// Gỡ bỏ ghi đè rỗng trong saveCfg & tự nâng cấp repo cũ
-const _origSaveCfg = window.saveCfg;
-window.saveCfg = () => {
-  cfg.githubRepo = normalizeRepo($('cfgRepo').value) || DEFAULT_UPDATE_REPO;
-  $('cfgRepo').value = cfg.githubRepo;
-  _origSaveCfg();
-};
-window.addEventListener('beforeinstallprompt', () => {
-  if ($('bPollPair')) $('bPollPair').classList.remove('span-all');
-});
-
-// --- 3. Tối ưu kết nối Bluetooth & sửa lỗi hàng đợi / Demo ---
-let isConnecting = false, scanToken = 0, bleInitDone = false;
-let capWriteModeCached = null, pollFailStreak = 0, sharedAudioCtx = null;
-
-function withTimeout(promise, ms = 2500, label = 'TX timeout') {
-  let timer;
-  return Promise.race([
-    promise,
-    new Promise((_, rej) => { timer = setTimeout(() => rej(new Error(label)), ms); })
-  ]).finally(() => clearTimeout(timer));
-}
-async function ensureCapBleReady() {
-  const ble = window.Capacitor?.Plugins?.BluetoothLe;
-  if (!ble) throw new Error('Missing Capacitor BLE');
-  if (!bleInitDone) {
-    await ble.initialize({ androidNeverForLocation: true });
-    bleInitDone = true;
-  }
-  if (typeof ble.isEnabled === 'function') {
-    try {
-      const en = await ble.isEnabled();
-      if (en && en.value === false && typeof ble.requestEnable === 'function') {
-        await ble.requestEnable();
-      }
-    } catch (_) {}
-  }
-  return ble;
-}
-function clearRuntimeState() {
-  state.optimistic = null;
-  clearTimeout(nudgeTimer);
-  rxBuf = [];
-  pollFailStreak = 0;
-  capWriteModeCached = null;
-}
-function resetTelemetryIfDemo() {
-  Object.assign(state.actual, {
-    hasB1: false, pwr: null, mode: null, temp: null, lvl: null, b18: null, pwrW: null,
-    b1: null, prevB1: null, lastB1At: 0, hasB9: false, led: null, b0: null, b2: null, rgb: null, b9: null
-  });
-  Object.assign(state.stats, { ok: 0, badCs: 0, frag: 0, minT: null, maxT: null, maxW: null, sumW: 0, cntW: 0 });
-  state.history = [];
-  $('heroTemp').textContent = '--'; $('heroPwr').textContent = '--';
-  $('heroVolt').textContent = '-- V?'; $('heroLvl').textContent = '--';
-  $('heroAge').textContent = 'B1: --';
-  renderFromTruth();
-}
-function renderB9Raw() {
-  const pkt = state.actual.b9;
-  if ($('rawB9')) $('rawB9').textContent = pkt
-    ? `B9 (${pkt.length}B): ${Array.from(pkt).map((v, i) => i + ':' + h2(v)).join(' ')}`
-    : T('no_b9');
-}
-
-// Thay writeRawPacket & writeWithRetry (có timeout + cache kiểu ghi)
-writeRawPacket = async function(pkt) {
-  const mode = cfg.txWriteMode;
-  if (state.demo) { handleDemoTx(pkt); return; }
-  if (state.transport === 'custom') {
-    const nb = window.KiriNativeBridge;
-    const useNoResp = mode === 'writeWithoutResponse' || mode === 'auto';
-    if (typeof nb.write === 'function') await nb.write(pkt, { mode, withoutResponse: useNoResp, service: cfg.svc, characteristic: cfg.wrt });
-    else if (typeof nb.writeHex === 'function') await nb.writeHex(toHexCompact(pkt), { mode, withoutResponse: useNoResp, service: cfg.svc, characteristic: cfg.wrt });
-    else throw new Error('KiriNativeBridge thiếu hàm write/writeHex');
-    return;
-  }
-  if (state.transport === 'capacitor') {
-    const ble = window.Capacitor.Plugins.BluetoothLe;
-    const svc = cfg.svc.toLowerCase(), wrt = cfg.wrt.toLowerCase();
-    const hexSpaced = toHexSpace(pkt);
-    let primaryFn = capWriteModeCached
-      || (mode === 'writeWithResponse' ? 'write' : 'writeWithoutResponse');
-    if (primaryFn === 'writeWithoutResponse' && typeof ble.writeWithoutResponse !== 'function') primaryFn = 'write';
-    const altFn = primaryFn === 'writeWithoutResponse' ? 'write' : 'writeWithoutResponse';
-    try {
-      await ble[primaryFn]({ deviceId: capDeviceId, service: svc, characteristic: wrt, value: hexSpaced });
-      capWriteModeCached = primaryFn;
-    } catch (e) {
-      if (mode === 'auto' && typeof ble[altFn] === 'function') {
-        await ble[altFn]({ deviceId: capDeviceId, service: svc, characteristic: wrt, value: hexSpaced });
-        capWriteModeCached = altFn;
-      } else throw e;
-    }
-    return;
-  }
-  if (!wChar) throw new Error('Mất kết nối GATT');
-  const useNoResp = mode === 'writeWithResponse' ? false : !!wChar.properties.writeWithoutResponse;
-  if (useNoResp && wChar.writeValueWithoutResponse) await wChar.writeValueWithoutResponse(pkt);
-  else if (wChar.writeValueWithResponse) await wChar.writeValueWithResponse(pkt);
-  else await wChar.writeValue(pkt);
-};
-
-writeWithRetry = async function(pkt, tries = 2) {
-  for (let i = 0; i < tries; i++) {
-    try {
-      await withTimeout(writeRawPacket(pkt), 2500, 'GATT write timeout');
-      pollFailStreak = 0;
-      return;
-    } catch (e) {
-      if (/timeout/i.test(e.message || '')) pollFailStreak++;
-      if (i + 1 < tries && /in progress|busy|gatt|timeout/i.test(e.message || '')) {
-        await sleep(90);
-        continue;
-      }
-      if (pollFailStreak >= 4 && state.connected && !state.demo) {
-        log('Quá nhiều lỗi TX liên tiếp -> xử lý mất kết nối');
-        onUnexpectedDisconnect();
-      }
-      throw e;
-    }
-  }
-};
-
-// Sửa nhân đôi listener + khóa kết nối + kiểm tra services properties 1 lần
-connectCapDeviceById = async function(deviceId, name, timeout = 12000) {
-  if (isConnecting) return;
-  isConnecting = true;
-  try {
-    const ble = await ensureCapBleReady();
-    await stopCapScan();
-    const svc = cfg.svc.toLowerCase(), wrt = cfg.wrt.toLowerCase(), ntf = cfg.ntf.toLowerCase();
-    state.transport = 'capacitor'; capDeviceId = deviceId;
-    await cleanupCapListeners();
-    clearRuntimeState();
-    setConnUi(T('st_pair'), 'warn', false);
-
-    await ble.connect({ deviceId: capDeviceId, timeout });
-
-    // Phát hiện kiểu ghi supported 1 lần nếu ở chế độ auto
-    if (typeof ble.getServices === 'function') {
-      try {
-        const res = await ble.getServices({ deviceId: capDeviceId });
-        const sObj = (res?.services || []).find(x => (x.uuid || '').toLowerCase() === svc);
-        const cObj = (sObj?.characteristics || []).find(x => (x.uuid || '').toLowerCase() === wrt);
-        if (cObj?.properties) {
-          if (cfg.txWriteMode === 'writeWithResponse') capWriteModeCached = 'write';
-          else if (cObj.properties.writeWithoutResponse) capWriteModeCached = 'writeWithoutResponse';
-          else if (cObj.properties.write) capWriteModeCached = 'write';
-        }
-      } catch (_) {}
-    }
-
-    // 1 đường listener notification duy nhất (không bao giờ nhân đôi gói)
-    if (typeof ble.addListener === 'function') {
-      capListeners.push(await ble.addListener(`disconnected|${capDeviceId}`, () => {
-        if (state.connected && !isConnecting) onUnexpectedDisconnect();
-      }));
-      capListeners.push(await ble.addListener(`notification|${capDeviceId}|${svc}|${ntf}`, ev => onRxBytes(toUint8Array(ev?.value ?? ev))));
-      await ble.startNotifications({ deviceId: capDeviceId, service: svc, characteristic: ntf });
-    } else {
-      await ble.startNotifications({ deviceId: capDeviceId, service: svc, characteristic: ntf }, val => onRxBytes(toUint8Array(val)));
-    }
-
-    state.connected = true; reconnAttempts = 0;
-    saveLastDevice(capDeviceId, name);
-    setConnUi(T('st_conn'), 'on', true);
-    log(`Kết nối Capacitor BLE OK: ${name || capDeviceId} (${capWriteModeCached || cfg.txWriteMode})`);
-    startPoll();
-  } finally {
-    isConnecting = false;
-  }
-};
-
-// Sửa quét an toàn bằng scanToken & render an toàn bằng data-*
-window.startCapScan = async () => {
-  const myToken = ++scanToken;
-  await stopCapScan(true);
-  scanResults.clear(); renderScanList();
-  isScanning = true;
-  $('bleRadar').classList.add('scanning');
-  $('bleScanTitle').textContent = T('st_scan');
-  $('bRescan').disabled = true;
-  try {
-    const ble = await ensureCapBleReady();
-    if (myToken !== scanToken) return;
-    const svc = cfg.svc.toLowerCase();
-    const opts = cfg.scanAll ? { allowDuplicates: true } : { services: [svc], allowDuplicates: true };
-    await ble.requestLEScan(opts, res => {
-      if (myToken !== scanToken) return;
-      const dev = res?.device || res; if (!dev?.deviceId) return;
-      const uuids = (res?.uuids || dev?.uuids || []).map(u => String(u).toLowerCase());
-      const isMatch = uuids.includes(svc) || /th28|kiri|piva/i.test(dev.name || res?.localName || '');
-      const prev = scanResults.get(dev.deviceId);
-      scanResults.set(dev.deviceId, {
-        deviceId: dev.deviceId, name: dev.name || res?.localName || prev?.name || '',
-        rssi: typeof res?.rssi === 'number' ? res.rssi : (prev?.rssi ?? -95),
-        isMatch: isMatch || !!prev?.isMatch
-      });
-      renderScanList();
-    });
-    scanStopTimer = setTimeout(() => stopCapScan(), 10000);
-  } catch (e) {
-    log('Lỗi requestLEScan: ' + (e.message || e));
-    await stopCapScan();
-    $('bleScanTitle').textContent = /disabled|off|bluetooth/i.test(e.message || '') ? T('scan_bt_off') : T('st_err');
-  }
-};
-stopCapScan = async function(keepToken = false) {
-  if (!keepToken) scanToken++;
-  clearTimeout(scanStopTimer); scanStopTimer = null;
-  if (isScanning) { isScanning = false; try { await window.Capacitor?.Plugins?.BluetoothLe?.stopLEScan?.(); } catch (_) {} }
-  $('bleRadar').classList.remove('scanning');
-  $('bRescan').textContent = cfg.lang === 'en' ? 'Rescan' : 'Quét lại';
-  $('bRescan').disabled = false;
-  if (scanResults.size) $('bleScanTitle').textContent = `${T('scan_found')} ${scanResults.size} ${T('scan_dev_unit')}`;
-};
-renderScanList = function() {
-  const hideWeak = $('chkHideWeak').checked;
-  const arr = Array.from(scanResults.values())
-    .filter(d => !hideWeak || d.isMatch || d.rssi > -82)
-    .sort((a, b) => (b.isMatch - a.isMatch) || (b.rssi - a.rssi));
-  if (!arr.length) {
-    $('bleScanList').innerHTML = `<div style="text-align:center;padding:18px;font-size:.78rem;color:var(--mut)">${isScanning ? T('scan_searching') : T('scan_empty')}</div>`;
-    return;
-  }
-  $('bleScanList').innerHTML = arr.map(d => {
-    const tail = d.deviceId.slice(-5).toUpperCase();
-    const dispName = d.name || (d.isMatch ? 'Kiri TH28 Pro Max' : `BLE (${tail})`);
-    const tag = d.isMatch ? '<span class="badge on">Kiri TH28</span>' : '';
-    return `<button class="ble-item ${d.isMatch ? 'match' : ''}" data-ble-id="${escHtml(d.deviceId)}" data-ble-name="${escHtml(dispName)}">
-      <div style="min-width:0"><div class="ble-name">${escHtml(dispName)} ${tag}</div><div class="ble-id">${escHtml(d.deviceId)}</div></div>
-      ${rssiBarsHtml(d.rssi)}
-    </button>`;
-  }).join('');
-};
-$('bleScanList').addEventListener('click', e => {
-  const btn = e.target.closest('[data-ble-id]');
-  if (!btn) return;
-  haptic();
-  pickCapDevice(btn.dataset.bleId, btn.dataset.bleName);
-});
-
-// Không báo lỗi đỏ khi người dùng tự hủy hộp thoại chọn thiết bị
-window.fallbackSystemScan = async () => {
-  await stopCapScan(); $('bleSheet').classList.remove('show');
-  const info = detectTransportLabel();
-  try {
-    if (info.type === 'capacitor') await connectCapacitorSystemDialog();
-    else if (info.type === 'web') await connectWebBle();
-    toast(T('st_conn'));
-  } catch (e) {
-    if (/cancel|notfounderror|aborted/i.test(`${e.name || ''} ${e.message || ''}`)) {
-      setConnUi(T('st_unconn'), '', false);
-      toast(T('scan_cancelled'));
-    } else {
-      setConnUi(T('st_err'), 'err', false);
-      log('LỖI KẾT NỐI: ' + (e.message || e));
-      toast(e.message || T('st_err'));
-    }
-  }
-};
-
-// Sửa toggleDemo bất đồng bộ & dọn dữ liệu giả khi tắt Demo
-window.toggleDemo = async () => {
-  if (state.demo) { stopDemo(); resetTelemetryIfDemo(); toast(T('st_disc')); return; }
-  if (state.connected && state.transport !== 'demo') await disconnectBle();
-  state.demo = true; state.transport = 'demo'; state.connected = true;
-  $('demoPill').style.display = 'inline-block';
-  $('demoSwitch').classList.add('is-on');
-  setConnUi(T('st_demo'), 'demo', true);
-  refreshTransportBadge();
-  clearInterval(demoSim.timer); demoSim.timer = setInterval(stepDemoPhysics, 850);
-  startPoll();
-};
-
-const _origDisconnectBle = disconnectBle;
-disconnectBle = async function() {
-  clearRuntimeState();
-  await _origDisconnectBle();
-};
-const _origUnexpected = onUnexpectedDisconnect;
-onUnexpectedDisconnect = function() {
-  clearRuntimeState();
-  _origUnexpected();
-};
-
-// Chặn tạo hiệu ứng chờ giả khi chưa kết nối
-const _origReqPower = window.reqPower;
-window.reqPower = on => {
-  if (!state.connected && !state.demo) { toast(T('need_conn')); return; }
-  _origReqPower(on);
-};
-const _origReqMode = window.reqMode;
-window.reqMode = (code, opts) => {
-  if (!state.connected && !state.demo) { toast(T('need_conn')); return; }
-  _origReqMode(code, opts);
-};
-window.reqLevel = (targetLvl, source = 'custom', opts = {}) => {
-  if (!state.connected && !state.demo) { toast(T('need_conn')); return; }
-  clearTimeout(nudgeTimer); stopRamp();
-  const tok = rampToken, lvl = clamp(targetLvl, 0, 100);
-  if (lvl === 0) {
-    state.inferred = null;
-    setOptimistic({ pwr: true, mode: 0x14 }, 850);
-    startPending('Turbo → AI', a => a.hasB1 && a.mode === 0x14, () => reqLevel(0, 'ai', opts), { btnId: 'bTurboOn', mode: 0x14 });
-    (async () => {
-      await enqueueCmd(0xB6, [0x03], { priority: true }); await sleep(120);
-      if (tok !== rampToken) return;
-      await enqueueCmd(0xB5, [0x14], { priority: true });
-      if (!opts.skipModeLed) triggerModeLed(0x14);
-      pollSoon('B1');
-    })().catch(() => {});
-    return;
-  }
-  state.inferred = lvl === 100 ? source : 'custom';
-  setOptimistic({ pwr: true, mode: 0x15, lvl }, 850);
-  const modeEst = { 0x11: 25, 0x12: 55, 0x13: 85, 0x14: 50 };
-  const curActual = (state.actual.hasB1 && state.actual.mode === 0x15)
-    ? state.actual.lvl
-    : (modeEst[state.actual.mode] || 50);
-  const useRamp = $('chkRamp').checked && Math.abs(lvl - curActual) > 15;
-  const steps = useRamp ? Math.ceil(Math.abs(lvl - curActual) / 15) : 1;
-  startPending(lvl === 100 && source === 'turbo' ? 'Turbo (100%)' : `${lvl}%`,
-    a => a.hasB1 && a.pwr && a.mode === 0x15 && a.lvl === lvl,
-    () => reqLevel(lvl, source, opts),
-    { btnId: source === 'turbo' ? 'bTurboOn' : null },
-    4500 + steps * 550);
-  if (lvl === 100 && source === 'turbo' && !opts.skipModeLed) triggerModeLed('turbo');
-
-  (async () => {
-    if (state.actual.hasB1 && !state.actual.pwr) { await enqueueCmd(0xB4, [1], { priority: true, coalesce: false }); await sleep(110); }
-    if (!state.actual.hasB1 || state.actual.mode !== 0x15) { await enqueueCmd(0xB5, [0x15], { priority: true }); await sleep(120); }
-    if (tok !== rampToken) return;
-    if (!useRamp) { await enqueueCmd(0xB6, [lvl], { priority: true }); pollSoon('B1'); return; }
-    let cur = curActual;
-    const step = async () => {
-      if (tok !== rampToken || (!state.connected && !state.demo)) { rampTimer = null; return; }
-      const rem = lvl - cur; cur += Math.sign(rem) * Math.min(15, Math.abs(rem));
-      $('wSub').textContent = `${cur}% → ${lvl}%`;
-      try { await enqueueCmd(0xB6, [cur], { priority: true }); }
-      catch (_) { rampTimer = null; return; }
-      if (cur !== lvl) rampTimer = setTimeout(step, 450);
-      else { rampTimer = null; pollSoon('B1'); }
-    };
-    step();
-  })().catch(() => {});
-};
-
-// Sửa kẹt slider, cập nhật lastB0On & tái sử dụng AudioContext
-['pointerup', 'pointercancel', 'blur'].forEach(ev => {
-  $('lvlSlider').addEventListener(ev, () => { state.sliderDragging = false; });
-});
-$('b0Slider').addEventListener('input', () => {
-  const v = clamp($('b0Slider').value, 0, 100);
-  if (v > 0) lastB0On = v;
-});
-playBeep = function() {
-  try {
-    const AC = window.AudioContext || window.webkitAudioContext;
-    if (!sharedAudioCtx) sharedAudioCtx = new AC();
-    if (sharedAudioCtx.state === 'suspended') sharedAudioCtx.resume();
-    const osc = sharedAudioCtx.createOscillator(), g = sharedAudioCtx.createGain();
-    osc.type = 'sine'; osc.frequency.value = 880; g.gain.value = 0.12;
-    osc.connect(g); g.connect(sharedAudioCtx.destination);
-    osc.start(); osc.stop(sharedAudioCtx.currentTime + 0.18);
-  } catch (_) {}
-};
-
-// --- 4. Vuốt cạnh trái quay lại, vuốt xuống đóng Sheet & bàn phím ---
-(function initGestures() {
-  let sx = 0, sy = 0, edgeTrack = false;
-  document.addEventListener('touchstart', e => {
-    if (e.touches.length !== 1) return;
-    if (e.target.closest('input, textarea, select, #wheelWrap')) return;
-    if ($('bleSheet').classList.contains('show') || $('timerSheet').classList.contains('show') || $('presetModal').classList.contains('show')) return;
-    sx = e.touches[0].clientX; sy = e.touches[0].clientY;
-    edgeTrack = curTab !== 'ctrl' && sx <= 38;
-  }, { passive: true });
-  document.addEventListener('touchend', e => {
-    if (!edgeTrack || e.changedTouches.length !== 1) return;
-    edgeTrack = false;
-    const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy;
-    if (dx > 72 && Math.abs(dx) > Math.abs(dy) * 1.5) goBack();
-  }, { passive: true });
-
-  // Vuốt xuống ở thanh nắm / tiêu đề để đóng Bottom Sheet
-  ['bleSheet', 'timerSheet'].forEach(id => {
-    const bg = $(id), bs = bg.querySelector('.bs');
-    let by = 0, drag = false;
-    bs.addEventListener('touchstart', e => {
-      if (!e.target.closest('.bs-grab, .bs-head')) return;
-      by = e.touches[0].clientY; drag = true; bs.style.transition = 'none';
-    }, { passive: true });
-    bs.addEventListener('touchmove', e => {
-      if (!drag) return;
-      const dy = Math.max(0, e.touches[0].clientY - by);
-      bs.style.transform = `translateY(${dy}px)`;
-    }, { passive: true });
-    bs.addEventListener('touchend', e => {
-      if (!drag) return; drag = false;
-      const dy = e.changedTouches[0].clientY - by;
-      bs.style.transition = 'transform .18s ease';
-      if (dy > 80) { bs.style.transform = ''; id === 'bleSheet' ? closeBleSheet() : closeTimerSheet(); }
-      else bs.style.transform = '';
-    }, { passive: true });
-  });
-
-  // Hỗ trợ Enter / Space cho các thẻ pcard
-  document.addEventListener('keydown', e => {
-    if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.pcard[role="button"]')) {
-      e.preventDefault(); e.target.click();
-    }
-  });
-})();
-
-// --- 5. Khởi chạy ngôn ngữ & nâng cấp repo cũ đã lưu ---
-(function initPatchV102() {
-  try {
-    const saved = { ...JSON.parse(localStorage.getItem('th28_cfg_v2') || '{}'), ...JSON.parse(localStorage.getItem('th28_cfg_v3') || '{}') };
-    cfg.lang = saved.lang === 'en' ? 'en' : 'vi';
-    cfg.githubRepo = normalizeRepo(saved.githubRepo) || DEFAULT_UPDATE_REPO;
-  } catch (_) {
-    cfg.lang = 'vi';
-    cfg.githubRepo = DEFAULT_UPDATE_REPO;
-  }
-  $('cfgRepo').value = cfg.githubRepo;
-  $('hdrVer').textContent = 'v' + APP_VERSION;
-  $('verBadge').textContent = 'v' + APP_VERSION;
-  const foot = document.querySelector('.foot');
-  if (foot) foot.textContent = `Kiri TH28 Pro Max · v${APP_VERSION} · [XuanKhanh]`;
-  applyLang(cfg.lang);
-})();
-
 </script>
 </body>
 </html>
