@@ -1,7 +1,8 @@
 /* =====================================================================
-   KIRI TH28 PRO MAX — led.js (v1.0.3 · [XuanKhanh])
+   KIRI TH28 PRO MAX — led.js (v1.0.4 · [XuanKhanh])
    Điều khiển đèn LED RGB, vòng màu 60fps, mở khóa chế độ ẩn 00 / 07,
-   3 màn Hybrid Show & bàn giao chạy cứng trên chip sò khi ẩn App.
+   10 màn T28 mượt theo phần cứng chip, ô dò mode ẩn 08–1F
+   & sửa bàn giao chạy nền NativeLedShowRunner (giữ sạch thông báo nền).
    ==================================================================== */
 
 const MODE_LED_RGB = {
@@ -33,103 +34,159 @@ const isLedCustom = id => LED_CUSTOM.includes(id);
 
 const HYBRID_SHOWS = [
   {
-    id: 'arc_surge',
-    name: 'Lò Phản Ứng',
-    en: 'Arc Surge',
-    sub: '10s · Mở màn 00 → Xoay → Cánh bướm → Drop',
-    subEn: '10s · Boot 00 → Spin → Butterfly → Drop',
-    accent: '#00e5ff',
-    handoff: { led: 2, b2: 100 },
-    steps: [
-      { kind: 'set', dur: 1800, led: 0, b0: 100, b2: 74, rgb: [0, 0, 0], viewRgb: [0, 229, 255] },
-      { kind: 'set', dur: 700, led: 3, b0: 100, b2: 100, rgb: [0, 229, 255] },
-      { kind: 'set', dur: 700, led: 3, b0: 100, b2: 100, rgb: [168, 85, 247] },
-      { kind: 'set', dur: 700, led: 3, b0: 100, b2: 100, rgb: [255, 30, 142] },
-      { kind: 'set', dur: 1600, led: 2, b0: 100, b2: 100, viewRgb: [168, 85, 247] },
-      { kind: 'strobe', dur: 150, led: 6, b0: 0, b2: 74, rgb: [255, 30, 142], softB0: 35 },
-      { kind: 'strobe', dur: 150, led: 6, b0: 100, b2: 74, rgb: [255, 255, 255] },
-      { kind: 'strobe', dur: 160, led: 6, b0: 100, b2: 74, rgb: [0, 229, 255] },
-      { kind: 'strobe', dur: 140, led: 6, b0: 0, b2: 74, rgb: [0, 229, 255], softB0: 35 },
-      { kind: 'strobe', dur: 200, led: 6, b0: 100, b2: 74, rgb: [168, 85, 247] },
-      { kind: 'strobe', dur: 200, led: 6, b0: 100, b2: 74, rgb: [250, 204, 21] },
-      { kind: 'fade', dur: 900, led: 6, b0From: 100, b0To: 100, b2: 74, from: [255, 42, 109], to: [255, 122, 0] },
-      { kind: 'fade', dur: 900, led: 6, b0From: 100, b0To: 100, b2: 74, from: [255, 122, 0], to: [0, 229, 255] },
-      { kind: 'set', dur: 1700, led: 4, b0: 100, b2: 90, viewRgb: [0, 229, 255] }
-    ]
-  },
-  {
-    id: 'frostfire',
-    name: 'Băng Hỏa Giao Tranh',
-    en: 'Frostfire Clash',
-    sub: '7,6s · Xanh băng → Sét trắng → Mode ẩn 07',
-    subEn: '7.6s · Ice blue → White lightning → Hidden 07',
-    accent: '#ff6a00',
+    id: 't28_cyber_sunset',
+    name: 'T28 Hoàng Hôn Đỏ Tím',
+    en: 'Cyber Sunset',
+    sub: '10,2s · Mode 07 → Xoay Magenta/Tím/Cam · Mẫu E2 lưu',
+    subEn: '10.2s · Hidden 07 → Magenta/Violet/Amber spin · Saved E2',
+    accent: '#ff0090',
     handoff: { led: 7, b2: 74 },
     steps: [
-      { kind: 'set', dur: 1000, led: 3, b0: 100, b2: 95, rgb: [0, 212, 255] },
-      { kind: 'set', dur: 1000, led: 3, b0: 100, b2: 95, rgb: [37, 99, 235] },
-      { kind: 'strobe', dur: 160, led: 6, b0: 100, b2: 74, rgb: [255, 255, 255] },
-      { kind: 'strobe', dur: 160, led: 6, b0: 0, b2: 74, rgb: [0, 212, 255], softB0: 35 },
-      { kind: 'strobe', dur: 160, led: 6, b0: 100, b2: 74, rgb: [255, 255, 255] },
-      { kind: 'strobe', dur: 160, led: 6, b0: 0, b2: 74, rgb: [255, 26, 26], softB0: 35 },
-      { kind: 'strobe', dur: 160, led: 6, b0: 100, b2: 74, rgb: [0, 212, 255] },
-      { kind: 'set', dur: 2000, led: 7, b0: 100, b2: 74, rgb: [0, 0, 0], viewRgb: [255, 92, 0] },
-      { kind: 'fade', dur: 600, led: 6, b0From: 100, b0To: 100, b2: 74, from: [255, 26, 26], to: [255, 106, 0] },
-      { kind: 'fade', dur: 600, led: 6, b0From: 100, b0To: 100, b2: 74, from: [255, 106, 0], to: [255, 212, 0] },
-      { kind: 'fade', dur: 600, led: 6, b0From: 100, b0To: 15, softB0To: 35, b2: 74, from: [255, 212, 0], to: [255, 106, 0] },
-      { kind: 'fade', dur: 1000, led: 6, b0From: 15, softB0From: 35, b0To: 100, b2: 74, from: [0, 212, 255], to: [0, 212, 255] }
+      { kind: 'set', dur: 2400, led: 7, b0: 100, b2: 74, rgb: [0, 0, 0], viewRgb: [255, 0, 40] },
+      { kind: 'set', dur: 2000, led: 3, b0: 100, b2: 85, rgb: [255, 0, 170] },
+      { kind: 'set', dur: 2000, led: 3, b0: 100, b2: 80, rgb: [120, 0, 255] },
+      { kind: 'set', dur: 1800, led: 5, b0: 100, b2: 70, rgb: [255, 0, 32] },
+      { kind: 'set', dur: 2000, led: 3, b0: 100, b2: 85, rgb: [255, 115, 0] }
     ]
   },
   {
-    id: 'prism_drift',
-    name: 'Cực Quang Neon',
-    en: 'Prism Drift',
-    sub: '9s · Dịu mắt, chuyển mượt hợp chơi đêm',
-    subEn: '9s · Soft & smooth glow for night gaming',
-    accent: '#a855f7',
-    handoff: { led: 4, b2: 45 },
+    id: 't28_rainbow_4s',
+    name: 'T28 Cầu Vồng Mượt',
+    en: 'Smooth Rainbow',
+    sub: '10,4s · Cầu vồng 01 → Vòng xoay 04 → Cánh bướm 02',
+    subEn: '10.4s · Rainbow 01 → Wheel 04 → Butterfly 02',
+    accent: '#ff5e00',
+    handoff: { led: 1, b2: 65 },
     steps: [
-      { kind: 'set', dur: 2400, led: 4, b0: 90, b2: 45, viewRgb: [0, 255, 200] },
-      { kind: 'set', dur: 800, led: 3, b0: 95, b2: 55, rgb: [0, 255, 200] },
-      { kind: 'set', dur: 800, led: 3, b0: 95, b2: 55, rgb: [0, 163, 255] },
-      { kind: 'set', dur: 800, led: 3, b0: 95, b2: 55, rgb: [139, 92, 246] },
-      { kind: 'set', dur: 800, led: 3, b0: 95, b2: 55, rgb: [255, 79, 216] },
-      { kind: 'set', dur: 2000, led: 5, b0: 95, b2: 70, rgb: [124, 58, 237] },
-      { kind: 'fade', dur: 1400, led: 6, b0From: 95, b0To: 95, b2: 74, from: [124, 58, 237], to: [0, 229, 255] }
+      { kind: 'set', dur: 4000, led: 1, b0: 100, b2: 65, viewRgb: [255, 80, 0] },
+      { kind: 'set', dur: 3600, led: 4, b0: 100, b2: 60, viewRgb: [0, 229, 255] },
+      { kind: 'set', dur: 2800, led: 2, b0: 100, b2: 60, viewRgb: [168, 85, 247] }
     ]
   },
   {
-    id: 'sunset_glow',
-    name: 'Hoàng Hôn Rực',
-    en: 'Sunset Glow',
-    sub: '7,2s · Đỏ → Cam hổ phách → Vàng → Hồng',
-    subEn: '7.2s · Red → Amber → Gold → Rose fade',
-    accent: '#ff7a00',
-    handoff: { led: 6, b2: 74 },
+    id: 't28_ice_cyan',
+    name: 'T28 Băng Khởi Động',
+    en: 'Ice Boot',
+    sub: '8,6s · Mode ẩn 00 → Cyan → Thở Băng → Trắng Băng',
+    subEn: '8.6s · Hidden 00 → Cyan → Ice Breath → Frost White',
+    accent: '#00e5ff',
+    handoff: { led: 0, b2: 74 },
     steps: [
-      { kind: 'fade', dur: 1800, led: 6, b0From: 100, b0To: 100, b2: 74, from: [255, 25, 25], to: [255, 110, 0] },
-      { kind: 'fade', dur: 1800, led: 6, b0From: 100, b0To: 100, b2: 74, from: [255, 110, 0], to: [255, 195, 30] },
-      { kind: 'fade', dur: 1800, led: 6, b0From: 100, b0To: 100, b2: 74, from: [255, 195, 30], to: [255, 90, 165] },
-      { kind: 'fade', dur: 1800, led: 6, b0From: 100, b0To: 100, b2: 74, from: [255, 90, 165], to: [255, 25, 25] }
+      { kind: 'set', dur: 2600, led: 0, b0: 100, b2: 74, rgb: [0, 0, 0], viewRgb: [0, 229, 255] },
+      { kind: 'set', dur: 2200, led: 3, b0: 100, b2: 75, rgb: [0, 229, 255] },
+      { kind: 'set', dur: 2000, led: 5, b0: 95, b2: 60, rgb: [0, 120, 255] },
+      { kind: 'set', dur: 1800, led: 3, b0: 95, b2: 65, rgb: [180, 240, 255] }
     ]
   },
   {
-    id: 'cyber_pulse',
-    name: 'Cyber Băng Tím',
-    en: 'Cyber Pulse',
-    sub: '6,4s · Xanh băng ↔ Tím Neon ↔ Hồng dịu',
-    subEn: '6.4s · Ice Cyan ↔ Neon Purple ↔ Pink',
-    accent: '#38bdf8',
-    handoff: { led: 5, b2: 65 },
+    id: 't28_crimson_pulse',
+    name: 'T28 Nhịp Đỏ Chiến',
+    en: 'Crimson Pulse',
+    sub: '8,6s · Mode 07 → Thở Đỏ → Xoay Đỏ thẫm → Cam đỏ',
+    subEn: '8.6s · Hidden 07 → Red Breath → Crimson Spin → Ember',
+    accent: '#ff1a24',
+    handoff: { led: 7, b2: 74 },
     steps: [
-      { kind: 'fade', dur: 1600, led: 6, b0From: 95, b0To: 95, b2: 74, from: [0, 210, 255], to: [160, 40, 255] },
-      { kind: 'fade', dur: 1600, led: 6, b0From: 95, b0To: 95, b2: 74, from: [160, 40, 255], to: [255, 70, 175] },
-      { kind: 'fade', dur: 1600, led: 6, b0From: 95, b0To: 95, b2: 74, from: [255, 70, 175], to: [20, 90, 255] },
-      { kind: 'fade', dur: 1600, led: 6, b0From: 95, b0To: 95, b2: 74, from: [20, 90, 255], to: [0, 210, 255] }
+      { kind: 'set', dur: 2600, led: 7, b0: 100, b2: 74, rgb: [0, 0, 0], viewRgb: [255, 20, 20] },
+      { kind: 'set', dur: 2200, led: 5, b0: 100, b2: 75, rgb: [255, 10, 16] },
+      { kind: 'set', dur: 2000, led: 3, b0: 100, b2: 80, rgb: [220, 0, 25] },
+      { kind: 'set', dur: 1800, led: 3, b0: 100, b2: 80, rgb: [255, 85, 0] }
+    ]
+  },
+  {
+    id: 't28_fire_ice',
+    name: 'T28 Lửa & Băng',
+    en: 'Fire & Ice',
+    sub: '10,4s · Cam lửa → Mode 07 ↔ Mode 00 → Xanh điện → 04',
+    subEn: '10.4s · Fire Amber → 07 ↔ 00 → Electric Blue → 04',
+    accent: '#ff7300',
+    handoff: { led: 2, b2: 80 },
+    steps: [
+      { kind: 'set', dur: 2000, led: 3, b0: 100, b2: 85, rgb: [255, 95, 0] },
+      { kind: 'set', dur: 2200, led: 7, b0: 100, b2: 74, rgb: [0, 0, 0], viewRgb: [255, 92, 0] },
+      { kind: 'set', dur: 2200, led: 0, b0: 100, b2: 74, rgb: [0, 0, 0], viewRgb: [0, 229, 255] },
+      { kind: 'set', dur: 2000, led: 3, b0: 100, b2: 85, rgb: [0, 130, 255] },
+      { kind: 'set', dur: 2000, led: 4, b0: 100, b2: 65, viewRgb: [0, 210, 255] }
+    ]
+  },
+  {
+    id: 't28_aurora_teal',
+    name: 'T28 Cực Quang Ngọc',
+    en: 'Aurora Teal',
+    sub: '9,6s · Vòng xoay dịu → Ngọc → Dương → Thở Tím',
+    subEn: '9.6s · Soft Wheel → Teal → Blue → Violet Breath',
+    accent: '#00f0b5',
+    handoff: { led: 4, b2: 50 },
+    steps: [
+      { kind: 'set', dur: 2800, led: 4, b0: 95, b2: 50, viewRgb: [0, 245, 200] },
+      { kind: 'set', dur: 2400, led: 3, b0: 95, b2: 60, rgb: [0, 245, 200] },
+      { kind: 'set', dur: 2200, led: 3, b0: 95, b2: 60, rgb: [30, 95, 255] },
+      { kind: 'set', dur: 2200, led: 5, b0: 90, b2: 55, rgb: [135, 0, 255] }
+    ]
+  },
+  {
+    id: 't28_dual_clash',
+    name: 'T28 Đấu Trường Đa Sắc',
+    en: 'Arena Clash',
+    sub: '9,0s · Cánh bướm → Đỏ/Lục/Dương → Cầu vồng Turbo',
+    subEn: '9.0s · Butterfly → Red/Green/Blue → Turbo Rainbow',
+    accent: '#00e676',
+    handoff: { led: 2, b2: 85 },
+    steps: [
+      { kind: 'set', dur: 2000, led: 2, b0: 100, b2: 85, viewRgb: [0, 255, 110] },
+      { kind: 'set', dur: 1600, led: 3, b0: 100, b2: 95, rgb: [255, 0, 20] },
+      { kind: 'set', dur: 1600, led: 3, b0: 100, b2: 95, rgb: [0, 255, 80] },
+      { kind: 'set', dur: 1600, led: 3, b0: 100, b2: 95, rgb: [0, 140, 255] },
+      { kind: 'set', dur: 2200, led: 1, b0: 100, b2: 90, viewRgb: [255, 200, 0] }
+    ]
+  },
+  {
+    id: 't28_neon_emerald',
+    name: 'T28 Lục Bảo Hô Hấp',
+    en: 'Neon Emerald',
+    sub: '9,6s · Thở Lục neon → Xoay Ngọc → Vàng chanh → 04',
+    subEn: '9.6s · Neon Green Breath → Mint Spin → Lime → 04',
+    accent: '#00ff66',
+    handoff: { led: 5, b2: 60, rgb: [0, 255, 75] },
+    steps: [
+      { kind: 'set', dur: 2600, led: 5, b0: 95, b2: 60, rgb: [0, 255, 75] },
+      { kind: 'set', dur: 2400, led: 3, b0: 95, b2: 65, rgb: [0, 240, 165] },
+      { kind: 'set', dur: 2200, led: 5, b0: 95, b2: 55, rgb: [150, 255, 35] },
+      { kind: 'set', dur: 2400, led: 4, b0: 90, b2: 45, viewRgb: [0, 255, 110] }
+    ]
+  },
+  {
+    id: 't28_lava_amber',
+    name: 'T28 Dung Nham Cam',
+    en: 'Lava Amber',
+    sub: '8,8s · Mode 07 → Xoay Cam → Thở Vàng lửa → Đỏ cam',
+    subEn: '8.8s · Hidden 07 → Amber Spin → Gold Breath → Magma',
+    accent: '#ff8c00',
+    handoff: { led: 7, b2: 74 },
+    steps: [
+      { kind: 'set', dur: 2400, led: 7, b0: 100, b2: 74, rgb: [0, 0, 0], viewRgb: [255, 115, 0] },
+      { kind: 'set', dur: 2200, led: 3, b0: 100, b2: 75, rgb: [255, 115, 0] },
+      { kind: 'set', dur: 2000, led: 5, b0: 100, b2: 65, rgb: [255, 200, 20] },
+      { kind: 'set', dur: 2200, led: 3, b0: 100, b2: 80, rgb: [255, 45, 0] }
+    ]
+  },
+  {
+    id: 't28_frost_synth',
+    name: 'T28 Trắng Băng Synth',
+    en: 'Frost Synth',
+    sub: '10,4s · Mode 00 → Tím pastel → Hồng → Trắng tím → 04',
+    subEn: '10.4s · Hidden 00 → Violet → Pink → Lavender → 04',
+    accent: '#d946ef',
+    handoff: { led: 5, b2: 55, rgb: [165, 55, 255] },
+    steps: [
+      { kind: 'set', dur: 2000, led: 0, b0: 95, b2: 74, rgb: [0, 0, 0], viewRgb: [0, 229, 255] },
+      { kind: 'set', dur: 2200, led: 3, b0: 95, b2: 60, rgb: [165, 55, 255] },
+      { kind: 'set', dur: 2000, led: 5, b0: 95, b2: 55, rgb: [255, 55, 200] },
+      { kind: 'set', dur: 1800, led: 3, b0: 95, b2: 55, rgb: [225, 220, 255] },
+      { kind: 'set', dur: 2400, led: 4, b0: 90, b2: 50, viewRgb: [190, 90, 255] }
     ]
   }
 ];
-
 
 let ledSeqToken = 0, ledSeqTimer = null;
 let lastB0On = 100;
@@ -144,6 +201,7 @@ const ledShow = {
   worker: null,
   workerUrl: null,
   stepIdx: 0,
+  lastStepIdx: 0,
   stepStartAt: 0,
   noStrobe: false,
   speed: 1.0,
@@ -191,13 +249,14 @@ function sendShowHandoff(show) {
   const b0 = scaleShowB0(100);
   if (b0 <= 0 || (!state.connected && !state.demo)) return;
   const h = show?.handoff || { led: 2, b2: 90 };
-  const extra = buildLedPayload(b0, h.led, h.b2, [255, 255, 255]);
+  const extra = buildLedPayload(b0, h.led, h.b2, h.rgb || [255, 255, 255]);
   enqueueCmd(0xB7, extra, { priority: true, quiet: true, noYield: true, tag: 'show' }).catch(() => {});
   log(t('logShowHandoff', { led: h2(h.led) }));
 }
 
 function tryNativeShowStart(show) {
   try {
+    if (!state.connected || state.demo) return false;
     const fn = window.KiriAndroid?.startLedShow;
     if (typeof fn !== 'function') return false;
     const payload = JSON.stringify({
@@ -206,6 +265,7 @@ function tryNativeShowStart(show) {
       noStrobe: !!ledShow.noStrobe,
       masterB0: clamp($('b0Slider')?.value ?? 100, 0, 100),
       ord: cfg.ord,
+      stepIdx: ledShow.lastStepIdx || 0,
       handoff: show.handoff || { led: 2, b2: 90 },
       steps: show.steps
     });
@@ -342,7 +402,7 @@ function sendShowPacket(extra) {
   enqueueCmd(0xB7, extra, {
     priority: true,
     quiet: true,
-    coalesce: false,
+    coalesce: true,
     noYield: true,
     tag: 'show'
   }).catch(() => {});
@@ -431,6 +491,7 @@ function runShowTick() {
   if (!document.hidden) applyAmbientLedTheme();
   sendShowPacket(extra);
 
+  ledShow.lastStepIdx = ledShow.stepIdx;
   ledShow.stepIdx = (ledShow.stepIdx + 1) % show.steps.length;
   ledShow.stepStartAt = now;
   scheduleShowNext(scaledDur, tok);
@@ -450,6 +511,7 @@ window.startLedShow = id => {
   ledShow.activeId = id;
   ledShow.pausedHidden = false;
   ledShow.stepIdx = 0;
+  ledShow.lastStepIdx = 0;
   ledShow.stepStartAt = Date.now();
   state.ledUi.lastInteract = Date.now();
   updateShowUi();
@@ -464,7 +526,8 @@ window.stopLedShow = (silent = false) => {
   const was = ledShow.activeId;
   ledShow.token++;
   clearShowTimer();
-  if (ledShow.nativeBg) { tryNativeShowStop(); ledShow.nativeBg = false; }
+  tryNativeShowStop();
+  ledShow.nativeBg = false;
   ledShow.activeId = null;
   ledShow.pausedHidden = false;
   updateShowUi();
@@ -538,6 +601,13 @@ function onLedShowVisibilityChange(hidden) {
 function onWebViewSuspend() {
   const show = getActiveShow();
   if (!show || ledShow.nativeBg) return;
+  if (tryNativeShowStart(show)) {
+    ledShow.nativeBg = true;
+    ledShow.pausedHidden = true;
+    ledShow.token++;
+    clearShowTimer();
+    return;
+  }
   sendShowHandoff(show);
 }
 window.addEventListener('pagehide', onWebViewSuspend);
@@ -647,6 +717,7 @@ function updLedUi() {
   applyAmbientLedTheme();
 }
 function sendLed(trackPending = true) {
+  if (typeof stopHiddenProbe === 'function') stopHiddenProbe(true);
   stopLedShow(true);
   cancelModeLedSeq(); updLedUi(); saveCfg();
   const targetId = state.ledUi.id;
@@ -701,6 +772,19 @@ function initLedUi() {
       return;
     }
     schedLed();
+  });
+  $('b0Slider')?.addEventListener('change', () => {
+    const show = getActiveShow();
+    if (!show || ledShow.nativeBg || ledShow.pausedHidden) return;
+    const st = show.steps[ledShow.lastStepIdx] || show.steps[0];
+    if (!st) return;
+    const rawB0 = st.b0 ?? 100;
+    const b0 = scaleShowB0(rawB0);
+    const extra = buildLedPayload(b0, st.led, st.b2, st.rgb || [255, 255, 255]);
+    ledShow.viewB0 = b0;
+    if ($('ledTx')) $('ledTx').textContent = 'TX B7 (Show): ' + toHex(extra);
+    applyAmbientLedTheme();
+    sendShowPacket(extra);
   });
   $('b2Slider')?.addEventListener('input', () => { state.ledUi.lastInteract = Date.now(); schedLed(); });
 }
@@ -842,23 +926,284 @@ function onLedPowerWatts(watts) {
   enqueueCmd(0xB7, buildLedPayload(b0, 6, 74, rgb), { priority: true, quiet: true, noYield: true }).catch(() => {});
 }
 
+
+// ================= DÒ MODE ẨN TẠM THỜI (0x08 – 0x1F) =================
+const PROBE_MIN_ID = 0x08;
+const PROBE_MAX_ID = 0x1F;
+const PROBE_STORAGE_KEY = 'kiri_probe_hits_v1';
+
+let probeState = {
+  id: PROBE_MIN_ID,
+  fmt: '3b',      // '3b' | 'z3' | '5c' | 'rgb'
+  autoTimer: null,
+  hits: []
+};
+
+try {
+  const savedHits = JSON.parse(localStorage.getItem(PROBE_STORAGE_KEY) || '[]');
+  if (Array.isArray(savedHits)) probeState.hits = savedHits.filter(x => typeof x === 'string');
+} catch (_) {}
+
+function saveProbeHits() {
+  try { localStorage.setItem(PROBE_STORAGE_KEY, JSON.stringify(probeState.hits)); } catch (_) {}
+}
+
+function probeHitKey(id = probeState.id, fmt = probeState.fmt) {
+  return `0x${h2(id).toUpperCase()}(${fmt})`;
+}
+
+function buildProbePayload(id, fmt) {
+  const vb0 = clamp($('b0Slider')?.value ?? 100, 0, 100);
+  const vb2 = clamp($('b2Slider')?.value ?? 74, 0, 100);
+  if (fmt === 'z3') return [vb0, id, vb2, 0x00, 0x00, 0x00];
+  if (fmt === '5c') return [vb0, id, vb2, 0x5C, 0x00, 0x00];
+  if (fmt === 'rgb') return [vb0, id, vb2, ...ordCol(state.ledUi.rgb || [255, 255, 255], cfg.ord)];
+  return [vb0, id, vb2];
+}
+
+function stopHiddenProbe(silent = false) {
+  if (probeState.autoTimer) {
+    clearTimeout(probeState.autoTimer);
+    probeState.autoTimer = null;
+    if (!silent) updateHiddenProbeUi();
+  }
+}
+
+function updateHiddenProbeUi(lastExtra) {
+  const wrap = $('hiddenModeProbeBar');
+  if (!wrap) return;
+  const isEn = cfg.lang === 'en';
+  const curHex = h2(probeState.id).toUpperCase();
+  const titleEl = $('probeCurBadge');
+  if (titleEl) titleEl.textContent = `0x${curHex} (${probeState.id})`;
+  const sendBtn = $('btnProbeSend');
+  if (sendBtn) sendBtn.textContent = isEn ? `Test 0x${curHex}` : `Gửi thử 0x${curHex}`;
+  const fmtSel = $('probeFmtSel');
+  if (fmtSel) fmtSel.value = probeState.fmt;
+  const autoBtn = $('btnProbeAuto');
+  if (autoBtn) {
+    const running = !!probeState.autoTimer;
+    autoBtn.textContent = running ? (isEn ? 'Stop Auto' : 'Dừng quét') : (isEn ? 'Auto 2.5s' : 'Tự quét');
+    autoBtn.style.borderColor = running ? 'var(--acc)' : 'var(--bd)';
+    autoBtn.style.background = running ? 'var(--card-act)' : 'var(--card2)';
+    autoBtn.style.color = running ? 'var(--acc-ink)' : 'var(--txt)';
+  }
+  const markBtn = $('btnProbeMark');
+  const marked = probeState.hits.includes(probeHitKey());
+  if (markBtn) {
+    markBtn.textContent = marked
+      ? (isEn ? '★ Marked' : '★ Đã đánh dấu')
+      : (isEn ? '☆ Mark hit' : '☆ Đánh dấu');
+    markBtn.style.borderColor = marked ? 'var(--acc)' : 'var(--bd)';
+    markBtn.style.color = marked ? 'var(--acc-ink)' : 'var(--txt2)';
+  }
+  const hitsBox = $('probeHitsList');
+  if (hitsBox) {
+    hitsBox.textContent = probeState.hits.length
+      ? ((isEn ? 'Marked: ' : 'Đã lưu: ') + probeState.hits.join(', '))
+      : (isEn ? 'No hidden modes marked yet.' : 'Chưa đánh dấu mode nào.');
+  }
+  const txEl = $('probeTxPreview');
+  if (txEl) {
+    const extra = lastExtra || buildProbePayload(probeState.id, probeState.fmt);
+    txEl.textContent = 'TX B7: ' + toHex(extra);
+  }
+  wrap.querySelectorAll('[data-probe-id]').forEach(btn => {
+    const bid = Number(btn.dataset.probeId);
+    const active = bid === probeState.id;
+    const hasHit = probeState.hits.some(k => k.startsWith(`0x${h2(bid).toUpperCase()}(`));
+    btn.style.borderColor = active ? 'var(--acc)' : (hasHit ? '#f59e0b' : 'var(--bd)');
+    btn.style.background = active ? 'var(--card-act)' : (hasHit ? 'rgba(245,158,11,.14)' : 'var(--card2)');
+    btn.style.color = active ? 'var(--acc-ink)' : (hasHit ? '#fbbf24' : 'var(--txt2)');
+  });
+}
+
+function sendProbeCurrent(fromAuto = false) {
+  if (!fromAuto) stopHiddenProbe(true);
+  disablePowerReactive();
+  stopLedShow(true);
+  cancelModeLedSeq();
+  if (clamp($('b0Slider')?.value ?? 100, 0, 100) <= 0) {
+    if ($('b0Slider')) $('b0Slider').value = lastB0On || 100;
+  }
+  const extra = buildProbePayload(probeState.id, probeState.fmt);
+  updateHiddenProbeUi(extra);
+  if ($('ledTx')) $('ledTx').textContent = `TX B7 (Probe 0x${h2(probeState.id).toUpperCase()}): ` + toHex(extra);
+  if (!state.connected && !state.demo) {
+    if (!fromAuto) toast(t('toastConnectFirst'));
+    return false;
+  }
+  enqueueCmd(0xB7, extra, { priority: true, quiet: fromAuto, coalesce: true, noYield: true, tag: 'probe' })
+    .then(() => { if (!fromAuto) pollSoon('B9'); })
+    .catch(() => {});
+  return true;
+}
+
+window.probeSetId = id => {
+  probeState.id = clamp(Number(id) || PROBE_MIN_ID, PROBE_MIN_ID, PROBE_MAX_ID);
+  sendProbeCurrent(false);
+};
+
+window.probeStep = delta => {
+  let next = probeState.id + delta;
+  if (next > PROBE_MAX_ID) next = PROBE_MIN_ID;
+  if (next < PROBE_MIN_ID) next = PROBE_MAX_ID;
+  probeState.id = next;
+  sendProbeCurrent(false);
+};
+
+window.probeSendNow = () => {
+  sendProbeCurrent(false);
+};
+
+window.probeSetFmt = fmt => {
+  if (!['3b', 'z3', '5c', 'rgb'].includes(fmt)) return;
+  probeState.fmt = fmt;
+  updateHiddenProbeUi();
+};
+
+window.probeToggleAuto = () => {
+  if (probeState.autoTimer) {
+    stopHiddenProbe(false);
+    return;
+  }
+  if (!state.connected && !state.demo) {
+    toast(t('toastConnectFirst'));
+    return;
+  }
+  const tick = () => {
+    const ok = sendProbeCurrent(true);
+    if (!ok) { stopHiddenProbe(false); return; }
+    if (probeState.id >= PROBE_MAX_ID) {
+      stopHiddenProbe(false);
+      toast(cfg.lang === 'en' ? 'Probe finished (0x08–0x1F)' : 'Đã quét xong 0x08–0x1F');
+      return;
+    }
+    probeState.autoTimer = setTimeout(() => {
+      probeState.autoTimer = null;
+      probeState.id += 1;
+      tick();
+    }, 2500);
+    updateHiddenProbeUi();
+  };
+  tick();
+};
+
+window.probeToggleMark = () => {
+  const key = probeHitKey();
+  const idx = probeState.hits.indexOf(key);
+  if (idx >= 0) probeState.hits.splice(idx, 1);
+  else probeState.hits.push(key);
+  saveProbeHits();
+  updateHiddenProbeUi();
+};
+
+window.probeCopyHits = () => {
+  const txt = probeState.hits.join(', ');
+  if (!txt) {
+    toast(cfg.lang === 'en' ? 'Nothing marked yet' : 'Chưa có mode nào được đánh dấu');
+    return;
+  }
+  const doneMsg = cfg.lang === 'en' ? 'Copied marked modes' : 'Đã sao chép danh sách mode';
+  if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+    navigator.clipboard.writeText(txt).then(() => toast(doneMsg)).catch(() => {
+      const ta = document.createElement('textarea');
+      ta.value = txt;
+      ta.style.cssText = 'position:fixed;opacity:0;top:-999px;';
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); toast(doneMsg); } catch (_) {}
+      ta.remove();
+    });
+  } else {
+    const ta = document.createElement('textarea');
+    ta.value = txt;
+    ta.style.cssText = 'position:fixed;opacity:0;top:-999px;';
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand('copy'); toast(doneMsg); } catch (_) {}
+    ta.remove();
+  }
+};
+
+window.probeClearHits = () => {
+  probeState.hits = [];
+  saveProbeHits();
+  updateHiddenProbeUi();
+};
+
+function renderHiddenModeProbe() {
+  const anchor = $('ledHiddenGrid');
+  if (!anchor) return;
+  const old = $('hiddenModeProbeBar');
+  if (old) old.remove();
+  const isEn = cfg.lang === 'en';
+  const chips = [];
+  for (let id = PROBE_MIN_ID; id <= PROBE_MAX_ID; id++) {
+    const hx = h2(id).toUpperCase();
+    chips.push(
+      `<button type="button" data-probe-id="${id}" onclick="haptic();window.probeSetId(${id})" ` +
+      `style="padding:5px 0;border-radius:8px;border:1px solid var(--bd);background:var(--card2);color:var(--txt2);font-size:.66rem;font-weight:700;cursor:pointer;">${hx}</button>`
+    );
+  }
+  const wrap = document.createElement('div');
+  wrap.id = 'hiddenModeProbeBar';
+  wrap.style.cssText = 'margin-top:10px;padding:10px;border-radius:12px;border:1px dashed var(--bd);background:var(--card2);display:flex;flex-direction:column;gap:8px;';
+  wrap.innerHTML = `
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+      <b style="font-size:.74rem;color:var(--txt);">${isEn ? 'Hidden Mode Probe (08–1F)' : 'Dò mode ẩn (08–1F)'}</b>
+      <span id="probeCurBadge" style="font-size:.68rem;font-weight:700;padding:2px 7px;border-radius:99px;border:1px solid var(--bd);color:var(--acc-ink);background:var(--card-act);"></span>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1.6fr 1fr;gap:6px;">
+      <button type="button" onclick="haptic();window.probeStep(-1)" style="padding:7px 4px;border-radius:9px;border:1px solid var(--bd);background:var(--card2);color:var(--txt);font-size:.72rem;font-weight:700;cursor:pointer;">◀ ${isEn ? 'Prev' : 'Lùi'}</button>
+      <button type="button" id="btnProbeSend" onclick="haptic();window.probeSendNow()" style="padding:7px 4px;border-radius:9px;border:1px solid var(--acc);background:var(--card-act);color:var(--acc-ink);font-size:.72rem;font-weight:700;cursor:pointer;"></button>
+      <button type="button" onclick="haptic();window.probeStep(1)" style="padding:7px 4px;border-radius:9px;border:1px solid var(--bd);background:var(--card2);color:var(--txt);font-size:.72rem;font-weight:700;cursor:pointer;">${isEn ? 'Next' : 'Tiến'} ▶</button>
+    </div>
+    <div style="display:grid;grid-template-columns:1.35fr 1fr;gap:6px;align-items:center;">
+      <select id="probeFmtSel" onchange="window.probeSetFmt(this.value)" style="padding:6px 8px;border-radius:9px;border:1px solid var(--bd);background:var(--card2);color:var(--txt);font-size:.68rem;font-weight:600;">
+        <option value="3b">${isEn ? '3 bytes [B0, ID, B2]' : '3 byte [B0, ID, B2]'}</option>
+        <option value="z3">${isEn ? '6 bytes + 00 00 00 (like 00/07)' : '6 byte + 00 00 00 (kiểu 00/07)'}</option>
+        <option value="5c">${isEn ? '6 bytes + 5C 00 00 (like 01)' : '6 byte + 5C 00 00 (kiểu 01)'}</option>
+        <option value="rgb">${isEn ? '6 bytes + wheel RGB (like 03/05)' : '6 byte + RGB vòng (kiểu 03/05)'}</option>
+      </select>
+      <button type="button" id="btnProbeAuto" onclick="haptic();window.probeToggleAuto()" style="padding:6px 8px;border-radius:9px;border:1px solid var(--bd);background:var(--card2);color:var(--txt);font-size:.69rem;font-weight:700;cursor:pointer;"></button>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(8,1fr);gap:4px;">${chips.join('')}</div>
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:.66rem;color:var(--txt2);">
+      <span id="probeTxPreview" style="font-family:monospace;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"></span>
+      <button type="button" id="btnProbeMark" onclick="haptic();window.probeToggleMark()" style="flex-shrink:0;padding:4px 8px;border-radius:8px;border:1px solid var(--bd);background:var(--card2);color:var(--txt2);font-size:.65rem;font-weight:700;cursor:pointer;"></button>
+    </div>
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:.65rem;color:var(--txt2);">
+      <span id="probeHitsList" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"></span>
+      <span style="display:flex;gap:4px;flex-shrink:0;">
+        <button type="button" onclick="haptic();window.probeCopyHits()" style="padding:3px 7px;border-radius:7px;border:1px solid var(--bd);background:var(--card2);color:var(--txt);font-size:.63rem;font-weight:600;cursor:pointer;">${isEn ? 'Copy' : 'Chép'}</button>
+        <button type="button" onclick="haptic();window.probeClearHits()" style="padding:3px 7px;border-radius:7px;border:1px solid var(--bd);background:var(--card2);color:var(--txt2);font-size:.63rem;font-weight:600;cursor:pointer;">${isEn ? 'Clear' : 'Xóa'}</button>
+      </span>
+    </div>
+  `;
+  anchor.insertAdjacentElement('afterend', wrap);
+  updateHiddenProbeUi();
+}
+
 const _origBuildLedButtons = buildLedButtons;
 buildLedButtons = function () {
   _origBuildLedButtons();
   renderColorPresets10();
+  renderHiddenModeProbe();
 };
 
 const _origSelectLed = window.selectLed;
-window.selectLed = id => { disablePowerReactive(); return _origSelectLed(id); };
+window.selectLed = id => { stopHiddenProbe(false); disablePowerReactive(); return _origSelectLed(id); };
 
 const _origSetRgbPreset = window.setRgbPreset;
-window.setRgbPreset = rgb => { disablePowerReactive(); return _origSetRgbPreset(rgb); };
+window.setRgbPreset = rgb => { stopHiddenProbe(false); disablePowerReactive(); return _origSetRgbPreset(rgb); };
 
 const _origStartLedShow = window.startLedShow;
-window.startLedShow = id => { disablePowerReactive(); return _origStartLedShow(id); };
+window.startLedShow = id => { stopHiddenProbe(false); disablePowerReactive(); return _origStartLedShow(id); };
 
 const _origToggleLedPower = window.toggleLedPower;
 window.toggleLedPower = () => {
+  stopHiddenProbe(false);
   const res = _origToggleLedPower();
   if (clamp($('b0Slider')?.value ?? 100, 0, 100) <= 0) disablePowerReactive();
   return res;
@@ -866,6 +1211,12 @@ window.toggleLedPower = () => {
 
 const _origTriggerModeLed = triggerModeLed;
 triggerModeLed = function (kind) {
-  if (cfg.modeLedSync) disablePowerReactive();
+  if (cfg.modeLedSync) { stopHiddenProbe(false); disablePowerReactive(); }
   return _origTriggerModeLed(kind);
+};
+
+const _origTogglePowerReactiveLed = window.togglePowerReactiveLed;
+window.togglePowerReactiveLed = () => {
+  stopHiddenProbe(false);
+  return _origTogglePowerReactiveLed();
 };
