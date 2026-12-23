@@ -1016,7 +1016,7 @@ function restoreSleepTimer() {
       log(`Restored sleep timer (${fmtEta(state.timer.endAt)})`);
       if (state.timer.pendingOff || state.timer.endAt <= Date.now()) onTimerTick();
     }
-     catch (_) {}
+  } catch (_) {}
 }
 function checkSleepTimerConfirm(a) {
   if (!state.timer.pendingOff) return;
@@ -1083,12 +1083,7 @@ function renderTimerBatButton() {
   btn.style.borderColor = ok ? 'var(--acc)' : 'var(--bd-hi)';
   btn.style.color = ok ? 'var(--acc-ink)' : 'var(--txt)';
 }
-
 function renderTimerUi() {
-     if ($('bCancelTimer')) $('bCancelTimer').disabled = !on;
-  renderTimerBatButton();
-}
-
   const on = state.timer.active || state.timer.pendingOff;
   const pending = !!state.timer.pendingOff;
   const str = pending
@@ -1111,6 +1106,7 @@ function renderTimerUi() {
       : (on ? t('timerEtaEst', { eta: fmtEta(state.timer.endAt) }) : '');
   }
   if ($('bCancelTimer')) $('bCancelTimer').disabled = !on;
+  renderTimerBatButton();
 }
 
 // ================= PRESETS =================
