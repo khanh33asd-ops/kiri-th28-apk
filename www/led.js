@@ -32,38 +32,6 @@ const showSub = s => (cfg.lang === 'en' ? (s?.subEn || s?.sub) : s?.sub) || '';
 const isLedCustom = id => LED_CUSTOM.includes(id);
 
 const HYBRID_SHOWS = [
-     ,
-  {
-    id: 'sunset_glow',
-    name: 'Hoàng Hôn Rực',
-    en: 'Sunset Glow',
-    sub: '7,2s · Đỏ → Cam hổ phách → Vàng → Hồng',
-    subEn: '7.2s · Red → Amber → Gold → Rose fade',
-    accent: '#ff7a00',
-    handoff: { led: 6, b2: 74 },
-    steps: [
-      { kind: 'fade', dur: 1800, led: 6, b0From: 100, b0To: 100, b2: 74, from: [255, 25, 25], to: [255, 110, 0] },
-      { kind: 'fade', dur: 1800, led: 6, b0From: 100, b0To: 100, b2: 74, from: [255, 110, 0], to: [255, 195, 30] },
-      { kind: 'fade', dur: 1800, led: 6, b0From: 100, b0To: 100, b2: 74, from: [255, 195, 30], to: [255, 90, 165] },
-      { kind: 'fade', dur: 1800, led: 6, b0From: 100, b0To: 100, b2: 74, from: [255, 90, 165], to: [255, 25, 25] }
-    ]
-  },
-  {
-    id: 'cyber_pulse',
-    name: 'Cyber Băng Tím',
-    en: 'Cyber Pulse',
-    sub: '6,4s · Xanh băng ↔ Tím Neon ↔ Hồng dịu',
-    subEn: '6.4s · Ice Cyan ↔ Neon Purple ↔ Pink',
-    accent: '#38bdf8',
-    handoff: { led: 5, b2: 65 },
-    steps: [
-      { kind: 'fade', dur: 1600, led: 6, b0From: 95, b0To: 95, b2: 74, from: [0, 210, 255], to: [160, 40, 255] },
-      { kind: 'fade', dur: 1600, led: 6, b0From: 95, b0To: 95, b2: 74, from: [160, 40, 255], to: [255, 70, 175] },
-      { kind: 'fade', dur: 1600, led: 6, b0From: 95, b0To: 95, b2: 74, from: [255, 70, 175], to: [20, 90, 255] },
-      { kind: 'fade', dur: 1600, led: 6, b0From: 95, b0To: 95, b2: 74, from: [20, 90, 255], to: [0, 210, 255] }
-    ]
-  },
-
   {
     id: 'arc_surge',
     name: 'Lò Phản Ứng',
@@ -129,8 +97,39 @@ const HYBRID_SHOWS = [
       { kind: 'set', dur: 2000, led: 5, b0: 95, b2: 70, rgb: [124, 58, 237] },
       { kind: 'fade', dur: 1400, led: 6, b0From: 95, b0To: 95, b2: 74, from: [124, 58, 237], to: [0, 229, 255] }
     ]
+  },
+  {
+    id: 'sunset_glow',
+    name: 'Hoàng Hôn Rực',
+    en: 'Sunset Glow',
+    sub: '7,2s · Đỏ → Cam hổ phách → Vàng → Hồng',
+    subEn: '7.2s · Red → Amber → Gold → Rose fade',
+    accent: '#ff7a00',
+    handoff: { led: 6, b2: 74 },
+    steps: [
+      { kind: 'fade', dur: 1800, led: 6, b0From: 100, b0To: 100, b2: 74, from: [255, 25, 25], to: [255, 110, 0] },
+      { kind: 'fade', dur: 1800, led: 6, b0From: 100, b0To: 100, b2: 74, from: [255, 110, 0], to: [255, 195, 30] },
+      { kind: 'fade', dur: 1800, led: 6, b0From: 100, b0To: 100, b2: 74, from: [255, 195, 30], to: [255, 90, 165] },
+      { kind: 'fade', dur: 1800, led: 6, b0From: 100, b0To: 100, b2: 74, from: [255, 90, 165], to: [255, 25, 25] }
+    ]
+  },
+  {
+    id: 'cyber_pulse',
+    name: 'Cyber Băng Tím',
+    en: 'Cyber Pulse',
+    sub: '6,4s · Xanh băng ↔ Tím Neon ↔ Hồng dịu',
+    subEn: '6.4s · Ice Cyan ↔ Neon Purple ↔ Pink',
+    accent: '#38bdf8',
+    handoff: { led: 5, b2: 65 },
+    steps: [
+      { kind: 'fade', dur: 1600, led: 6, b0From: 95, b0To: 95, b2: 74, from: [0, 210, 255], to: [160, 40, 255] },
+      { kind: 'fade', dur: 1600, led: 6, b0From: 95, b0To: 95, b2: 74, from: [160, 40, 255], to: [255, 70, 175] },
+      { kind: 'fade', dur: 1600, led: 6, b0From: 95, b0To: 95, b2: 74, from: [255, 70, 175], to: [20, 90, 255] },
+      { kind: 'fade', dur: 1600, led: 6, b0From: 95, b0To: 95, b2: 74, from: [20, 90, 255], to: [0, 210, 255] }
+    ]
   }
 ];
+
 
 let ledSeqToken = 0, ledSeqTimer = null;
 let lastB0On = 100;
