@@ -3,72 +3,70 @@ name: Build Kiri TH28 APK
 on:
   push:
     branches: [ main ]
-    paths-ignore:
-      - 'README.md'
-      - '*.md'
   workflow_dispatch:
+    inputs:
+      allow_overwrite:
+        description: 'Cho phep ghi de Release neu trung tag version'
+        required: false
+        default: false
+        type: boolean
+
+concurrency:
+  group: build-apk-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: write
 
 jobs:
-  sync-lockfile:
-    name: Dong bo package-lock.json
+  build:
     runs-on: ubuntu-latest
-    outputs:
-      updated: ${{ steps.lock.outputs.updated }}
+
     steps:
       - name: Tai ma nguon
         uses: actions/checkout@v4
         with:
-          fetch-depth: 1
+          fetch-depth: 0
 
       - name: Cai Node.js 20
         uses: actions/setup-node@v4
         with:
           node-version: '20'
 
-      - name: Tao hoac cap nhat package-lock.json neu thieu/lech
-        id: lock
+      - name: Tu sinh va dong bo package-lock.json neu thieu/lech
         run: |
-          if [ ! -f package-lock.json ] || ! npm ci --dry-run >/dev/null 2>&1; then
-            echo "Dang sinh package-lock.json moi tren GitHub Actions..."
+          NEED_LOCK=0
+          if [ ! -f package-lock.json ]; then
+            NEED_LOCK=1
+          else
+            npm ci --dry-run >/dev/null 2>&1 || NEED_LOCK=1
+          fi
+          if [ "$NEED_LOCK" -eq 1 ]; then
+            echo "Dang sinh package-lock.json tu package.json..."
             npm install --package-lock-only --no-audit --no-fund
-            if [ -n "$(git status --porcelain package-lock.json)" ]; then
-              git config user.name "github-actions[bot]"
-              git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-              git add package-lock.json
-              git commit -m "chore: auto-update package-lock.json [skip ci]"
-              git push
-              echo "updated=true" >> "$GITHUB_OUTPUT"
-              exit 0
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add package-lock.json
+            if ! git diff --cached --quiet; then
+              git commit -m "chore: sync package-lock.json [skip ci]"
+              git push origin HEAD:${{ github.ref_name }}
             fi
           fi
-          echo "updated=false" >> "$GITHUB_OUTPUT"
 
-  build:
-    name: Build & Sign Kiri TH28 Pro Max APK
-    needs: sync-lockfile
-    runs-on: ubuntu-latest
-    steps:
-      - name: Tai ma nguon moi nhat
-        uses: actions/checkout@v4
-        with:
-          ref: main
-
-      - name: Cai Node.js 20
-        uses: actions/setup-node@v4
-        with:
-          node-version: '20'
-          cache: 'npm'
-
-      - name: Kiem tra cau truc file va cu phap JS
+      - name: Kiem tra tep www va cu phap JS
         run: |
-          test -f www/index.html || { echo "THIEU www/index.html"; exit 1; }
-          test -f native-android/patch-android.mjs || { echo "THIEU native-android/patch-android.mjs"; exit 1; }
-          npm run check:js
+          if [ ! -f www/index.html ]; then
+            echo "LOI: Thieu www/index.html"
+            exit 1
+          fi
+          ERR=0
+          for f in www/core.js www/ble.js www/led.js native-android/patch-android.mjs; do
+            echo "=== Checking $f ==="
+            node --check "$f" || ERR=1
+          done
+          exit $ERR
 
-      - name: Chay kiem thu giao thuc (node --test)
+      - name: Chay kiem thu giao thuc (npm test)
         run: npm test
 
       - name: Cai Java 17 (Temurin)
@@ -76,62 +74,51 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '17'
-          cache: 'gradle'
 
-      - name: Cai dependencies co dinh (npm ci)
+      - name: Cai dependencies co dinh theo package-lock.json
         run: npm ci --no-audit --no-fund
 
-      - name: Khoi tao & dong bo project Android
-        id: ver
-        env:
-          RUN_NUM: ${{ github.run_number }}
+      - name: Tao va dong bo project Android
         run: |
           if [ ! -d android ]; then
             npx cap add android
           fi
-          node native-android/patch-android.mjs --apply --run-number "$RUN_NUM"
           npx cap sync android
 
-      - name: Xac dinh che do ky (Release vs Debug)
-        id: sign
+      - name: Ap dung native-android va cap nhat version
+        id: ver
+        env:
+          RUN_NUM: ${{ github.run_number }}
+        run: |
+          node native-android/patch-android.mjs --apply --run-number "$RUN_NUM"
+
+      - name: Kiem tra Secrets va Build APK
+        id: build_apk
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
-          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: |
-          MISSING=""
-          [ -z "$KEYSTORE_BASE64" ] && MISSING="$MISSING KEYSTORE_BASE64"
-          [ -z "$KEY_ALIAS" ] && MISSING="$MISSING KEY_ALIAS"
-          [ -z "$KEYSTORE_PASSWORD" ] && MISSING="$MISSING KEYSTORE_PASSWORD"
-          [ -z "$KEY_PASSWORD" ] && MISSING="$MISSING KEY_PASSWORD"
-
-          if [ -z "$MISSING" ]; then
-            echo "mode=release" >> "$GITHUB_OUTPUT"
-            echo "Du 4 Secrets -> Build & ky ban Release."
-          elif [ -z "$KEYSTORE_BASE64" ] && [ -z "$KEY_ALIAS" ] && [ -z "$KEYSTORE_PASSWORD" ] && [ -z "$KEY_PASSWORD" ]; then
-            echo "mode=debug" >> "$GITHUB_OUTPUT"
-            echo "Khong co Secrets (nhanh fork/test) -> Build ban Debug tach biet."
-          else
-            echo "LOI: Cau hinh Secrets ky APK bi thieu:$MISSING"
-            exit 1
-          fi
-
-      - name: Build, kiem tra Merged Manifest va ky APK
-        id: apk
-        env:
-          SIGN_MODE: ${{ steps.sign.outputs.mode }}
           APP_VER: ${{ steps.ver.outputs.version }}
           RUN_NUM: ${{ github.run_number }}
-          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
-          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          cd android
-          chmod +x gradlew
+          set -e
+          HAS_ALL_SECRETS=1
+          for var_name in KEYSTORE_BASE64 KEY_ALIAS KEYSTORE_PASSWORD KEY_PASSWORD; do
+            if [ -z "${!var_name}" ]; then
+              echo "Thieu Secret: $var_name"
+              HAS_ALL_SECRETS=0
+            fi
+          done
 
-          if [ "$SIGN_MODE" = "release" ]; then
+          if [ "$HAS_ALL_SECRETS" -eq 1 ]; then
+            VARIANT="release"
+            APK_NAME="Kiri-TH28-Pro-Max-v${APP_VER}.apk"
+            TAG_NAME="v${APP_VER}"
+            OUT_APK="$GITHUB_WORKSPACE/$APK_NAME"
+
+            cd android
+            chmod +x gradlew
             node -e '
               const fs = require("fs");
               const raw = (process.env.KEYSTORE_BASE64 || "").replace(/[^A-Za-z0-9+/=]/g, "");
@@ -141,14 +128,14 @@ jobs:
               }
               fs.writeFileSync("release.keystore", Buffer.from(raw, "base64"));
             '
-            keytool -list -keystore release.keystore -alias "$KEY_ALIAS" -storepass "$KEYSTORE_PASSWORD"
+            echo "=== Kiem tra Keystore & Alias ==="
+            keytool -list -v -keystore release.keystore -alias "$KEY_ALIAS" -storepass "$KEYSTORE_PASSWORD" | head -n 25
+
             ./gradlew assembleRelease -x lintVitalAnalyzeRelease -x lintVitalRelease
-
-            cd ..
+            cd "$GITHUB_WORKSPACE"
             node native-android/patch-android.mjs --verify-merged release
-            cd android
 
-            OUT_NAME="Kiri-TH28-Pro-Max-v${APP_VER}.apk"
+            cd android
             SDK_DIR="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
             BUILD_TOOLS=$(ls -d "$SDK_DIR"/build-tools/* | sort -V | tail -n 1)
             "$BUILD_TOOLS/zipalign" -v -p 4 app/build/outputs/apk/release/app-release-unsigned.apk app-aligned.apk
@@ -157,57 +144,62 @@ jobs:
               --ks-key-alias "$KEY_ALIAS" \
               --ks-pass "pass:$KEYSTORE_PASSWORD" \
               --key-pass "pass:$KEY_PASSWORD" \
-              --out "../$OUT_NAME" app-aligned.apk
-            "$BUILD_TOOLS/apksigner" verify --verbose "../$OUT_NAME"
+              --out "$OUT_APK" app-aligned.apk
+            "$BUILD_TOOLS/apksigner" verify --verbose "$OUT_APK"
             rm -f release.keystore app-aligned.apk
-            echo "file=$OUT_NAME" >> "$GITHUB_OUTPUT"
-            echo "tag=v${APP_VER}" >> "$GITHUB_OUTPUT"
           else
-            ./gradlew assembleDebug
+            VARIANT="debug"
+            APK_NAME="Kiri-TH28-Pro-Max-v${APP_VER}-debug.apk"
+            TAG_NAME="v${APP_VER}-debug-b${RUN_NUM}"
+            OUT_APK="$GITHUB_WORKSPACE/$APK_NAME"
 
-            cd ..
-            node native-android/patch-android.mjs --verify-merged debug
             cd android
-
-            OUT_NAME="Kiri-TH28-Pro-Max-v${APP_VER}-debug-b${RUN_NUM}.apk"
-            cp app/build/outputs/apk/debug/app-debug.apk "../$OUT_NAME"
-            echo "file=$OUT_NAME" >> "$GITHUB_OUTPUT"
-            echo "tag=v${APP_VER}-debug-b${RUN_NUM}" >> "$GITHUB_OUTPUT"
+            chmod +x gradlew
+            ./gradlew assembleDebug
+            cd "$GITHUB_WORKSPACE"
+            node native-android/patch-android.mjs --verify-merged debug
+            cp android/app/build/outputs/apk/debug/app-debug.apk "$OUT_APK"
           fi
+
+          echo "variant=$VARIANT" >> "$GITHUB_OUTPUT"
+          echo "apk_name=$APK_NAME" >> "$GITHUB_OUTPUT"
+          echo "tag_name=$TAG_NAME" >> "$GITHUB_OUTPUT"
 
       - name: Tai APK len GitHub Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ steps.apk.outputs.file }}
-          path: ${{ steps.apk.outputs.file }}
+          name: ${{ steps.build_apk.outputs.apk_name }}
+          path: ${{ steps.build_apk.outputs.apk_name }}
 
-      - name: Kiem tra trung tag Release
-        id: relcheck
+      - name: Kiem tra dieu kien dang GitHub Release
+        id: rel
         env:
-          GH_TOKEN: ${{ github.token }}
-          TAG_NAME: ${{ steps.apk.outputs.tag }}
-          SIGN_MODE: ${{ steps.sign.outputs.mode }}
-          RUN_NUM: ${{ github.run_number }}
+          PKG_VER: ""
+          APP_VER: ${{ steps.ver.outputs.version }}
+          TAG_NAME: ${{ steps.build_apk.outputs.tag_name }}
+          VARIANT: ${{ steps.build_apk.outputs.variant }}
+          ALLOW_OVERWRITE: ${{ inputs.allow_overwrite }}
         run: |
-          if [ "$SIGN_MODE" != "release" ]; then
-            echo "publish_tag=$TAG_NAME" >> "$GITHUB_OUTPUT"
-            echo "prerelease=true" >> "$GITHUB_OUTPUT"
+          PKG_VER=$(node -p "require('./package.json').version")
+          if [ "$PKG_VER" != "$APP_VER" ]; then
+            echo "Bo qua Release: package.json ($PKG_VER) chua khop www/core.js ($APP_VER) — dang tai len do dang."
+            echo "publish=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          if gh release view "$TAG_NAME" >/dev/null 2>&1; then
-            echo "CANH BAO: Tag $TAG_NAME da ton tai tren GitHub Releases -> Khong ghi de ban cu."
-            echo "Chuyen sang prerelease rieng ${TAG_NAME}-b${RUN_NUM} de giu nguyen ban chinh."
-            echo "publish_tag=${TAG_NAME}-b${RUN_NUM}" >> "$GITHUB_OUTPUT"
-            echo "prerelease=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "publish_tag=$TAG_NAME" >> "$GITHUB_OUTPUT"
-            echo "prerelease=${{ contains(steps.ver.outputs.version, 'beta') }}" >> "$GITHUB_OUTPUT"
+          if [ "$VARIANT" = "release" ] && git rev-parse -q --verify "refs/tags/$TAG_NAME" >/dev/null; then
+            if [ "$ALLOW_OVERWRITE" != "true" ]; then
+              echo "Tag $TAG_NAME da ton tai. Hay tang APP_VERSION (hoac chay thu cong voi allow_overwrite=true). Van giu APK trong Artifact."
+              echo "publish=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
           fi
+          echo "publish=true" >> "$GITHUB_OUTPUT"
 
       - name: Dang ban cap nhat len GitHub Releases
+        if: steps.rel.outputs.publish == 'true'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ steps.relcheck.outputs.publish_tag }}
-          name: Kiri TH28 Pro Max ${{ steps.relcheck.outputs.publish_tag }}
-          prerelease: ${{ steps.relcheck.outputs.prerelease }}
-          files: ${{ steps.apk.outputs.file }}
+          tag_name: ${{ steps.build_apk.outputs.tag_name }}
+          name: Kiri TH28 Pro Max ${{ steps.build_apk.outputs.tag_name }}
+          prerelease: ${{ contains(steps.ver.outputs.version, 'beta') || steps.build_apk.outputs.variant == 'debug' }}
+          files: ${{ steps.build_apk.outputs.apk_name }}
