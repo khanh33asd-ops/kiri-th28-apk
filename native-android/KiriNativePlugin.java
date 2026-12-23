@@ -91,6 +91,7 @@ public class KiriNativePlugin extends Plugin implements KiriBleService.EventList
         if (call.hasOption("ntf")) ed.putString("ntf", call.getString("ntf"));
         if (call.hasOption("devId")) ed.putString("devId", call.getString("devId"));
         if (call.hasOption("txWriteMode")) ed.putString("txWriteMode", call.getString("txWriteMode"));
+        if (call.hasOption("writeMode")) ed.putString("txWriteMode", call.getString("writeMode"));
         if (call.hasOption("ord")) ed.putString("ord", call.getString("ord"));
         if (call.hasOption("autoReconn")) ed.putBoolean("autoReconn", Boolean.TRUE.equals(call.getBoolean("autoReconn", true)));
         if (call.hasOption("softStop")) ed.putBoolean("softStop", Boolean.TRUE.equals(call.getBoolean("softStop", true)));
@@ -102,6 +103,11 @@ public class KiriNativePlugin extends Plugin implements KiriBleService.EventList
             sendServiceIntent(i);
         }
         call.resolve();
+    }
+
+    @PluginMethod
+    public void updateConfig(PluginCall call) {
+        syncConfig(call);
     }
 
     @PluginMethod
@@ -125,7 +131,10 @@ public class KiriNativePlugin extends Plugin implements KiriBleService.EventList
     @PluginMethod
     public void connect(PluginCall call) {
         String address = call.getString("address", "");
-        String name = call.getString("name", "");
+        if (address == null || address.trim().isEmpty()) {
+            address = call.getString("addr", "");
+        }
+        String name = call.getString("name", "Kiri TH28");
         if (address == null || address.trim().isEmpty()) {
             call.reject("Missing BLE address");
             return;
@@ -136,6 +145,11 @@ public class KiriNativePlugin extends Plugin implements KiriBleService.EventList
         i.putExtra(KiriBleService.EXTRA_NAME, name);
         sendServiceIntent(i);
         call.resolve();
+    }
+
+    @PluginMethod
+    public void connectDevice(PluginCall call) {
+        connect(call);
     }
 
     @PluginMethod
@@ -166,6 +180,11 @@ public class KiriNativePlugin extends Plugin implements KiriBleService.EventList
     }
 
     @PluginMethod
+    public void writePacket(PluginCall call) {
+        sendPacket(call);
+    }
+
+    @PluginMethod
     public void startLedShow(PluginCall call) {
         String payload = call.getString("payload", "");
         if (payload == null || payload.isEmpty()) {
@@ -177,29 +196,6 @@ public class KiriNativePlugin extends Plugin implements KiriBleService.EventList
         i.putExtra(KiriBleService.EXTRA_SHOW_PAYLOAD, payload);
         sendServiceIntent(i);
         call.resolve(new JSObject().put("started", true));
-    }
-    @PluginMethod
-    public void connect(PluginCall call) {
-        String addr = call.getString("addr", "");
-        if (addr == null || addr.isEmpty()) addr = call.getString("address", "");
-        String name = call.getString("name", "Kiri TH28");
-        if (addr == null || addr.isEmpty()) { call.reject("Thiếu địa chỉ BLE"); return; }
-        stopScanInternal();
-        Context ctx = getContext();
-        Intent i = new Intent(ctx, KiriBleService.class);
-        i.setAction(KiriBleService.ACTION_CONNECT);
-        i.putExtra("addr", addr);
-        i.putExtra("name", name);
-        i.putExtra("svc", call.getString("svc", KiriBleService.DEF_SVC));
-        i.putExtra("wrt", call.getString("wrt", KiriBleService.DEF_WRT));
-        i.putExtra("ntf", call.getString("ntf", KiriBleService.DEF_NTF));
-        String wm = call.getString("writeMode", call.getString("txWriteMode", "writeWithoutResponse"));
-        i.putExtra("writeMode", wm);
-        i.putExtra("autoReconn", call.getBoolean("autoReconn", true));
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) ctx.startForegroundService(i);
-        else ctx.startService(i);
-        ensureServiceBound();
-        call.resolve();
     }
 
     @PluginMethod
@@ -219,11 +215,17 @@ public class KiriNativePlugin extends Plugin implements KiriBleService.EventList
     @PluginMethod
     public void scheduleSleepTimer(PluginCall call) {
         long endAtMs = call.getLong("endAtMs", 0L);
+        if (endAtMs <= 0L) {
+            endAtMs = call.getLong("fireAtMs", 0L);
+        }
         if (endAtMs <= System.currentTimeMillis()) {
             call.reject("Invalid trigger time");
             return;
         }
+        SharedPreferences sp = getContext().getSharedPreferences(KiriBleService.PREF_CFG, Context.MODE_PRIVATE);
+        sp.edit().putLong("timer_end_at", endAtMs).apply();
         KiriBleService.markTimerFiredFlag(getContext(), false, false);
+
         AlarmManager am = (AlarmManager) getContext().getSystemService(Context.ALARM_SERVICE);
         if (am == null) {
             call.reject("AlarmManager unavailable");
@@ -257,7 +259,14 @@ public class KiriNativePlugin extends Plugin implements KiriBleService.EventList
     }
 
     @PluginMethod
+    public void scheduleTimer(PluginCall call) {
+        scheduleSleepTimer(call);
+    }
+
+    @PluginMethod
     public void cancelSleepTimer(PluginCall call) {
+        SharedPreferences sp = getContext().getSharedPreferences(KiriBleService.PREF_CFG, Context.MODE_PRIVATE);
+        sp.edit().putLong("timer_end_at", 0L).apply();
         KiriBleService.markTimerFiredFlag(getContext(), false, false);
         AlarmManager am = (AlarmManager) getContext().getSystemService(Context.ALARM_SERVICE);
         if (am != null) {
@@ -272,6 +281,11 @@ public class KiriNativePlugin extends Plugin implements KiriBleService.EventList
     }
 
     @PluginMethod
+    public void cancelTimer(PluginCall call) {
+        cancelSleepTimer(call);
+    }
+
+    @PluginMethod
     public void consumeTimerFired(PluginCall call) {
         SharedPreferences sp = getContext().getSharedPreferences(KiriBleService.PREF_CFG, Context.MODE_PRIVATE);
         boolean fired = sp.getBoolean("timer_fired", false);
@@ -280,6 +294,27 @@ public class KiriNativePlugin extends Plugin implements KiriBleService.EventList
             sp.edit().putBoolean("timer_fired", false).putBoolean("timer_confirmed", false).apply();
         }
         call.resolve(new JSObject().put("fired", fired).put("confirmed", confirmed));
+    }
+
+    @PluginMethod
+    public void getTimerStatus(PluginCall call) {
+        SharedPreferences sp = getContext().getSharedPreferences(KiriBleService.PREF_CFG, Context.MODE_PRIVATE);
+        long endAtMs = sp.getLong("timer_end_at", 0L);
+        boolean fired = sp.getBoolean("timer_fired", false);
+        boolean confirmed = sp.getBoolean("timer_confirmed", false);
+        if (fired || confirmed) {
+            SharedPreferences.Editor ed = sp.edit()
+                    .putBoolean("timer_fired", false)
+                    .putBoolean("timer_confirmed", false);
+            if (confirmed) ed.putLong("timer_end_at", 0L);
+            ed.apply();
+        }
+        JSObject ret = new JSObject();
+        ret.put("endAtMs", endAtMs);
+        ret.put("fireAtMs", endAtMs);
+        ret.put("fired", fired);
+        ret.put("confirmed", confirmed);
+        call.resolve(ret);
     }
 
     @PluginMethod
@@ -406,8 +441,4 @@ public class KiriNativePlugin extends Plugin implements KiriBleService.EventList
         KiriBleService.clearCrashLog(getContext());
         call.resolve();
     }
-    @PluginMethod
-public void connect(PluginCall call) {
-    TEN_HAM_KET_NOI_HIEN_TAI(call);
 }
- }
