@@ -1,8 +1,5 @@
 {
   "appId": "com.khanh33asd.kirith28ble",
   "appName": "Kiri TH28 Pro Max",
-  "webDir": "www",
-  "android": {
-    "allowMixedContent": false
-  }
+  "webDir": "www"
 }
