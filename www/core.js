@@ -1016,7 +1016,7 @@ function restoreSleepTimer() {
       log(`Restored sleep timer (${fmtEta(state.timer.endAt)})`);
       if (state.timer.pendingOff || state.timer.endAt <= Date.now()) onTimerTick();
     }
-  } catch (_) {}
+     catch (_) {}
 }
 function checkSleepTimerConfirm(a) {
   if (!state.timer.pendingOff) return;
