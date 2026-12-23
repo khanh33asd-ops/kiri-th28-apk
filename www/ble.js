@@ -265,7 +265,7 @@ function handleB1(pkt) {
   st.sumW += a.pwrW; st.cntW++;
 
   updateSessionMetrics(a, volt, dWh);
-
+   
   state.history.push({ ts: a.lastB1At, temp: a.temp, pwrW: a.pwrW });
   if (state.history.length > 3600) state.history.shift();
 
