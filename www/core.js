@@ -5,7 +5,8 @@
    Preset, bảng B1, biểu đồ, 4 lớp bảo vệ, phiên chơi & khởi tạo app.
    ===================================================================== */
 
-const APP_VERSION = '1.0.3';
+const APP_VERSION = '1.0.4';
+
 
 const DEFAULT_CFG = {
   svc: '6e400001-b5a3-f393-e0a9-e50e24dcca9e',
@@ -49,6 +50,33 @@ function nativeScheduleSleepTimer(endAtMs, mins) {
   } catch (_) {}
 }
 function nativeCancelSleepTimer() {
+   function nativeIsIgnoringBattery() {
+  try {
+    if (typeof window.KiriAndroid?.isIgnoringBatteryOptimizations === 'function') {
+      return !!window.KiriAndroid.isIgnoringBatteryOptimizations();
+    }
+  } catch (_) {}
+  return null;
+}
+function nativeRequestBatteryExemption() {
+  try {
+    if (typeof window.KiriAndroid?.requestBatteryOptimizationExemption === 'function') {
+      window.KiriAndroid.requestBatteryOptimizationExemption();
+      return true;
+    }
+  } catch (_) {}
+  return false;
+}
+window.openBatteryOptSettings = () => {
+  if (nativeIsIgnoringBattery() === true) {
+    toast(t('toastBatteryOptOk'));
+    return;
+  }
+  if (!nativeRequestBatteryExemption()) {
+    toast(t('toastBatteryOptManual'));
+  }
+};
+
   try {
     if (typeof window.KiriAndroid?.cancelSleepTimer === 'function') {
       window.KiriAndroid.cancelSleepTimer();
@@ -208,6 +236,14 @@ const I18N = {
     toastTimerSet: 'Đã hẹn tắt sau {dur}', toastTimerCancel: 'Đã hủy hẹn giờ tắt', toastTimerExpired: 'Hết giờ hẹn — đang tắt sò lạnh',
     toastTimerMinErr: 'Nhập số phút lớn hơn 0 trước nhé', toastTimerDone: 'Sò lạnh đã tắt theo hẹn giờ',
     logTimerNativeConfirmed: 'Xác nhận Native: Đã tắt sò lạnh theo hẹn giờ',
+         logTimerNativeAlarm: 'Báo thức Native: đến giờ hẹn — đang gửi lệnh tắt sò lạnh',
+    btnBatteryOpt: 'Cho phép chạy nền / Bỏ tối ưu pin',
+    btnBatteryOptOk: 'Đã cấp quyền bỏ tối ưu pin',
+    toastBatteryOptOk: 'Ứng dụng đã được bỏ tối ưu pin hệ thống',
+    toastBatteryOptManual: 'Hãy bật Cho phép pin nền cao trong Cài đặt ứng dụng',
+    ledPowerReactiveOff: 'LED đổi màu theo công suất (W): TẮT',
+    ledPowerReactiveOn: 'LED đổi màu theo công suất (W): ĐANG BẬT',
+
     presetModalTitle: 'Lưu cấu hình hiện tại làm Preset', presetModalPh: 'Ví dụ: Chơi game tối',
     btnCancel: 'Hủy', btnSavePreset: 'Lưu Preset',
     // Toast / Misc
@@ -358,7 +394,15 @@ const I18N = {
     toastTimerSet: 'Timer set for {dur}', toastTimerCancel: 'Sleep timer cancelled', toastTimerExpired: 'Time up — powering off cooler',
     toastTimerMinErr: 'Enter minutes greater than 0', toastTimerDone: 'Cooler turned off by sleep timer',
     logTimerNativeConfirmed: 'Native confirm: cooler turned off by timer',
-    presetModalTitle: 'Save Current Settings as Preset', presetModalPh: 'Example: Night Gaming',
+       logTimerNativeAlarm: 'Native alarm: timer expired — sending power-off command',
+    btnBatteryOpt: 'Allow Background / Ignore Battery Opt',
+    btnBatteryOptOk: 'Battery Optimization Ignored',
+    toastBatteryOptOk: 'App is already exempt from battery optimization',
+    toastBatteryOptManual: 'Enable High Background Power in App Settings',
+    ledPowerReactiveOff: 'Power-reactive LED (W): OFF',
+    ledPowerReactiveOn: 'Power-reactive LED (W): ON',
+     
+     presetModalTitle: 'Save Current Settings as Preset', presetModalPh: 'Example: Night Gaming',
     btnCancel: 'Cancel', btnSavePreset: 'Save Preset',
     // Toast / Misc
     toastConnectFirst: 'Please connect first', toastPollSent: 'Polled B1 + B9',
@@ -1011,7 +1055,40 @@ function onTimerTick() {
   }
   renderTimerUi();
 }
+function onNativeTimerAlarm() {
+  state.timer.pendingOff = true;
+  state.timer.active = false;
+  if (!state.timer.endAt) state.timer.endAt = Date.now();
+  lastOffRetryAt = 0;
+  persistTimer();
+  log(t('logTimerNativeAlarm'));
+  if ($('chkBeep')?.checked) { playBeep(); haptic(180); }
+  onTimerTick();
+}
+function renderTimerBatButton() {
+  const note = document.querySelector('#timerSheet .bat-note');
+  if (!note) return;
+  let btn = $('btnBatteryOpt');
+  if (!btn) {
+    btn = document.createElement('button');
+    btn.id = 'btnBatteryOpt';
+    btn.type = 'button';
+    btn.className = 'sm ghost';
+    btn.style.cssText = 'width:100%;margin:-4px 0 12px;font-weight:700;';
+    btn.onclick = () => { haptic(); window.openBatteryOptSettings(); };
+    note.insertAdjacentElement('afterend', btn);
+  }
+  const ok = nativeIsIgnoringBattery() === true;
+  btn.textContent = ok ? t('btnBatteryOptOk') : t('btnBatteryOpt');
+  btn.style.borderColor = ok ? 'var(--acc)' : 'var(--bd-hi)';
+  btn.style.color = ok ? 'var(--acc-ink)' : 'var(--txt)';
+}
+
 function renderTimerUi() {
+     if ($('bCancelTimer')) $('bCancelTimer').disabled = !on;
+  renderTimerBatButton();
+}
+
   const on = state.timer.active || state.timer.pendingOff;
   const pending = !!state.timer.pendingOff;
   const str = pending
