@@ -15,15 +15,19 @@ const LED_PRESETS = [1, 2, 4];
 const LED_CUSTOM = [3, 5, 6];
 const LED_HIDDEN = [0, 7];
 const LED_META = {
-  0: { name: 'Khởi động', sub: 'Mode ẩn 00' },
-  1: { name: 'Cầu vồng', sub: 'Đa sắc xoay' },
-  2: { name: 'Cánh bướm', sub: 'Vỗ cánh Turbo' },
-  3: { name: 'Xoay nhịp', sub: 'Bánh xe + nhịp' },
-  4: { name: 'Vòng xoay', sub: 'Bánh xe màu' },
-  5: { name: 'Nhịp thở', sub: 'Đập theo màu' },
-  6: { name: 'Đơn sắc', sub: 'Sáng tĩnh 1 màu' },
-  7: { name: 'Đỏ điểm vàng', sub: 'Mode ẩn 07' }
+  0: { name: 'Khởi động', sub: 'Mode ẩn 00', nameEn: 'Startup', subEn: 'Hidden 00' },
+  1: { name: 'Cầu vồng', sub: 'Đa sắc xoay', nameEn: 'Rainbow', subEn: 'Spinning multi' },
+  2: { name: 'Cánh bướm', sub: 'Vỗ cánh Turbo', nameEn: 'Butterfly', subEn: 'Turbo wings' },
+  3: { name: 'Xoay nhịp', sub: 'Bánh xe + nhịp', nameEn: 'Beat Spin', subEn: 'Wheel + pulse' },
+  4: { name: 'Vòng xoay', sub: 'Bánh xe màu', nameEn: 'Color Wheel', subEn: 'Rotating ring' },
+  5: { name: 'Nhịp thở', sub: 'Đập theo màu', nameEn: 'Breathing', subEn: 'Pulsing glow' },
+  6: { name: 'Đơn sắc', sub: 'Sáng tĩnh 1 màu', nameEn: 'Solid', subEn: 'Static single' },
+  7: { name: 'Đỏ điểm vàng', sub: 'Mode ẩn 07', nameEn: 'Red Gold', subEn: 'Hidden 07' }
 };
+const ledName = id => (cfg.lang === 'en' ? LED_META[id]?.nameEn : LED_META[id]?.name) || ('LED ' + id);
+const ledSub = id => (cfg.lang === 'en' ? LED_META[id]?.subEn : LED_META[id]?.sub) || '';
+const showName = s => (cfg.lang === 'en' ? (s?.en || s?.name) : s?.name) || '';
+const showSub = s => (cfg.lang === 'en' ? (s?.subEn || s?.sub) : s?.sub) || '';
 
 const isLedCustom = id => LED_CUSTOM.includes(id);
 
@@ -33,6 +37,7 @@ const HYBRID_SHOWS = [
     name: 'Lò Phản Ứng',
     en: 'Arc Surge',
     sub: '10s · Mở màn 00 → Xoay → Cánh bướm → Drop',
+    subEn: '10s · Boot 00 → Spin → Butterfly → Drop',
     accent: '#00e5ff',
     handoff: { led: 2, b2: 100 },
     steps: [
@@ -57,6 +62,7 @@ const HYBRID_SHOWS = [
     name: 'Băng Hỏa Giao Tranh',
     en: 'Frostfire Clash',
     sub: '7,6s · Xanh băng → Sét trắng → Mode ẩn 07',
+    subEn: '7.6s · Ice blue → White lightning → Hidden 07',
     accent: '#ff6a00',
     handoff: { led: 7, b2: 74 },
     steps: [
@@ -79,6 +85,7 @@ const HYBRID_SHOWS = [
     name: 'Cực Quang Neon',
     en: 'Prism Drift',
     sub: '9s · Dịu mắt, chuyển mượt hợp chơi đêm',
+    subEn: '9s · Soft & smooth glow for night gaming',
     accent: '#a855f7',
     handoff: { led: 4, b2: 45 },
     steps: [
@@ -100,8 +107,11 @@ let wheelCtx = null, wheelW = 214, wheelCX = 107, wheelCY = 107, wheelR = 103;
 const ledShow = {
   activeId: null,
   pausedHidden: false,
+  nativeBg: false,
   token: 0,
   timer: null,
+  worker: null,
+  workerUrl: null,
   stepIdx: 0,
   stepStartAt: 0,
   noStrobe: false,
@@ -111,6 +121,75 @@ const ledShow = {
   viewB2: 74,
   viewRgb: [0, 229, 255]
 };
+
+function clearShowTimer() {
+  if (ledShow.timer) { clearTimeout(ledShow.timer); ledShow.timer = null; }
+  if (ledShow.worker) { try { ledShow.worker.terminate(); } catch (_) {} ledShow.worker = null; }
+  if (ledShow.workerUrl) { try { URL.revokeObjectURL(ledShow.workerUrl); } catch (_) {} ledShow.workerUrl = null; }
+}
+
+function scheduleShowNext(ms, tok) {
+  clearShowTimer();
+  const minWait = document.hidden ? 240 : 140;
+  const wait = Math.max(minWait, Math.round(ms));
+  try {
+    const code = `const t=setTimeout(()=>{postMessage(1);},${wait});onmessage=()=>{clearTimeout(t);};`;
+    const blob = new Blob([code], { type: 'application/javascript' });
+    ledShow.workerUrl = URL.createObjectURL(blob);
+    ledShow.worker = new Worker(ledShow.workerUrl);
+    ledShow.worker.onmessage = () => {
+      clearShowTimer();
+      if (tok === ledShow.token) runShowTick();
+    };
+    ledShow.worker.onerror = () => {
+      clearShowTimer();
+      ledShow.timer = setTimeout(() => {
+        ledShow.timer = null;
+        if (tok === ledShow.token) runShowTick();
+      }, wait);
+    };
+  } catch (_) {
+    ledShow.timer = setTimeout(() => {
+      ledShow.timer = null;
+      if (tok === ledShow.token) runShowTick();
+    }, wait);
+  }
+}
+
+function sendShowHandoff(show) {
+  const b0 = scaleShowB0(100);
+  if (b0 <= 0 || (!state.connected && !state.demo)) return;
+  const h = show?.handoff || { led: 2, b2: 90 };
+  const extra = buildLedPayload(b0, h.led, h.b2, [255, 255, 255]);
+  enqueueCmd(0xB7, extra, { priority: true, quiet: true, noYield: true, tag: 'show' }).catch(() => {});
+  log(t('logShowHandoff', { led: h2(h.led) }));
+}
+
+function tryNativeShowStart(show) {
+  try {
+    const fn = window.KiriAndroid?.startLedShow;
+    if (typeof fn !== 'function') return false;
+    const payload = JSON.stringify({
+      id: show.id,
+      speed: ledShow.speed,
+      noStrobe: !!ledShow.noStrobe,
+      masterB0: clamp($('b0Slider')?.value ?? 100, 0, 100),
+      ord: cfg.ord,
+      handoff: show.handoff || { led: 2, b2: 90 },
+      steps: show.steps
+    });
+    const ok = fn.call(window.KiriAndroid, payload);
+    return ok === true || ok === 'true' || ok === 1;
+  } catch (_) { return false; }
+}
+
+function tryNativeShowStop() {
+  try {
+    if (typeof window.KiriAndroid?.stopLedShow === 'function') {
+      window.KiriAndroid.stopLedShow();
+    }
+  } catch (_) {}
+}
 
 function isLedShowActive() { return !!ledShow.activeId; }
 function getActiveShow() { return HYBRID_SHOWS.find(s => s.id === ledShow.activeId) || null; }
@@ -244,14 +323,20 @@ function updateShowUi() {
   });
   if ($('bStopShow')) $('bStopShow').disabled = !active;
   if ($('showStateBadge')) {
-    if (active && ledShow.pausedHidden) {
-      $('showStateBadge').textContent = 'Chạy cứng nền';
+    if (active && ledShow.nativeBg) {
+      $('showStateBadge').textContent = t('showBadgeNative');
       $('showStateBadge').className = 'badge warn';
+    } else if (active && ledShow.pausedHidden) {
+      $('showStateBadge').textContent = t('showBadgeChip');
+      $('showStateBadge').className = 'badge warn';
+    } else if (active && document.hidden && cfg.bgLedShow !== false) {
+      $('showStateBadge').textContent = t('showBadgeBgWorker');
+      $('showStateBadge').className = 'badge on';
     } else if (active) {
-      $('showStateBadge').textContent = active.name;
+      $('showStateBadge').textContent = showName(active);
       $('showStateBadge').className = 'badge on';
     } else {
-      $('showStateBadge').textContent = 'Đang tắt';
+      $('showStateBadge').textContent = t('stateOff');
       $('showStateBadge').className = 'badge';
     }
   }
@@ -265,11 +350,12 @@ function updateShowUi() {
 function runShowTick() {
   const tok = ledShow.token;
   const show = getActiveShow();
-  if (!show || ledShow.pausedHidden) return;
+  if (!show || ledShow.pausedHidden || ledShow.nativeBg) return;
 
   const step = show.steps[ledShow.stepIdx];
   const now = Date.now();
-  const scaledDur = Math.max(140, Math.round(step.dur / Math.max(0.5, ledShow.speed)));
+  const minTick = document.hidden ? 240 : 140;
+  const scaledDur = Math.max(minTick, Math.round(step.dur / Math.max(0.5, ledShow.speed)));
 
   if (step.kind === 'fade') {
     const elapsed = now - ledShow.stepStartAt;
@@ -286,17 +372,17 @@ function runShowTick() {
     ledShow.viewB2 = step.b2;
     ledShow.viewRgb = rgb;
     if ($('ledTx')) $('ledTx').textContent = 'TX B7 (Show): ' + toHex(extra);
-    applyAmbientLedTheme();
+    if (!document.hidden) applyAmbientLedTheme();
     sendShowPacket(extra);
 
     if (elapsed >= scaledDur) {
       ledShow.stepIdx = (ledShow.stepIdx + 1) % show.steps.length;
       ledShow.stepStartAt = now;
-      ledShow.timer = setTimeout(() => { if (tok === ledShow.token) runShowTick(); }, 140);
+      scheduleShowNext(minTick, tok);
       return;
     }
-    const nextMs = Math.max(140, Math.min(180, scaledDur - elapsed));
-    ledShow.timer = setTimeout(() => { if (tok === ledShow.token) runShowTick(); }, nextMs);
+    const nextMs = Math.max(minTick, Math.min(document.hidden ? 300 : 180, scaledDur - elapsed));
+    scheduleShowNext(nextMs, tok);
     return;
   }
 
@@ -311,12 +397,12 @@ function runShowTick() {
   ledShow.viewB2 = step.b2;
   ledShow.viewRgb = rgbView.slice();
   if ($('ledTx')) $('ledTx').textContent = 'TX B7 (Show): ' + toHex(extra);
-  applyAmbientLedTheme();
+  if (!document.hidden) applyAmbientLedTheme();
   sendShowPacket(extra);
 
   ledShow.stepIdx = (ledShow.stepIdx + 1) % show.steps.length;
   ledShow.stepStartAt = now;
-  ledShow.timer = setTimeout(() => { if (tok === ledShow.token) runShowTick(); }, scaledDur);
+  scheduleShowNext(scaledDur, tok);
 }
 
 window.startLedShow = id => {
@@ -324,7 +410,9 @@ window.startLedShow = id => {
   if (!show) return;
   if (ledShow.activeId === id) { stopLedShow(false); return; }
   cancelModeLedSeq();
-  if (ledShow.timer) { clearTimeout(ledShow.timer); ledShow.timer = null; }
+  clearShowTimer();
+  tryNativeShowStop();
+  ledShow.nativeBg = false;
   if (clamp($('b0Slider').value, 0, 100) <= 0) $('b0Slider').value = lastB0On || 100;
 
   ledShow.token++;
@@ -335,15 +423,17 @@ window.startLedShow = id => {
   state.ledUi.lastInteract = Date.now();
   updateShowUi();
   updLedUi();
-  log(`Bật Hybrid Show: ${show.name} (${show.en})`);
-  toast((state.connected || state.demo) ? `Đang chạy: ${show.name}` : `Xem trước 3D: ${show.name}`);
+  const sLabel = showName(show);
+  log(t('logShowStart', { name: `${show.name} (${show.en})` }));
+  toast((state.connected || state.demo) ? t('toastShowRun', { name: sLabel }) : t('toastShowPreview', { name: sLabel }));
   runShowTick();
 };
 
 window.stopLedShow = (silent = false) => {
   const was = ledShow.activeId;
   ledShow.token++;
-  if (ledShow.timer) { clearTimeout(ledShow.timer); ledShow.timer = null; }
+  clearShowTimer();
+  if (ledShow.nativeBg) { tryNativeShowStop(); ledShow.nativeBg = false; }
   ledShow.activeId = null;
   ledShow.pausedHidden = false;
   updateShowUi();
@@ -352,8 +442,8 @@ window.stopLedShow = (silent = false) => {
     if (state.connected || state.demo) {
       enqueueCmd(0xB7, buildLedExtra(), { priority: true }).then(() => pollSoon('B9')).catch(() => {});
     }
-    toast('Đã dừng LED Show');
-    log('Dừng Hybrid Show');
+    toast(t('toastShowStop'));
+    log(t('logShowStop'));
   } else {
     applyAmbientLedTheme();
   }
@@ -376,32 +466,58 @@ function onLedShowVisibilityChange(hidden) {
   const show = getActiveShow();
   if (!show) return;
   if (hidden) {
+    if (tryNativeShowStart(show)) {
+      ledShow.nativeBg = true;
+      ledShow.pausedHidden = true;
+      ledShow.token++;
+      clearShowTimer();
+      log(t('logShowNativeBg', { name: showName(show) }));
+      updateShowUi();
+      return;
+    }
+    if (cfg.bgLedShow !== false) {
+      ledShow.pausedHidden = false;
+      log(t('logShowWorkerBg', { name: showName(show) }));
+      updateShowUi();
+      return;
+    }
     ledShow.pausedHidden = true;
     ledShow.token++;
-    if (ledShow.timer) { clearTimeout(ledShow.timer); ledShow.timer = null; }
-    const b0 = scaleShowB0(100);
-    if (b0 > 0 && (state.connected || state.demo)) {
-      const h = show.handoff || { led: 2, b2: 90 };
-      const extra = buildLedPayload(b0, h.led, h.b2, [255, 255, 255]);
-      enqueueCmd(0xB7, extra, { priority: true, quiet: true }).catch(() => {});
-      log(`Ẩn App -> bàn giao LED ${h2(h.led)} chạy cứng trên sò`);
-    }
+    clearShowTimer();
+    sendShowHandoff(show);
     updateShowUi();
   } else {
-    ledShow.pausedHidden = false;
-    ledShow.stepStartAt = Date.now();
-    updateShowUi();
-    runShowTick();
-    log(`Mở lại App -> tiếp tục Show ${show.name}`);
+    if (ledShow.nativeBg) {
+      tryNativeShowStop();
+      ledShow.nativeBg = false;
+    }
+    if (ledShow.pausedHidden || (!ledShow.worker && !ledShow.timer)) {
+      ledShow.pausedHidden = false;
+      ledShow.stepStartAt = Date.now();
+      updateShowUi();
+      applyAmbientLedTheme();
+      runShowTick();
+      log(t('logShowResume', { name: showName(show) }));
+    } else {
+      updateShowUi();
+      applyAmbientLedTheme();
+    }
   }
 }
+function onWebViewSuspend() {
+  const show = getActiveShow();
+  if (!show || ledShow.nativeBg) return;
+  sendShowHandoff(show);
+}
+window.addEventListener('pagehide', onWebViewSuspend);
+document.addEventListener('freeze', onWebViewSuspend);
 
 // ================= DỰNG NÚT LED & SHOW =================
 function makeLedBtn(id) {
   const b = document.createElement('button');
   b.className = 'led-btn';
   b.dataset.led = id;
-  b.innerHTML = `<b>${LED_META[id].name}</b><small>${LED_META[id].sub}</small>`;
+  b.innerHTML = `<b>${escHtml(ledName(id))}</b><small>${escHtml(ledSub(id))}</small>`;
   b.onclick = () => { haptic(); selectLed(id); };
   return b;
 }
@@ -421,8 +537,8 @@ function buildLedButtons() {
   if ($('ledShowGrid')) {
     $('ledShowGrid').innerHTML = HYBRID_SHOWS.map(s => `
       <button class="show-card" data-show="${s.id}" style="--sh-acc:${s.accent}" onclick="haptic();startLedShow('${s.id}')">
-        <b><i class="sh-dot"></i>${escHtml(s.name)} <small>${escHtml(s.en)}</small></b>
-        <span>${escHtml(s.sub)}</span>
+        <b><i class="sh-dot"></i>${escHtml(showName(s))} <small>${escHtml(cfg.lang === 'en' ? s.name : s.en)}</small></b>
+        <span>${escHtml(showSub(s))}</span>
       </button>
     `).join('');
   }
@@ -485,13 +601,13 @@ function updLedUi() {
     el.classList.toggle('custom-on', on && c);
   });
   if ($('wheelArea')) $('wheelArea').classList.toggle('locked', !c);
-  const m = LED_META[id]?.name || ('LED ' + id);
+  const m = ledName(id);
   if ($('wheelNote')) {
     $('wheelNote').textContent = isLedShowActive()
-      ? `Đang chạy Hybrid Show — chọn hiệu ứng bất kỳ hoặc kéo vòng màu để dừng Show`
+      ? t('wheelNoteShow')
       : (c
-        ? `Đang chỉnh màu ${m} (LED ${h2(id)}) — chạm hoặc kéo trên vòng màu`
-        : `${m} (LED ${h2(id)}) cố định — chọn Xoay nhịp / Nhịp thở / Đơn sắc để đổi màu`);
+        ? t('wheelNoteCustom', { name: m, hex: h2(id) })
+        : t('wheelNoteFixed', { name: m, hex: h2(id) }));
   }
   if ($('b0Val')) $('b0Val').textContent = $('b0Slider').value;
   if ($('b2Val')) $('b2Val').textContent = $('b2Slider').value;
@@ -504,7 +620,7 @@ function sendLed(trackPending = true) {
   cancelModeLedSeq(); updLedUi(); saveCfg();
   const targetId = state.ledUi.id;
   if (trackPending && (state.connected || state.demo)) {
-    startPending(LED_META[targetId]?.name || `LED ${h2(targetId)}`, a => a.hasB9 && a.led === targetId, () => sendLed(true));
+    startPending(ledName(targetId), a => a.hasB9 && a.led === targetId, () => sendLed(true));
   }
   enqueueCmd(0xB7, buildLedExtra(), { priority: true }).then(() => pollSoon('B9')).catch(() => {});
 }
@@ -580,7 +696,7 @@ window.setRgbPreset = rgb => {
 };
 window.onOrdChange = () => { cfg.ord = $('colorOrd').value; state.ledUi.lastInteract = Date.now(); sendLed(false); };
 window.toggleLedPower = () => {
-  if (!state.connected && !state.demo) { toast('Hãy bấm Kết nối trước nhé'); return; }
+  if (!state.connected && !state.demo) { toast(t('toastConnectFirst')); return; }
   const s = $('b0Slider'), cur = clamp(s.value, 0, 100);
   if (cur > 0) { lastB0On = cur; s.value = 0; stopLedShow(true); }
   else s.value = lastB0On || 100;
