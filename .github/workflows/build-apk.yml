@@ -20,10 +20,6 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '20'
-      - name: Cai Node.js 20
-        uses: actions/setup-node@v4
-        with:
-          node-version: '20'
 
       - name: Kiem tra cu phap JS
         run: |
@@ -35,11 +31,6 @@ jobs:
           exit $ERR
 
       - name: Cai Java 21
-        uses: actions/setup-java@v4
-
-
-      - name: Cai Java 21
-      
         uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
@@ -103,7 +94,7 @@ jobs:
               }
             }
             if (!xml.includes("KiriKeepAliveService")) {
-                            const svc = [
+              const svc = [
                 "        <service",
                 "            android:name=\"com.khanh33asd.kirith28ble.KiriKeepAliveService\"",
                 "            android:enabled=\"true\"",
@@ -114,7 +105,7 @@ jobs:
                 "            android:name=\"com.khanh33asd.kirith28ble.TimerAlarmReceiver\"",
                 "            android:exported=\"false\" />"
               ].join("\n");
-
+              xml = xml.replace("</application>", svc + "\n    </application>");
             }
             fs.writeFileSync(p, xml, "utf8");
           '
