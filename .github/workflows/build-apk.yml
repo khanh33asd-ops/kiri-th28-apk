@@ -42,8 +42,8 @@ jobs:
         run: |
           node -e '
             const fs = require("fs");
-            let ver = "1.0.2";
-            for (const f of ["www/index.html", "index.html"]) {
+            let ver = "1.0.4";
+            for (const f of ["www/core.js", "www/index.html", "index.html"]) {
               if (fs.existsSync(f)) {
                 const m = fs.readFileSync(f, "utf8").match(/APP_VERSION\s*=\s*["\x27]([^"\x27]+)["\x27]/);
                 if (m && m[1].trim()) { ver = m[1].trim(); break; }
@@ -58,7 +58,7 @@ jobs:
             console.log(g.split("\n").filter(l => /version(Code|Name)/.test(l)).join("\n"));
           '
 
-      - name: Them quyen Bluetooth va Rung vao AndroidManifest.xml
+      - name: Them quyen chay nen va Service vao AndroidManifest.xml
         run: |
           node -e '
             const fs = require("fs");
@@ -71,6 +71,12 @@ jobs:
               ["android.permission.BLUETOOTH_CONNECT", "<uses-permission android:name=\"android.permission.BLUETOOTH_CONNECT\" />"],
               ["android.permission.ACCESS_FINE_LOCATION", "<uses-permission android:name=\"android.permission.ACCESS_FINE_LOCATION\" android:maxSdkVersion=\"30\" />"],
               ["android.permission.VIBRATE", "<uses-permission android:name=\"android.permission.VIBRATE\" />"],
+              ["android.permission.FOREGROUND_SERVICE", "<uses-permission android:name=\"android.permission.FOREGROUND_SERVICE\" />"],
+              ["android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE", "<uses-permission android:name=\"android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE\" />"],
+              ["android.permission.POST_NOTIFICATIONS", "<uses-permission android:name=\"android.permission.POST_NOTIFICATIONS\" />"],
+              ["android.permission.WAKE_LOCK", "<uses-permission android:name=\"android.permission.WAKE_LOCK\" />"],
+              ["android.permission.SCHEDULE_EXACT_ALARM", "<uses-permission android:name=\"android.permission.SCHEDULE_EXACT_ALARM\" />"],
+              ["android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS", "<uses-permission android:name=\"android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS\" />"],
               ["android.hardware.bluetooth_le", "<uses-feature android:name=\"android.hardware.bluetooth_le\" android:required=\"true\" />"]
             ];
             for (const [key, tag] of tags) {
@@ -78,8 +84,390 @@ jobs:
                 xml = xml.replace("<application", tag + "\n    <application");
               }
             }
+            if (!xml.includes("KiriKeepAliveService")) {
+              const svc = `
+        <service
+            android:name="com.khanh33asd.kirith28ble.KiriKeepAliveService"
+            android:enabled="true"
+            android:exported="false"
+            android:stopWithTask="false"
+            android:foregroundServiceType="connectedDevice" />
+        <receiver
+            android:name="com.khanh33asd.kirith28ble.TimerAlarmReceiver"
+            android:exported="false" />`;
+              xml = xml.replace("</application>", svc + "\n    </application>");
+            }
             fs.writeFileSync(p, xml, "utf8");
           '
+
+      - name: Tao ma Native Java (Keep-Alive Service + Alarm + KiriAndroid Bridge)
+        run: |
+          PKG_DIR="android/app/src/main/java/com/khanh33asd/kirith28ble"
+          mkdir -p "$PKG_DIR"
+
+          cat <<'EOF' > "$PKG_DIR/KiriKeepAliveService.java"
+          package com.khanh33asd.kirith28ble;
+
+          import android.Manifest;
+          import android.app.Notification;
+          import android.app.NotificationChannel;
+          import android.app.NotificationManager;
+          import android.app.PendingIntent;
+          import android.app.Service;
+          import android.content.Context;
+          import android.content.Intent;
+          import android.content.pm.PackageManager;
+          import android.content.pm.ServiceInfo;
+          import android.os.Build;
+          import android.os.IBinder;
+          import android.os.PowerManager;
+          import androidx.core.app.NotificationCompat;
+          import androidx.core.content.ContextCompat;
+
+          public class KiriKeepAliveService extends Service {
+              public static final String CHANNEL_ID = "kiri_ble_keepalive";
+              public static final int NOTIF_ID = 1001;
+              public static final String ACTION_START = "com.khanh33asd.kirith28ble.ACTION_START";
+              public static final String ACTION_STOP = "com.khanh33asd.kirith28ble.ACTION_STOP";
+              public static final String EXTRA_TITLE = "extra_title";
+              public static final String EXTRA_TEXT = "extra_text";
+              private static final long WAKELOCK_TIMEOUT_MS = 2L * 60L * 60L * 1000L;
+
+              private PowerManager.WakeLock wakeLock;
+
+              @Override
+              public void onCreate() {
+                  super.onCreate();
+                  createChannel();
+                  PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
+                  if (pm != null) {
+                      wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "kiri:BleKeepAlive");
+                      wakeLock.setReferenceCounted(false);
+                  }
+              }
+
+              @Override
+              public int onStartCommand(Intent intent, int flags, int startId) {
+                  String action = intent != null ? intent.getAction() : ACTION_START;
+                  if (ACTION_STOP.equals(action)) {
+                      releaseLock();
+                      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                          stopForeground(STOP_FOREGROUND_REMOVE);
+                      } else {
+                          stopForeground(true);
+                      }
+                      stopSelf();
+                      return START_NOT_STICKY;
+                  }
+
+                  String title = intent != null && intent.getStringExtra(EXTRA_TITLE) != null
+                      ? intent.getStringExtra(EXTRA_TITLE) : "Kiri TH28 Pro Max";
+                  String text = intent != null && intent.getStringExtra(EXTRA_TEXT) != null
+                      ? intent.getStringExtra(EXTRA_TEXT) : "Đang giữ kết nối sò lạnh trong nền";
+
+                  if (!startAsForeground(title, text)) {
+                      stopSelf();
+                      return START_NOT_STICKY;
+                  }
+                  if (wakeLock != null) {
+                      wakeLock.acquire(WAKELOCK_TIMEOUT_MS);
+                  }
+                  return START_STICKY;
+              }
+
+              private boolean startAsForeground(String title, String text) {
+                  if (Build.VERSION.SDK_INT >= 34) {
+                      if (ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_CONNECT)
+                          != PackageManager.PERMISSION_GRANTED) {
+                          return false;
+                      }
+                  }
+                  Intent openIntent = new Intent(this, MainActivity.class);
+                  openIntent.addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+                  int piFlags = Build.VERSION.SDK_INT >= Build.VERSION_CODES.M
+                      ? PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+                      : PendingIntent.FLAG_UPDATE_CURRENT;
+                  PendingIntent contentPi = PendingIntent.getActivity(this, 1002, openIntent, piFlags);
+
+                  Notification notif = new NotificationCompat.Builder(this, CHANNEL_ID)
+                      .setSmallIcon(android.R.drawable.stat_sys_data_bluetooth)
+                      .setContentTitle(title)
+                      .setContentText(text)
+                      .setContentIntent(contentPi)
+                      .setOngoing(true)
+                      .setSilent(true)
+                      .build();
+                  try {
+                      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                          startForeground(NOTIF_ID, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE);
+                      } else {
+                          startForeground(NOTIF_ID, notif);
+                      }
+                      return true;
+                  } catch (SecurityException e) {
+                      return false;
+                  }
+              }
+
+              private void createChannel() {
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                      NotificationChannel ch = new NotificationChannel(
+                          CHANNEL_ID, "Kết nối BLE sò lạnh", NotificationManager.IMPORTANCE_LOW
+                      );
+                      NotificationManager nm = getSystemService(NotificationManager.class);
+                      if (nm != null) nm.createNotificationChannel(ch);
+                  }
+              }
+
+              private void releaseLock() {
+                  if (wakeLock != null && wakeLock.isHeld()) {
+                      wakeLock.release();
+                  }
+              }
+
+              @Override
+              public void onDestroy() {
+                  releaseLock();
+                  super.onDestroy();
+              }
+
+              @Override
+              public IBinder onBind(Intent intent) {
+                  return null;
+              }
+          }
+          EOF
+
+          cat <<'EOF' > "$PKG_DIR/TimerAlarmReceiver.java"
+          package com.khanh33asd.kirith28ble;
+
+          import android.app.NotificationChannel;
+          import android.app.NotificationManager;
+          import android.app.PendingIntent;
+          import android.content.BroadcastReceiver;
+          import android.content.Context;
+          import android.content.Intent;
+          import android.content.SharedPreferences;
+          import android.os.Build;
+          import android.os.PowerManager;
+          import androidx.core.app.NotificationCompat;
+
+          public class TimerAlarmReceiver extends BroadcastReceiver {
+              private static final String CH_ID = "kiri_timer_alert";
+
+              @Override
+              public void onReceive(Context context, Intent intent) {
+                  PowerManager pm = (PowerManager) context.getSystemService(Context.POWER_SERVICE);
+                  if (pm != null) {
+                      PowerManager.WakeLock wl = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "kiri:TimerAlarm");
+                      wl.setReferenceCounted(false);
+                      wl.acquire(15000L);
+                  }
+
+                  SharedPreferences sp = context.getSharedPreferences("kiri_native", Context.MODE_PRIVATE);
+                  sp.edit().putBoolean("timer_fired", true).apply();
+
+                  MainActivity.dispatchTimerFiredToJs();
+
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                      NotificationChannel ch = new NotificationChannel(
+                          CH_ID, "Hẹn giờ tắt sò lạnh", NotificationManager.IMPORTANCE_HIGH
+                      );
+                      NotificationManager nm = context.getSystemService(NotificationManager.class);
+                      if (nm != null) nm.createNotificationChannel(ch);
+                  }
+                  Intent open = new Intent(context, MainActivity.class);
+                  open.addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+                  int piFlags = Build.VERSION.SDK_INT >= Build.VERSION_CODES.M
+                      ? PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+                      : PendingIntent.FLAG_UPDATE_CURRENT;
+                  PendingIntent pi = PendingIntent.getActivity(context, 7002, open, piFlags);
+
+                  NotificationCompat.Builder b = new NotificationCompat.Builder(context, CH_ID)
+                      .setSmallIcon(android.R.drawable.stat_sys_data_bluetooth)
+                      .setContentTitle("Kiri TH28 Pro Max")
+                      .setContentText("Đã đến giờ hẹn tắt sò lạnh")
+                      .setContentIntent(pi)
+                      .setAutoCancel(true)
+                      .setPriority(NotificationCompat.PRIORITY_HIGH);
+                  try {
+                      NotificationManager nm = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
+                      if (nm != null) nm.notify(7003, b.build());
+                  } catch (SecurityException ignored) {}
+              }
+          }
+          EOF
+
+          cat <<'EOF' > "$PKG_DIR/MainActivity.java"
+          package com.khanh33asd.kirith28ble;
+
+          import android.Manifest;
+          import android.app.AlarmManager;
+          import android.app.PendingIntent;
+          import android.content.Context;
+          import android.content.Intent;
+          import android.content.SharedPreferences;
+          import android.content.pm.PackageManager;
+          import android.net.Uri;
+          import android.os.Build;
+          import android.os.Bundle;
+          import android.os.PowerManager;
+          import android.provider.Settings;
+          import android.webkit.JavascriptInterface;
+          import androidx.core.content.ContextCompat;
+          import com.getcapacitor.BridgeActivity;
+          import java.lang.ref.WeakReference;
+
+          public class MainActivity extends BridgeActivity {
+              private static WeakReference<MainActivity> instanceRef = new WeakReference<>(null);
+
+              @Override
+              public void onCreate(Bundle savedInstanceState) {
+                  super.onCreate(savedInstanceState);
+                  instanceRef = new WeakReference<>(this);
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                      if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
+                          != PackageManager.PERMISSION_GRANTED) {
+                          requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 901);
+                      }
+                  }
+                  if (bridge != null && bridge.getWebView() != null) {
+                      bridge.getWebView().addJavascriptInterface(new KiriJsBridge(), "KiriAndroid");
+                  }
+              }
+
+              @Override
+              public void onResume() {
+                  super.onResume();
+                  instanceRef = new WeakReference<>(this);
+              }
+
+              public static void dispatchTimerFiredToJs() {
+                  MainActivity act = instanceRef.get();
+                  if (act == null || act.bridge == null || act.bridge.getWebView() == null) return;
+                  act.bridge.getWebView().post(() ->
+                      act.bridge.getWebView().evaluateJavascript(
+                          "window.dispatchEvent(new Event('kiri-native-timer-fired'));", null
+                      )
+                  );
+              }
+
+              private class KiriJsBridge {
+                  @JavascriptInterface
+                  public void setSavedDevice(String deviceId, String name) {
+                      SharedPreferences sp = getSharedPreferences("kiri_native", Context.MODE_PRIVATE);
+                      sp.edit().putString("mac", deviceId).putString("name", name).apply();
+                  }
+
+                  @JavascriptInterface
+                  public void startKeepAlive(String title, String text) {
+                      try {
+                          Intent svc = new Intent(MainActivity.this, KiriKeepAliveService.class);
+                          svc.setAction(KiriKeepAliveService.ACTION_START);
+                          svc.putExtra(KiriKeepAliveService.EXTRA_TITLE, title);
+                          svc.putExtra(KiriKeepAliveService.EXTRA_TEXT, text);
+                          ContextCompat.startForegroundService(MainActivity.this, svc);
+                      } catch (Exception ignored) {}
+                  }
+
+                  @JavascriptInterface
+                  public void stopKeepAlive() {
+                      try {
+                          Intent svc = new Intent(MainActivity.this, KiriKeepAliveService.class);
+                          svc.setAction(KiriKeepAliveService.ACTION_STOP);
+                          startService(svc);
+                      } catch (Exception ignored) {}
+                  }
+
+                  @JavascriptInterface
+                  public boolean isIgnoringBatteryOptimizations() {
+                      PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
+                      return pm != null && pm.isIgnoringBatteryOptimizations(getPackageName());
+                  }
+
+                  @JavascriptInterface
+                  public void requestBatteryOptimizationExemption() {
+                      runOnUiThread(() -> {
+                          if (isIgnoringBatteryOptimizations()) return;
+                          try {
+                              Intent i = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS);
+                              i.setData(Uri.parse("package:" + getPackageName()));
+                              startActivity(i);
+                          } catch (Exception e1) {
+                              try {
+                                  startActivity(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS));
+                              } catch (Exception e2) {
+                                  try {
+                                      Intent appInfo = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+                                      appInfo.setData(Uri.parse("package:" + getPackageName()));
+                                      startActivity(appInfo);
+                                  } catch (Exception ignored) {}
+                              }
+                          }
+                      });
+                  }
+
+                  @JavascriptInterface
+                  public boolean scheduleSleepTimer(long triggerAtMs, int mins) {
+                      SharedPreferences sp = getSharedPreferences("kiri_native", Context.MODE_PRIVATE);
+                      sp.edit().putBoolean("timer_fired", false).apply();
+                      AlarmManager am = (AlarmManager) getSystemService(Context.ALARM_SERVICE);
+                      if (am == null) return false;
+                      Intent i = new Intent(MainActivity.this, TimerAlarmReceiver.class);
+                      int flags = Build.VERSION.SDK_INT >= Build.VERSION_CODES.M
+                          ? PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+                          : PendingIntent.FLAG_UPDATE_CURRENT;
+                      PendingIntent pi = PendingIntent.getBroadcast(MainActivity.this, 7001, i, flags);
+                      try {
+                          if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !am.canScheduleExactAlarms()) {
+                              am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMs, pi);
+                          } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                              am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMs, pi);
+                          } else {
+                              am.set(AlarmManager.RTC_WAKEUP, triggerAtMs, pi);
+                          }
+                      } catch (SecurityException e) {
+                          if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                              am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMs, pi);
+                          } else {
+                              am.set(AlarmManager.RTC_WAKEUP, triggerAtMs, pi);
+                          }
+                      }
+                      return true;
+                  }
+
+                  @JavascriptInterface
+                  public void cancelSleepTimer() {
+                      SharedPreferences sp = getSharedPreferences("kiri_native", Context.MODE_PRIVATE);
+                      sp.edit().putBoolean("timer_fired", false).apply();
+                      AlarmManager am = (AlarmManager) getSystemService(Context.ALARM_SERVICE);
+                      if (am == null) return;
+                      Intent i = new Intent(MainActivity.this, TimerAlarmReceiver.class);
+                      int flags = Build.VERSION.SDK_INT >= Build.VERSION_CODES.M
+                          ? PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+                          : PendingIntent.FLAG_UPDATE_CURRENT;
+                      PendingIntent pi = PendingIntent.getBroadcast(MainActivity.this, 7001, i, flags);
+                      am.cancel(pi);
+                  }
+
+                  @JavascriptInterface
+                  public String consumeTimerFired() {
+                      SharedPreferences sp = getSharedPreferences("kiri_native", Context.MODE_PRIVATE);
+                      boolean fired = sp.getBoolean("timer_fired", false);
+                      if (fired) sp.edit().putBoolean("timer_fired", false).apply();
+                      return "{\"fired\":" + fired + ",\"confirmed\":false}";
+                  }
+
+                  @JavascriptInterface
+                  public boolean startLedShow(String payload) {
+                      return false;
+                  }
+
+                  @JavascriptInterface
+                  public void stopLedShow() {}
+              }
+          }
+          EOF
 
       - name: Build va ky file APK
         env:
