@@ -1,23 +1,25 @@
-# Kiri TH28 Pro Max (v2.0.0)
+# Kiri TH28 Pro Max (v2.0)
 
-Ứng dụng điều khiển sò lạnh **Kiri TH28 Pro Max** qua Bluetooth Low Energy (BLE) với kiến trúc **Single-Owner Native Foreground Service (`KiriBleService`)**, giao diện **Liquid Glass + Ambient LED** và quy trình build APK hoàn toàn trên **GitHub Actions** (không cần máy tính).
+Ứng dụng điều khiển sò lạnh **Kiri TH28 Pro Max** qua Bluetooth LE cho Android (tối ưu cho Android 12–15 / OriginOS).
 
-## Cấu trúc thư mục
+## Cấu trúc dự án
 
-- `www/index.html` — Giao diện Liquid Glass, Sticky Mini Status Bar, OLED Black, mô hình sò 3D SVG, Developer Mode ẩn.
-- `www/core.js` — State store, điều khiển lạnh, AFK treo máy, Soft Stop, Hẹn giờ tắt bền bỉ, Charger Analyzer, bảo vệ quá nhiệt độc lập, biểu đồ & phiên đo.
-- `www/ble.js` — Lớp cầu nối tới Capacitor Plugin nội bộ `KiriNative` (và dự phòng Web BLE trên trình duyệt).
-- `www/led.js` — Vòng màu 60fps, chế độ ẩn `00`/`07`, Hybrid LED Show nền 2 chiều với Native, LED sống động theo công suất (W) ở chế độ `AI`, bộ dò `08–1F`.
-- `native-android/` — Toàn bộ mã Java Native (`KiriBleService`, `KiriNativePlugin`, `KiriProtocol`, `KiriCrashLogger`, `TimerAlarmReceiver`, `MainActivity`) và script `patch-android.mjs`.
-- `tests/protocol.test.mjs` — Bộ unit test (`node --test`) kiểm tra gói lệnh, checksum, `devId`, 6 thứ tự màu và nhận diện `DS...`.
-- `.github/workflows/build-apk.yml` — Workflow tự động sync `package-lock.json`, kiểm thử, build Gradle với JDK 17, kiểm tra Merged Manifest và ký APK Release.
+- `www/` — Giao diện Liquid Glass + Ambient LED, điều khiển sò, Charger Analyzer, chế độ AFK, LED RGB & 10 màn trình diễn (`index.html`, `core.js`, `ble.js`, `led.js`).
+- `native-android/` — Single-Owner Native Foreground Service (`KiriBleService.java`), Capacitor Plugin nội bộ (`KiriNativePlugin.java`), báo thức hẹn giờ (`TimerAlarmReceiver.java`), `MainActivity.java` và script patch Android (`patch-android.mjs`).
+- `tests/` — Kiểm thử giao thức gói tin `6A`, checksum, 6 thứ tự màu RGB và nhận diện thiết bị (`protocol.test.mjs`).
+- `.github/workflows/build-apk.yml` — Quy trình tự động đồng bộ `package-lock.json`, chạy test, kiểm tra Merged Manifest, ký và phát hành APK trên GitHub Releases.
 
-## Quy trình cập nhật bằng điện thoại (Termux)
+## Quy trình cập nhật trên điện thoại (không cần máy tính)
 
-1. Giải nén các file tải về vào thư mục repo trên điện thoại (hoặc chạy `bash deploy-v2.sh` trong Termux).
-2. Đẩy mã nguồn lên GitHub:
-   ```bash
-   git status
-   git add -A
-   git commit -m "feat: upgrade Kiri TH28 Pro Max v2.0.0"
-   git push origin main
+1. Sửa hoặc tải file trực tiếp qua **GitHub Web** trên trình duyệt (hoặc đẩy bằng `git push` trong Termux).
+2. Khi commit lên nhánh `main`, **GitHub Actions** tự động:
+   - Sinh / đồng bộ `package-lock.json` nếu cần.
+   - Kiểm tra cú pháp JS và chạy `npm test`.
+   - Đóng gói Android với Capacitor 6 + JDK 17, chạy `patch-android.mjs`.
+   - Kiểm tra Merged Manifest, ký APK Release bằng 4 GitHub Secrets và đăng lên **GitHub Releases**.
+3. Tải file `.apk` trong mục **Releases** (hoặc **Actions → Artifacts**) về cài đè giữ nguyên cài đặt cũ.
+
+## Developer Mode ẩn & Crash Log
+
+- Vào tab **Cài đặt**, chạm liên tiếp **5 lần** vào dòng phiên bản (`v2.0.0`) để bật/tắt **Developer Mode**.
+- Trong Developer Mode có bảng soi gói `B1`/`B9`, đo độ trễ, gửi lệnh Hex thủ công và khung **Xem / Sao chép Crash Log Java** trực tiếp trên điện thoại mà không cần `adb logcat`.
