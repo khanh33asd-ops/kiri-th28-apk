@@ -1,25 +1,12 @@
-# Kiri TH28 Pro Max (v2.0)
+# Kiri TH28 Pro Max (v2.1.0)
 
-Ứng dụng điều khiển sò lạnh **Kiri TH28 Pro Max** qua Bluetooth LE cho Android (tối ưu cho Android 12–15 / OriginOS).
+Ứng dụng Android điều khiển sò lạnh BLE **Kiri TH28 Pro Max** (Capacitor 6 + Single-Owner Native Foreground Service + giao diện bố cục Piva B25 Pro).
 
-## Cấu trúc dự án
+## Tính năng chính (v2.1.0)
+- **Kiến trúc Single-Owner Native BLE (`KiriBleService`):** Duy trì kết nối BLE, hàng đợi TX ưu tiên, tự kết nối lại, LED Show nền, hẹn giờ ngủ (AlarmManager + Soft Stop) và bảo vệ 4 lớp ngay cả khi khóa màn hình hoặc treo AFK qua đêm.
+- **Giao diện Piva B25 Pro:** Thanh tiêu đề tối giản (`< | Tên thiết bị | ≡`), màu nhấn xanh lá neon, nhiệt độ thực đồng bộ màn hình rời của sò (`°C ↓/↑`), lưới 2×3 chế độ nhanh, trang Cài đặt Đèn LED riêng (wheel picker + bánh xe màu HSV).
+- **Phân tích & An toàn:** Charger Analyzer tách chuẩn nấc PD (`5V / 9V / 12V / 15V / 20V`), biểu đồ nhiệt độ & công suất thời gian thực, xuất CSV qua Native Share/SAF, và Developer Mode ẩn kèm Crash Log Java.
 
-- `www/` — Giao diện Liquid Glass + Ambient LED, điều khiển sò, Charger Analyzer, chế độ AFK, LED RGB & 10 màn trình diễn (`index.html`, `core.js`, `ble.js`, `led.js`).
-- `native-android/` — Single-Owner Native Foreground Service (`KiriBleService.java`), Capacitor Plugin nội bộ (`KiriNativePlugin.java`), báo thức hẹn giờ (`TimerAlarmReceiver.java`), `MainActivity.java` và script patch Android (`patch-android.mjs`).
-- `tests/` — Kiểm thử giao thức gói tin `6A`, checksum, 6 thứ tự màu RGB và nhận diện thiết bị (`protocol.test.mjs`).
-- `.github/workflows/build-apk.yml` — Quy trình tự động đồng bộ `package-lock.json`, chạy test, kiểm tra Merged Manifest, ký và phát hành APK trên GitHub Releases.
-
-## Quy trình cập nhật trên điện thoại (không cần máy tính)
-
-1. Sửa hoặc tải file trực tiếp qua **GitHub Web** trên trình duyệt (hoặc đẩy bằng `git push` trong Termux).
-2. Khi commit lên nhánh `main`, **GitHub Actions** tự động:
-   - Sinh / đồng bộ `package-lock.json` nếu cần.
-   - Kiểm tra cú pháp JS và chạy `npm test`.
-   - Đóng gói Android với Capacitor 6 + JDK 17, chạy `patch-android.mjs`.
-   - Kiểm tra Merged Manifest, ký APK Release bằng 4 GitHub Secrets và đăng lên **GitHub Releases**.
-3. Tải file `.apk` trong mục **Releases** (hoặc **Actions → Artifacts**) về cài đè giữ nguyên cài đặt cũ.
-
-## Developer Mode ẩn & Crash Log
-
-- Vào tab **Cài đặt**, chạm liên tiếp **5 lần** vào dòng phiên bản (`v2.0.0`) để bật/tắt **Developer Mode**.
-- Trong Developer Mode có bảng soi gói `B1`/`B9`, đo độ trễ, gửi lệnh Hex thủ công và khung **Xem / Sao chép Crash Log Java** trực tiếp trên điện thoại mà không cần `adb logcat`.
+## Kiểm thử & Build
+- Kiểm thử giao thức: `npm test`
+- Build & ký APK tự động: GitHub Actions (`.github/workflows/build-apk.yml`) với JDK 17 + Capacitor 6.
