@@ -1,18 +1,17 @@
 {
-  "name": "kiri-th28-ble",
-  "version": "2.0.0",
+  "name": "kiri-th28-pro-max",
+  "version": "2.1.0",
+  "description": "Kiri TH28 Pro Max BLE Cooler Controller (Single-Owner Native Service + Piva B25 Pro UI)",
   "private": true,
-  "engines": {
-    "node": ">=20"
-  },
   "scripts": {
-    "test": "node --test tests/*.test.mjs"
+    "test": "node --test tests/protocol.test.mjs",
+    "cap:sync": "npx cap sync android"
   },
   "dependencies": {
-    "@capacitor/core": "^6.0.0",
-    "@capacitor/android": "^6.0.0"
+    "@capacitor/android": "^6.2.0",
+    "@capacitor/core": "^6.2.0"
   },
   "devDependencies": {
-    "@capacitor/cli": "^6.0.0"
+    "@capacitor/cli": "^6.2.0"
   }
 }
