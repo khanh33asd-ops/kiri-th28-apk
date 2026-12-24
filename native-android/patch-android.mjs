@@ -3,6 +3,7 @@ import path from 'node:path';
 
 const PKG_PATH = 'com/khanh33asd/kirith28ble';
 const ROOT = process.cwd();
+const SRC_DIR = path.join(ROOT, 'native-android');
 const DST_JAVA = path.join(ROOT, 'android', 'app', 'src', 'main', 'java', ...PKG_PATH.split('/'));
 const MANIFEST_PATH = path.join(ROOT, 'android', 'app', 'src', 'main', 'AndroidManifest.xml');
 const APP_GRADLE_PATH = path.join(ROOT, 'android', 'app', 'build.gradle');
@@ -14,20 +15,13 @@ const REQUIRED_JAVA = [
   'KiriBleService.java'
 ];
 
-const SEARCH_ROOTS = ['native-android', 'native', 'Native'];
-
 function walkJavaFiles(dirPath, out = []) {
   if (!fs.existsSync(dirPath) || !fs.statSync(dirPath).isDirectory()) return out;
   for (const entry of fs.readdirSync(dirPath, { withFileTypes: true })) {
-    if (entry.name.startsWith('.') || entry.name === 'node_modules' || entry.name === 'android') {
-      continue;
-    }
+    if (entry.name.startsWith('.')) continue;
     const full = path.join(dirPath, entry.name);
-    if (entry.isDirectory()) {
-      walkJavaFiles(full, out);
-    } else if (entry.name.toLowerCase().endsWith('.java')) {
-      out.push(full);
-    }
+    if (entry.isDirectory()) walkJavaFiles(full, out);
+    else if (entry.name.toLowerCase().endsWith('.java')) out.push(full);
   }
   return out;
 }
@@ -44,7 +38,7 @@ function readAppVersion() {
     const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
     if (pkg.version) return String(pkg.version).trim();
   }
-  return '2.0.0';
+  return '2.1.0';
 }
 
 function patchBuildGradle(versionName, runNumber) {
@@ -57,38 +51,10 @@ function patchBuildGradle(versionName, runNumber) {
   console.log(`Updated build.gradle: versionCode=${code}, versionName=${versionName}`);
 }
 
-function collectJavaSources() {
-  const foundMap = new Map();
-  const allDiscovered = [];
-
-  for (const relRoot of SEARCH_ROOTS) {
-    const fullRoot = path.join(ROOT, relRoot);
-    const files = walkJavaFiles(fullRoot);
-    for (const filePath of files) {
-      const relPath = path.relative(ROOT, filePath).replace(/\\/g, '/');
-      allDiscovered.push(relPath);
-      const baseLower = path.basename(filePath).toLowerCase();
-      if (baseLower === 'kirialarmreceiver.java') {
-        console.log('Skipped legacy file:', relPath);
-        continue;
-      }
-
-      let code = fs.readFileSync(filePath, 'utf8');
-      code = code.replace(/^\uFEFF?\s*Package\s+/, 'package ');
-      const clsMatch = code.match(/public\s+class\s+([A-Za-z0-9_]+)/);
-      const outName = clsMatch ? `${clsMatch[1]}.java` : path.basename(filePath);
-
-      // Ưu tiên file theo thứ tự SEARCH_ROOTS (native-android > native > Native)
-      if (!foundMap.has(outName)) {
-        foundMap.set(outName, { relPath, code });
-      }
-    }
-  }
-
-  return { foundMap, allDiscovered };
-}
-
 function applyNativePatch(runNumber) {
+  if (!fs.existsSync(SRC_DIR)) {
+    throw new Error('Missing native-android/ directory');
+  }
   fs.mkdirSync(DST_JAVA, { recursive: true });
 
   for (const stale of ['KiriAlarmReceiver.java', 'KirinativePlugin.java', 'Kiribleservice.java']) {
@@ -99,18 +65,27 @@ function applyNativePatch(runNumber) {
     }
   }
 
-  const { foundMap, allDiscovered } = collectJavaSources();
-  const missing = REQUIRED_JAVA.filter(name => !foundMap.has(name));
-  if (missing.length) {
-    const listStr = allDiscovered.length ? allDiscovered.join(', ') : '(khong co file .java nao)';
-    throw new Error(
-      `Thieu file Java: ${missing.join(', ')}. Cac file .java hien co trong native-android/ & native/: [${listStr}]`
-    );
+  const copied = new Set();
+  for (const filePath of walkJavaFiles(SRC_DIR)) {
+    const base = path.basename(filePath);
+    if (base.toLowerCase() === 'kirialarmreceiver.java') {
+      console.log('Skipped legacy file:', base);
+      continue;
+    }
+    let code = fs.readFileSync(filePath, 'utf8');
+    code = code.replace(/^\uFEFF?\s*Package\s+/, 'package ');
+
+    const clsMatch = code.match(/public\s+class\s+([A-Za-z0-9_]+)/);
+    const outName = clsMatch ? `${clsMatch[1]}.java` : base;
+
+    fs.writeFileSync(path.join(DST_JAVA, outName), code, 'utf8');
+    copied.add(outName);
+    console.log(`Copied: ${path.relative(ROOT, filePath)} -> ${outName}`);
   }
 
-  for (const [outName, item] of foundMap.entries()) {
-    fs.writeFileSync(path.join(DST_JAVA, outName), item.code, 'utf8');
-    console.log(`Copied: ${item.relPath} -> ${outName}`);
+  const missing = REQUIRED_JAVA.filter(name => !copied.has(name));
+  if (missing.length) {
+    throw new Error(`Thieu file Java trong native-android/: ${missing.join(', ')}`);
   }
 
   if (!fs.existsSync(MANIFEST_PATH)) {
@@ -200,7 +175,12 @@ function verifyMergedManifest(variant) {
     'TimerAlarmReceiver',
     'android.permission.BLUETOOTH_SCAN',
     'android.permission.BLUETOOTH_CONNECT',
-    'android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE'
+    'android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE',
+    'android.permission.POST_NOTIFICATIONS',
+    'android.permission.SCHEDULE_EXACT_ALARM',
+    'android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS',
+    'android.permission.WAKE_LOCK',
+    'foregroundServiceType="connectedDevice"'
   ];
   const missing = requiredTokens.filter(tok => !xml.includes(tok));
   if (missing.length) {
