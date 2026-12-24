@@ -1,1018 +1,1871 @@
 <!DOCTYPE html>
-<html lang="vi" data-theme="dark" data-oled="1">
+<html lang="vi" data-theme="light">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Kiri TH28 Pro Max</title>
-<style>
-:root {
-  --amb-r: 0;
-  --amb-g: 210;
-  --amb-b: 255;
-  --amb-alpha: 0.16;
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#F5F7FA" id="metaThemeColor" />
+  <title>Kiri TH28 Pro Max</title>
+  <style>
+    :root {
+      --bg: #F5F7FA;
+      --bg-card: #FFFFFF;
+      --bg-soft: #EDF1F6;
+      --bg-hover: #E4EAF2;
+      --text: #111827;
+      --text-sub: #64748B;
+      --border: #E5EAF1;
+      --acc: #18D964;
+      --acc-strong: #12C258;
+      --acc-soft: rgba(24, 217, 100, 0.14);
+      --acc-text: #042F16;
+      --danger: #EF4444;
+      --danger-soft: rgba(239, 68, 68, 0.13);
+      --warn: #F59E0B;
+      --warn-soft: rgba(245, 158, 11, 0.14);
+      --cold: #06B6D4;
+      --shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+      --radius: 18px;
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bot: env(safe-area-inset-bottom, 0px);
+    }
 
-  --bg: #eef2f7;
-  --glass: rgba(255, 255, 255, 0.72);
-  --glass-strong: rgba(255, 255, 255, 0.88);
-  --border: rgba(15, 23, 42, 0.10);
-  --border-hi: rgba(255, 255, 255, 0.75);
-  --txt: #0f172a;
-  --muted: #64748b;
-  --acc: #0284c7;
-  --acc2: #06b6d4;
-  --danger: #ef4444;
-  --ok: #10b981;
-  --warn: #f59e0b;
-  --shadow: 0 10px 30px rgba(15, 23, 42, 0.08);
-  --blur: 18px;
-  --radius: 20px;
-}
-  
-html[data-theme="dark"] {
-  --bg: #070b14;
-  --glass: rgba(18, 25, 40, 0.62);
-  --glass-strong: rgba(15, 21, 34, 0.88);
-  --border: rgba(255, 255, 255, 0.11);
-  --border-hi: rgba(255, 255, 255, 0.22);
-  --txt: #f1f5f9;
-  --muted: #94a3b8;
-  --acc: #38bdf8;
-  --acc2: #22d3ee;
-  --shadow: 0 12px 34px rgba(0, 0, 0, 0.45);
-}
+    html[data-theme="dark"] {
+      --bg: #111317;
+      --bg-card: #1A1E24;
+      --bg-soft: #232831;
+      --bg-hover: #2C323D;
+      --text: #F8FAFC;
+      --text-sub: #94A3B8;
+      --border: #272D37;
+      --acc: #22EE70;
+      --acc-strong: #18D964;
+      --acc-soft: rgba(34, 238, 112, 0.16);
+      --acc-text: #03210F;
+      --shadow: 0 2px 12px rgba(0, 0, 0, 0.25);
+    }
 
-html[data-theme="dark"][data-oled="1"] {
-  --bg: #000000;
-  --glass: rgba(14, 16, 22, 0.72);
-  --glass-strong: rgba(10, 12, 16, 0.94);
-}
+    html[data-theme="dark"][data-oled="1"] {
+      --bg: #000000;
+      --bg-card: #0D0F12;
+      --bg-soft: #161A20;
+      --bg-hover: #1E242C;
+      --border: #1F242C;
+      --shadow: none;
+    }
 
-* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
 
-body {
-  margin: 0;
-  min-height: 100vh;
-  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
-  color: var(--txt);
-  background-color: var(--bg);
-  background-image:
-    radial-gradient(circle at 20% 8%, rgba(var(--amb-r), var(--amb-g), var(--amb-b), var(--amb-alpha)), transparent 52%),
-    radial-gradient(circle at 85% 24%, rgba(var(--amb-r), var(--amb-g), var(--amb-b), calc(var(--amb-alpha) * 0.65)), transparent 48%);
-  background-attachment: fixed;
-  padding-bottom: calc(82px + env(safe-area-inset-bottom, 0px));
-  transition: background-color .25s ease;
-}
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      min-height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      font-size: 14px;
+      line-height: 1.4;
+      overflow-x: hidden;
+      overscroll-behavior-y: contain;
+    }
 
-/* Tắt blur & animation khi ẩn app để tiết kiệm GPU/pin */
-body.app-paused * {
-  animation-play-state: paused !important;
-  backdrop-filter: none !important;
-  -webkit-backdrop-filter: none !important;
-}
+    button, input, select {
+      font: inherit;
+      color: inherit;
+    }
 
-.sr-defs { position: absolute; width: 0; height: 0; overflow: hidden; pointer-events: none; }
+    button {
+      border: none;
+      background: none;
+      cursor: pointer;
+      padding: 0;
+    }
 
-#app { max-width: 480px; margin: 0 auto; padding: 0 14px 20px; }
+    .hidden { display: none !important; }
 
-/* Sticky Mini Status Bar */
-.mini-bar {
-  position: sticky;
-  top: 0;
-  z-index: 40;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: calc(8px + env(safe-area-inset-top, 0px)) 14px 8px;
-  background: var(--glass-strong);
-  backdrop-filter: blur(var(--blur));
-  -webkit-backdrop-filter: blur(var(--blur));
-  border-bottom: 1px solid var(--border);
-  font-size: 12px;
-  font-weight: 600;
-}
-.mini-metrics { display: flex; gap: 10px; align-items: center; font-variant-numeric: tabular-nums; }
-.mini-chip {
-  padding: 3px 8px;
-  border-radius: 999px;
-  background: rgba(var(--amb-r), var(--amb-g), var(--amb-b), 0.14);
-  border: 1px solid var(--border);
-}
+    /* ================= VIEWS & HEADER ================= */
+    .view {
+      display: none;
+      flex-direction: column;
+      min-height: 100vh;
+      min-height: 100dvh;
+      padding-bottom: calc(18px + var(--safe-bot));
+      background: var(--bg);
+    }
+    .view.active { display: flex; }
 
-/* Header */
-.hdr {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 12px 2px 10px;
-}
-.brand { display: flex; flex-direction: column; gap: 2px; }
-.brand-row { display: flex; align-items: center; gap: 7px; }
-.brand h1 { margin: 0; font-size: 18px; letter-spacing: -0.2px; }
-.ver-tag {
-  font-size: 11px;
-  padding: 2px 7px;
-  border-radius: 999px;
-  background: var(--glass);
-  border: 1px solid var(--border);
-  color: var(--muted);
-}
-.conn-line { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
-.dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
-.dot.ok { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
-.dot.warn { background: var(--warn); box-shadow: 0 0 8px var(--warn); }
-.dot.demo { background: #a855f7; box-shadow: 0 0 8px #a855f7; }
-.dot.off { background: #64748b; }
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      display: grid;
+      grid-template-columns: 44px 1fr 44px;
+      align-items: center;
+      padding: calc(10px + var(--safe-top)) 14px 10px;
+      background: var(--bg);
+    }
 
-.hdr-acts { display: flex; gap: 6px; }
+    .icon-btn {
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text);
+      background: transparent;
+      transition: background 0.15s ease, transform 0.12s ease;
+    }
+    .icon-btn:active {
+      background: var(--bg-soft);
+      transform: scale(0.94);
+    }
+    .icon-btn svg {
+      width: 22px;
+      height: 22px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
 
-/* Liquid Glass Cards */
-.card {
-  background: var(--glass);
-  backdrop-filter: blur(var(--blur));
-  -webkit-backdrop-filter: blur(var(--blur));
-  border: 1px solid var(--border);
-  border-top-color: var(--border-hi);
-  border-radius: var(--radius);
-  padding: 14px;
-  margin-bottom: 12px;
-  box-shadow: var(--shadow);
-}
-.card-hd {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 10px;
-}
-.card-hd h2 { margin: 0; font-size: 14px; font-weight: 700; }
+    .topbar-title {
+      text-align: center;
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      padding: 0 6px;
+    }
 
-/* Alert Banner */
-.alert-banner {
-  display: none;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 11px 13px;
-  margin-bottom: 12px;
-  border-radius: 16px;
-  background: rgba(245, 158, 11, 0.16);
-  border: 1px solid rgba(245, 158, 11, 0.45);
-  font-size: 12.5px;
-  font-weight: 600;
-}
-.alert-banner.show { display: flex; }
-.alert-banner.critical {
-  background: rgba(239, 68, 68, 0.22);
-  border-color: rgba(239, 68, 68, 0.72);
-  color: #fecaca;
-}
-html[data-theme="light"] .alert-banner.critical { color: #991b1b; }
+    .container {
+      width: 100%;
+      max-width: 480px;
+      margin: 0 auto;
+      padding: 0 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
 
-/* Buttons */
-button { font: inherit; color: inherit; cursor: pointer; border: none; background: none; }
-.btn-p {
-  padding: 9px 14px;
-  border-radius: 13px;
-  font-size: 13px;
-  font-weight: 700;
-  color: #fff;
-  background: linear-gradient(135deg, var(--acc), var(--acc2));
-  box-shadow: 0 4px 14px rgba(2, 132, 199, 0.28);
-}
-.btn-s {
-  padding: 8px 12px;
-  border-radius: 12px;
-  font-size: 12.5px;
-  font-weight: 600;
-  background: var(--glass-strong);
-  border: 1px solid var(--border);
-}
-.btn-s.on {
-  border-color: var(--acc);
-  background: rgba(56, 189, 248, 0.18);
-  color: var(--acc);
-}
-.btn-xs {
-  padding: 5px 10px;
-  border-radius: 10px;
-  font-size: 11.5px;
-  font-weight: 600;
-  background: var(--glass-strong);
-  border: 1px solid var(--border);
-}
-.btn-xs.on { border-color: var(--acc); color: var(--acc); }
-.btn-danger {
-  padding: 9px 14px;
-  border-radius: 12px;
-  font-size: 12.5px;
-  font-weight: 700;
-  color: #fff;
-  background: var(--danger);
-}
+    /* ================= ALERT BANNER ================= */
+    .alert-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 14px;
+      border-radius: 14px;
+      background: var(--danger-soft);
+      color: var(--danger);
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .alert-banner.warn {
+      background: var(--warn-soft);
+      color: var(--warn);
+    }
+    .alert-banner button {
+      font-size: 12px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--bg-card);
+      color: var(--text);
+    }
 
-/* Hero Cooler Card */
-.hero-grid {
-  display: grid;
-  grid-template-columns: 126px 1fr;
-  gap: 14px;
-  align-items: center;
-}
-.cooler-wrap { display: flex; align-items: center; justify-content: center; }
-.cooler-svg { width: 122px; height: 122px; filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.35)); }
-.fan-group { transform-origin: 100px 100px; }
-.spin-1 { animation: spinFan 1.25s linear infinite; }
-.spin-2 { animation: spinFan 0.65s linear infinite; }
-.spin-3 { animation: spinFan 0.32s linear infinite; }
-@keyframes spinFan { to { transform: rotate(360deg); } }
+    /* ================= HERO COOLER (PIVA STYLE) ================= */
+    .hero-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 6px 0 4px;
+      position: relative;
+    }
 
-.hero-info { display: flex; flex-direction: column; gap: 6px; }
-.hero-temp { font-size: 36px; font-weight: 800; line-height: 1; letter-spacing: -1px; font-variant-numeric: tabular-nums; }
-.hero-temp.cold { color: #38bdf8; }
-.hero-temp.hot { color: #ef4444; }
-.hero-sub { display: flex; gap: 10px; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
-.hero-badge {
-  display: inline-block;
-  align-self: flex-start;
-  padding: 3px 10px;
-  border-radius: 999px;
-  font-size: 11.5px;
-  font-weight: 700;
-  background: rgba(var(--amb-r), var(--amb-g), var(--amb-b), 0.16);
-  border: 1px solid var(--border);
-}
+    .cooler-stage {
+      position: relative;
+      width: 204px;
+      height: 204px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
 
-.pwr-row { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; margin-top: 12px; }
-.pwr-btn {
-  padding: 12px 14px;
-  border-radius: 15px;
-  font-size: 13.5px;
-  font-weight: 800;
-  letter-spacing: 0.3px;
-  background: var(--glass-strong);
-  border: 1px solid var(--border);
-  transition: transform .12s ease;
-}
-.pwr-btn.on {
-  color: #fff;
-  background: linear-gradient(135deg, #0ea5e9, #2563eb);
-  border-color: rgba(56, 189, 248, 0.5);
-  box-shadow: 0 6px 20px rgba(14, 165, 233, 0.35);
-}
-.pwr-btn:active { transform: scale(0.98); }
+    .cooler-glow {
+      position: absolute;
+      inset: 14px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(24, 217, 100, 0.28) 0%, rgba(24, 217, 100, 0) 70%);
+      opacity: 0.35;
+      transition: opacity 0.3s ease, background 0.3s ease;
+      pointer-events: none;
+    }
 
-/* Modes & Sliders */
-.mode-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
-.mode-btn {
-  padding: 10px 6px;
-  border-radius: 14px;
-  background: var(--glass-strong);
-  border: 1px solid var(--border);
-  text-align: center;
-  font-size: 12px;
-  font-weight: 700;
-}
-.mode-btn small { display: block; font-size: 10px; font-weight: 500; color: var(--muted); margin-top: 2px; }
-.mode-btn.on {
-  background: rgba(56, 189, 248, 0.2);
-  border-color: var(--acc);
-  color: var(--acc);
-}
+    .cooler-svg {
+      width: 184px;
+      height: 184px;
+      position: relative;
+      z-index: 2;
+    }
 
-.slider-row { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
-.nudge-btn {
-  width: 34px; height: 34px; border-radius: 11px;
-  background: var(--glass-strong); border: 1px solid var(--border);
-  font-weight: 800; font-size: 15px; flex-shrink: 0;
-}
-input[type="range"] {
-  -webkit-appearance: none;
-  appearance: none;
-  flex: 1;
-  height: 8px;
-  border-radius: 999px;
-  background: linear-gradient(90deg, var(--acc) var(--pct, 50%), rgba(148, 163, 184, 0.26) var(--pct, 50%));
-  outline: none;
-}
-input[type="range"]::-webkit-slider-thumb {
-  -webkit-appearance: none;
-  width: 22px; height: 22px; border-radius: 50%;
-  background: #fff;
-  border: 2px solid var(--acc);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
-}
+    .fan-blades {
+      transform-origin: 100px 100px;
+    }
+    .fan-blades.spinning {
+      animation: spinFan var(--fan-dur, 2.2s) linear infinite;
+    }
+    @keyframes spinFan {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
 
-/* AFK Card */
-.afk-card.afk-on { border-color: rgba(16, 185, 129, 0.65); background: rgba(16, 185, 129, 0.12); }
-.afk-desc { font-size: 12px; color: var(--muted); margin: 0; }
+    .hero-badges {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 4px;
+    }
 
-/* Presets */
-.preset-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
-.preset-card {
-  display: flex;
-  align-items: stretch;
-  border-radius: 14px;
-  background: var(--glass-strong);
-  border: 1px solid var(--border);
-  overflow: hidden;
-}
-.preset-main { flex: 1; text-align: left; padding: 9px 10px; }
-.preset-main b { display: block; font-size: 12.5px; }
-.preset-main small { display: block; font-size: 10.5px; color: var(--muted); margin-top: 2px; }
-.preset-del { width: 30px; font-size: 16px; color: var(--muted); border-left: 1px solid var(--border); }
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-sub);
+    }
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--text-sub);
+      flex-shrink: 0;
+    }
+    .status-pill.connected {
+      color: var(--text);
+      border-color: var(--acc-soft);
+    }
+    .status-pill.connected .status-dot {
+      background: var(--acc);
+      box-shadow: 0 0 0 3px var(--acc-soft);
+    }
+    .status-pill.connecting .status-dot {
+      background: var(--warn);
+    }
+    .status-pill.timer-pill {
+      color: var(--acc-strong);
+      border-color: var(--acc-soft);
+      background: var(--acc-soft);
+    }
 
-/* LED Tab */
-.wheel-wrap { position: relative; width: 214px; height: 214px; margin: 4px auto 12px; touch-action: none; }
-#colorWheel { width: 214px; height: 214px; border-radius: 50%; display: block; box-shadow: 0 8px 24px rgba(0,0,0,0.32); }
-.wheel-dot {
-  position: absolute; width: 20px; height: 20px; border-radius: 50%;
-  border: 3px solid #fff; box-shadow: 0 2px 8px rgba(0,0,0,0.45);
-  transform: translate(-50%, -50%); pointer-events: none; left: 50%; top: 50%;
-}
-.color-readout { display: flex; align-items: center; justify-content: center; gap: 10px; margin-bottom: 10px; font-size: 13px; }
-.swatch { width: 22px; height: 22px; border-radius: 7px; border: 1px solid var(--border-hi); }
+    /* ================= 4-COL FLAT TELEMETRY BAR ================= */
+    .telemetry-bar {
+      display: grid;
+      grid-template-columns: 1.15fr 1fr 0.9fr 1fr;
+      align-items: center;
+      gap: 6px;
+      padding: 12px 4px;
+      border-top: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+    }
 
-.led-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; margin-bottom: 10px; }
-.led-grid.two { grid-template-columns: repeat(2, 1fr); }
-.led-btn {
-  padding: 9px 7px; border-radius: 13px;
-  background: var(--glass-strong); border: 1px solid var(--border);
-  text-align: center;
-}
-.led-btn b { display: block; font-size: 12px; }
-.led-btn small { display: block; font-size: 10px; color: var(--muted); margin-top: 2px; }
-.led-btn.on { border-color: var(--acc); background: rgba(56, 189, 248, 0.2); color: var(--acc); }
-.led-btn.hidden-chip { border-style: dashed; }
+    .t-col {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 4px 2px;
+      border-radius: 12px;
+      min-height: 54px;
+    }
+    .t-col.clickable:active {
+      background: var(--bg-soft);
+    }
 
-.preset10-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; margin-bottom: 8px; }
-.preset10-btn {
-  display: flex; align-items: center; gap: 7px;
-  padding: 7px 9px; border-radius: 11px;
-  background: var(--glass-strong); border: 1px solid var(--border);
-  font-size: 11.5px; font-weight: 600;
-}
-.p10-dot { width: 13px; height: 13px; border-radius: 50%; flex-shrink: 0; border: 1px solid rgba(255,255,255,0.45); }
-.ai-react-btn {
-  width: 100%; padding: 9px 12px; border-radius: 12px;
-  background: var(--glass-strong); border: 1px solid var(--border);
-  font-size: 12px; font-weight: 700; text-align: center;
-}
-.ai-react-btn.on { border-color: var(--acc2); background: rgba(6, 182, 212, 0.18); color: var(--acc2); }
+    .t-val {
+      font-size: 20px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      font-variant-numeric: tabular-nums;
+      display: inline-flex;
+      align-items: baseline;
+      gap: 2px;
+    }
+    .t-val.hot { color: var(--danger); }
+    .t-val.cold { color: var(--cold); }
 
-.show-grid { display: grid; grid-template-columns: 1fr; gap: 7px; margin-top: 8px; }
-.show-card {
-  display: flex; align-items: center; gap: 10px;
-  padding: 9px 11px; border-radius: 14px; text-align: left;
-  background: var(--glass-strong); border: 1px solid var(--border);
-}
-.show-card.show-on { border-color: var(--sh-acc, var(--acc)); box-shadow: 0 0 0 1px var(--sh-acc, var(--acc)); }
-.show-dot { width: 12px; height: 12px; border-radius: 50%; flex-shrink: 0; }
-.show-txt b { display: block; font-size: 12.5px; }
-.show-txt small { display: block; font-size: 10.5px; color: var(--muted); margin-top: 2px; }
+    .t-unit {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-sub);
+    }
+    .t-trend {
+      font-size: 13px;
+      font-weight: 800;
+      margin-left: 2px;
+    }
+    .t-trend.down { color: var(--acc-strong); }
+    .t-trend.up { color: var(--danger); }
 
-/* Probe */
-.probe-head, .probe-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; font-size: 12px; }
-.probe-nav { display: grid; grid-template-columns: auto 1fr auto; gap: 6px; margin-top: 8px; }
-.probe-row { display: flex; gap: 6px; margin-top: 8px; }
-.probe-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 5px; margin-top: 8px; }
-.probe-chip {
-  padding: 6px 0; border-radius: 9px; font-size: 11px; font-weight: 700;
-  background: var(--glass-strong); border: 1px solid var(--border);
-}
-.probe-chip.cur { border-color: var(--acc); color: var(--acc); }
-.probe-chip.hit { background: rgba(16, 185, 129, 0.25); border-color: var(--ok); }
-.probe-badge { padding: 2px 8px; border-radius: 8px; background: var(--glass-strong); border: 1px solid var(--border); font-family: monospace; }
-.probe-acts { display: flex; gap: 5px; }
+    .t-lbl {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-sub);
+      margin-top: 2px;
+      white-space: nowrap;
+    }
 
-/* Stats & Charger */
-.stat-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-.stat-box {
-  padding: 10px 8px; border-radius: 14px; text-align: center;
-  background: var(--glass-strong); border: 1px solid var(--border);
-}
-.stat-box b { display: block; font-size: 15px; font-variant-numeric: tabular-nums; }
-.stat-box small { display: block; font-size: 10.5px; color: var(--muted); margin-top: 2px; }
+    /* Neon Green Power Switch */
+    .pwr-switch {
+      width: 62px;
+      height: 34px;
+      border-radius: 999px;
+      background: var(--bg-soft);
+      border: 1px solid var(--border);
+      position: relative;
+      transition: background 0.2s ease, border-color 0.2s ease;
+    }
+    .pwr-switch::after {
+      content: "";
+      position: absolute;
+      top: 3px;
+      left: 3px;
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      background: #FFFFFF;
+      box-shadow: 0 2px 5px rgba(0, 0, 0, 0.18);
+      transition: transform 0.2s ease;
+    }
+    .pwr-switch.on {
+      background: var(--acc);
+      border-color: var(--acc);
+    }
+    .pwr-switch.on::after {
+      transform: translateX(28px);
+    }
 
-.grade-pill {
-  padding: 2px 9px; border-radius: 999px; font-weight: 800; font-size: 12px;
-  background: var(--glass-strong); border: 1px solid var(--border);
-}
-.grade-ap, .grade-a { color: var(--ok); border-color: var(--ok); }
-.grade-b { color: var(--warn); border-color: var(--warn); }
-.grade-c { color: var(--danger); border-color: var(--danger); }
+    /* ================= 2x3 FEATURE GRID ================= */
+    .grid-2x3 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
 
-.rail-list { margin-top: 8px; font-size: 12px; color: var(--muted); display: flex; flex-direction: column; gap: 5px; }
-.rail-row {
-  display: flex; justify-content: space-between; align-items: center;
-  padding: 6px 9px; border-radius: 10px;
-  background: var(--glass-strong); border: 1px solid var(--border);
-}
+    .feat-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      min-height: 98px;
+      text-align: left;
+      position: relative;
+      transition: border-color 0.18s ease, background 0.18s ease, transform 0.12s ease;
+    }
+    .feat-card:active {
+      transform: scale(0.98);
+    }
+    .feat-card.active {
+      border-color: var(--acc);
+      background: linear-gradient(180deg, var(--acc-soft) 0%, var(--bg-card) 100%);
+    }
 
-#statsChart { width: 100%; height: 180px; display: block; border-radius: 12px; touch-action: none; }
-.chart-tip { font-size: 11.5px; color: var(--muted); text-align: right; min-height: 16px; margin-top: 4px; }
+    .feat-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
 
-/* Settings */
-.set-row {
-  display: flex; align-items: center; justify-content: space-between; gap: 10px;
-  padding: 8px 0; border-bottom: 1px solid var(--border); font-size: 13px;
-}
-.set-row:last-child { border-bottom: none; }
-.inp {
-  padding: 7px 10px; border-radius: 10px; font: inherit; font-size: 12.5px;
-  color: var(--txt); background: var(--glass-strong); border: 1px solid var(--border);
-}
-.inp-sm { width: 92px; text-align: right; }
-.inp-full { width: 100%; }
+    .feat-ico {
+      width: 34px;
+      height: 34px;
+      border-radius: 11px;
+      background: var(--bg-soft);
+      color: var(--text);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .feat-card.active .feat-ico {
+      background: var(--acc);
+      color: var(--acc-text);
+    }
+    .feat-ico svg {
+      width: 19px;
+      height: 19px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
 
-.pill {
-  padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 700;
-  border: 1px solid var(--border);
-}
-.pill.ok { color: var(--ok); border-color: rgba(16,185,129,0.5); }
-.pill.warn { color: var(--warn); border-color: rgba(245,158,11,0.5); }
-.pill.muted { color: var(--muted); }
-.pill.active { color: var(--acc); border-color: var(--acc); }
+    .feat-arrow {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-sub);
+    }
+    .feat-arrow:active { background: var(--bg-soft); }
+    .feat-arrow svg {
+      width: 16px;
+      height: 16px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 2.2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
 
-/* Developer Mode */
-.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11.5px; }
-.dev-table { width: 100%; border-collapse: collapse; font-size: 11.5px; margin-top: 6px; }
-.dev-table th, .dev-table td { padding: 4px 6px; border-bottom: 1px solid var(--border); text-align: left; }
-.dev-table tr.chg { background: rgba(56, 189, 248, 0.16); }
-.log-box {
-  max-height: 150px; overflow: auto; padding: 8px; border-radius: 11px;
-  background: rgba(0,0,0,0.32); border: 1px solid var(--border);
-  white-space: pre-wrap; word-break: break-all; margin-top: 6px;
-}
+    .feat-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--border);
+    }
+    .feat-card.active .feat-dot {
+      background: var(--acc);
+      box-shadow: 0 0 0 3px var(--acc-soft);
+    }
 
-/* Tab Panes & Bottom Nav */
-.tab-pane { display: none; }
-.tab-pane.active { display: block; }
+    .feat-title {
+      font-size: 14px;
+      font-weight: 700;
+      margin-top: 10px;
+      color: var(--text);
+    }
+    .feat-sub {
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text-sub);
+      margin-top: 2px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .swatch-mini {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      border: 1px solid rgba(0, 0, 0, 0.15);
+      flex-shrink: 0;
+    }
 
-.bnav {
-  position: fixed; left: 0; right: 0; bottom: 0; z-index: 50;
-  display: grid; grid-template-columns: repeat(4, 1fr);
-  padding: 8px 8px calc(8px + env(safe-area-inset-bottom, 0px));
-  background: var(--glass-strong);
-  backdrop-filter: blur(var(--blur));
-  -webkit-backdrop-filter: blur(var(--blur));
-  border-top: 1px solid var(--border);
-}
-.nav-btn {
-  display: flex; flex-direction: column; align-items: center; gap: 3px;
-  padding: 5px 4px; border-radius: 12px; font-size: 11px; font-weight: 600;
-  color: var(--muted);
-}
-.nav-btn.active { color: var(--acc); background: rgba(56, 189, 248, 0.12); }
+    /* ================= LED SUBPAGE ================= */
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      box-shadow: var(--shadow);
+    }
 
-/* Sheets / Modals (placed OUTSIDE #app) */
-.sheet-bg {
-  position: fixed; inset: 0; z-index: 80;
-  background: rgba(0, 0, 0, 0.58);
-  display: none; align-items: flex-end; justify-content: center;
-  padding: 12px;
-}
-.sheet-bg.open { display: flex; }
-.sheet {
-  width: 100%; max-width: 460px; max-height: 82vh; overflow: auto;
-  border-radius: 22px; padding: 16px;
-  background: var(--glass-strong);
-  backdrop-filter: blur(22px); -webkit-backdrop-filter: blur(22px);
-  border: 1px solid var(--border-hi);
-  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.55);
-}
-.scan-list { display: flex; flex-direction: column; gap: 7px; margin: 10px 0; max-height: 44vh; overflow: auto; }
-.scan-item {
-  display: flex; align-items: center; justify-content: space-between;
-  padding: 10px 12px; border-radius: 14px; text-align: left;
-  background: var(--glass); border: 1px solid var(--border);
-}
-.scan-item.cooler-match { border-color: var(--acc); background: rgba(56, 189, 248, 0.14); }
-.scan-name { font-size: 13.5px; font-weight: 700; }
-.scan-addr { font-size: 11px; color: var(--muted); margin-top: 2px; }
-.scan-rssi { font-size: 11.5px; font-weight: 700; color: var(--acc); }
-.scan-empty { padding: 18px 10px; text-align: center; font-size: 12.5px; color: var(--muted); }
+    .card-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-sub);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
 
-.timer-chips { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; margin: 10px 0; }
-.foot { text-align: center; font-size: 11.5px; color: var(--muted); padding: 10px 0 4px; }
+    .row-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 13px 0;
+      border-bottom: 1px solid var(--border);
+      width: 100%;
+      text-align: left;
+    }
+    .row-item:first-child { padding-top: 2px; }
+    .row-item:last-child { border-bottom: none; padding-bottom: 2px; }
 
-#toast {
-  position: fixed; left: 50%; bottom: calc(86px + env(safe-area-inset-bottom, 0px));
-  transform: translateX(-50%) translateY(16px);
-  z-index: 120; opacity: 0; pointer-events: none;
-  padding: 9px 16px; border-radius: 999px;
-  background: rgba(15, 23, 42, 0.94); color: #fff;
-  border: 1px solid rgba(255,255,255,0.18);
-  font-size: 12.5px; font-weight: 600; max-width: 88vw; text-align: center;
-  transition: opacity .2s ease, transform .2s ease;
-}
-#toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
-</style>
+    .row-left {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+    .row-label {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text);
+    }
+    .row-note {
+      font-size: 12px;
+      color: var(--text-sub);
+    }
+    .row-right {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--text-sub);
+      font-size: 13px;
+      font-weight: 600;
+      flex-shrink: 0;
+    }
+    .row-right svg {
+      width: 16px;
+      height: 16px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 2.2;
+    }
+
+    /* Neon Green Sliders */
+    .slider-block {
+      padding: 10px 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .slider-block:last-child { border-bottom: none; padding-bottom: 2px; }
+    .slider-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 8px;
+      font-size: 14px;
+      font-weight: 600;
+    }
+    .slider-val {
+      font-variant-numeric: tabular-nums;
+      color: var(--acc-strong);
+      font-weight: 700;
+    }
+
+    input[type="range"].neon-range {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 8px;
+      border-radius: 999px;
+      background: var(--bg-soft);
+      outline: none;
+      accent-color: var(--acc);
+    }
+    input[type="range"].neon-range::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: var(--acc);
+      border: 3px solid #FFFFFF;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.22);
+      cursor: pointer;
+    }
+
+    /* HSV Wheel */
+    .wheel-card {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+    }
+    .wheel-wrap {
+      position: relative;
+      width: 236px;
+      height: 236px;
+      touch-action: none;
+      user-select: none;
+    }
+    #colorWheelCanvas {
+      width: 236px;
+      height: 236px;
+      border-radius: 50%;
+      display: block;
+    }
+    .wheel-cursor {
+      position: absolute;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      border: 3px solid #FFFFFF;
+      box-shadow: 0 0 0 1.5px rgba(0, 0, 0, 0.35), 0 3px 8px rgba(0, 0, 0, 0.25);
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      left: 50%;
+      top: 50%;
+    }
+
+    .swatches-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      width: 100%;
+    }
+    .swatch-btn {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      border: 2px solid var(--border);
+      transition: transform 0.12s ease;
+    }
+    .swatch-btn:active { transform: scale(0.9); }
+
+    .hex-bar {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: var(--bg-soft);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    /* ================= MENU (ANALYTICS & SETTINGS) ================= */
+    .seg-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      padding: 4px;
+      border-radius: 14px;
+      background: var(--bg-soft);
+    }
+    .seg-tab {
+      padding: 9px 10px;
+      border-radius: 11px;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-sub);
+      text-align: center;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+    .seg-tab.active {
+      background: var(--bg-card);
+      color: var(--text);
+      box-shadow: var(--shadow);
+    }
+
+    .stat-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+    .stat-box {
+      padding: 10px 12px;
+      border-radius: 14px;
+      background: var(--bg-soft);
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .stat-k { font-size: 11px; font-weight: 600; color: var(--text-sub); }
+    .stat-v { font-size: 16px; font-weight: 800; font-variant-numeric: tabular-nums; }
+
+    .verdict-pill {
+      margin-top: 10px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: var(--acc-soft);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .verdict-pill.warn { background: var(--warn-soft); color: var(--warn); }
+    .verdict-pill.bad { background: var(--danger-soft); color: var(--danger); }
+
+    /* Chart */
+    .chart-box {
+      position: relative;
+      width: 100%;
+      height: 196px;
+      touch-action: pan-y;
+    }
+    #telemetryChart {
+      width: 100%;
+      height: 196px;
+      display: block;
+    }
+    .chart-tooltip {
+      position: absolute;
+      top: 6px;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--text);
+      color: var(--bg);
+      font-size: 11px;
+      font-weight: 700;
+      pointer-events: none;
+      white-space: nowrap;
+      z-index: 4;
+    }
+    .chart-legend {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-top: 8px;
+      font-size: 12px;
+      color: var(--text-sub);
+    }
+    .legend-pair {
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .lg-item { display: inline-flex; align-items: center; gap: 5px; font-weight: 600; }
+    .lg-dot { width: 10px; height: 4px; border-radius: 2px; display: inline-block; }
+
+    /* Form Controls */
+    .toggle-sm {
+      width: 46px;
+      height: 26px;
+      border-radius: 999px;
+      background: var(--bg-soft);
+      border: 1px solid var(--border);
+      position: relative;
+      flex-shrink: 0;
+      transition: background 0.18s ease;
+    }
+    .toggle-sm::after {
+      content: "";
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: #FFFFFF;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
+      transition: transform 0.18s ease;
+    }
+    .toggle-sm.on {
+      background: var(--acc);
+      border-color: var(--acc);
+    }
+    .toggle-sm.on::after { transform: translateX(20px); }
+
+    .ctrl-select, .ctrl-input {
+      background: var(--bg-soft);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 7px 10px;
+      font-size: 13px;
+      font-weight: 600;
+      outline: none;
+      max-width: 150px;
+    }
+    .ctrl-input.num {
+      width: 78px;
+      text-align: right;
+    }
+    .ctrl-input.full {
+      width: 100%;
+      max-width: none;
+    }
+
+    .btn-row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .btn {
+      flex: 1;
+      min-height: 42px;
+      padding: 10px 14px;
+      border-radius: 13px;
+      font-size: 13px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      background: var(--bg-soft);
+      color: var(--text);
+      transition: transform 0.12s ease, opacity 0.15s ease;
+    }
+    .btn:active { transform: scale(0.97); }
+    .btn.primary {
+      background: var(--acc);
+      color: var(--acc-text);
+    }
+    .btn.danger {
+      background: var(--danger-soft);
+      color: var(--danger);
+    }
+    .btn:disabled { opacity: 0.45; pointer-events: none; }
+
+    .chip-group {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .chip {
+      padding: 8px 13px;
+      border-radius: 999px;
+      background: var(--bg-soft);
+      border: 1px solid var(--border);
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text);
+    }
+    .chip.active {
+      background: var(--acc);
+      border-color: var(--acc);
+      color: var(--acc-text);
+    }
+
+    .badge-ok {
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      background: var(--acc-soft);
+      color: var(--acc-strong);
+    }
+    .badge-warn {
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      background: var(--warn-soft);
+      color: var(--warn);
+    }
+
+    /* Dev Panel */
+    .mono-box {
+      width: 100%;
+      max-height: 150px;
+      overflow: auto;
+      padding: 10px;
+      border-radius: 12px;
+      background: var(--bg-soft);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px;
+      line-height: 1.45;
+      white-space: pre-wrap;
+      word-break: break-all;
+    }
+
+    .b1-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px;
+    }
+    .b1-table th, .b1-table td {
+      border: 1px solid var(--border);
+      padding: 4px 6px;
+      text-align: center;
+    }
+    .b1-table th { background: var(--bg-soft); font-weight: 700; }
+
+    /* ================= BOTTOM SHEETS ================= */
+    .sheet-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      background: rgba(10, 14, 22, 0.5);
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+    }
+    .sheet-backdrop.open { display: flex; }
+
+    .sheet {
+      width: 100%;
+      max-width: 480px;
+      max-height: 84vh;
+      overflow-y: auto;
+      background: var(--bg-card);
+      border-radius: 24px 24px 0 0;
+      padding: 12px 18px calc(18px + var(--safe-bot));
+      box-shadow: 0 -8px 28px rgba(0, 0, 0, 0.18);
+    }
+
+    .sheet-handle {
+      width: 40px;
+      height: 4px;
+      border-radius: 999px;
+      background: var(--border);
+      margin: 0 auto 12px;
+    }
+
+    .sheet-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+    .sheet-title {
+      font-size: 16px;
+      font-weight: 800;
+    }
+
+    /* BLE Scan List */
+    .scan-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin: 12px 0;
+      max-height: 42vh;
+      overflow-y: auto;
+    }
+    .scan-item {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px 14px;
+      border-radius: 14px;
+      background: var(--bg-soft);
+      border: 1px solid transparent;
+      text-align: left;
+    }
+    .scan-item.cooler-match {
+      border-color: var(--acc);
+      background: var(--acc-soft);
+    }
+    .scan-name { font-size: 14px; font-weight: 700; }
+    .scan-addr { font-size: 11px; color: var(--text-sub); margin-top: 2px; }
+    .scan-rssi { font-size: 12px; font-weight: 700; color: var(--text-sub); flex-shrink: 0; }
+    .scan-empty {
+      padding: 22px 12px;
+      text-align: center;
+      color: var(--text-sub);
+      font-size: 13px;
+    }
+
+    /* Vertical Wheel Picker (Piva LED Mode) */
+    .wheel-picker-frame {
+      position: relative;
+      height: 220px;
+      overflow: hidden;
+      margin: 8px 0 14px;
+      border-radius: 16px;
+      background: var(--bg-soft);
+    }
+    .wheel-highlight {
+      position: absolute;
+      left: 10px;
+      right: 10px;
+      top: 50%;
+      height: 44px;
+      transform: translateY(-50%);
+      border-radius: 12px;
+      background: var(--acc-soft);
+      border: 2px solid var(--acc);
+      pointer-events: none;
+      z-index: 1;
+    }
+    .wheel-list {
+      position: relative;
+      z-index: 2;
+      height: 100%;
+      overflow-y: auto;
+      scroll-snap-type: y mandatory;
+      padding: 88px 0;
+      scrollbar-width: none;
+    }
+    .wheel-list::-webkit-scrollbar { display: none; }
+    .wheel-opt {
+      width: 100%;
+      height: 44px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--text-sub);
+      scroll-snap-align: center;
+      transition: color 0.15s ease, transform 0.15s ease;
+    }
+    .wheel-opt.selected {
+      color: var(--text);
+      font-weight: 800;
+      transform: scale(1.04);
+    }
+
+    /* Show List */
+    .show-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin: 10px 0;
+    }
+    .show-item {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 11px 13px;
+      border-radius: 14px;
+      background: var(--bg-soft);
+      border: 1.5px solid transparent;
+      text-align: left;
+    }
+    .show-item.active {
+      border-color: var(--acc);
+      background: var(--acc-soft);
+    }
+    .show-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: calc(26px + var(--safe-bot));
+      transform: translateX(-50%) translateY(16px);
+      background: var(--text);
+      color: var(--bg);
+      padding: 10px 18px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      opacity: 0;
+      pointer-events: none;
+      z-index: 90;
+      max-width: 90vw;
+      text-align: center;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+  </style>
 </head>
 <body>
 
-<!-- Shared SVG <defs> đặt tại gốc <body> để tab LED không bao giờ mất gradient khi tab Điều khiển ẩn -->
-<svg class="sr-defs" aria-hidden="true" focusable="false">
-  <defs>
-    <linearGradient id="bodyW" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#334155"/>
-      <stop offset="100%" stop-color="#0f172a"/>
-    </linearGradient>
-    <linearGradient id="rimBlue" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#38bdf8"/>
-      <stop offset="50%" stop-color="#818cf8"/>
-      <stop offset="100%" stop-color="#22d3ee"/>
-    </linearGradient>
-    <linearGradient id="wingA" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#0ea5e9"/>
-      <stop offset="100%" stop-color="#2563eb"/>
-    </linearGradient>
-    <linearGradient id="wingB" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#38bdf8"/>
-      <stop offset="100%" stop-color="#6366f1"/>
-    </linearGradient>
-    <linearGradient id="redGold" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#ef4444"/>
-      <stop offset="100%" stop-color="#f59e0b"/>
-    </linearGradient>
-    <linearGradient id="bladeG" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#64748b"/>
-      <stop offset="100%" stop-color="#1e293b"/>
-    </linearGradient>
-    <radialGradient id="hubG" cx="50%" cy="50%" r="50%">
-      <stop offset="0%" stop-color="#94a3b8"/>
-      <stop offset="100%" stop-color="#0f172a"/>
-    </radialGradient>
-  </defs>
-</svg>
+  <!-- ================= VIEW 1: DASHBOARD (PIVA B25 PRO) ================= -->
+  <section id="viewHome" class="view active">
+    <header class="topbar">
+      <button type="button" class="icon-btn" id="btnBleTrigger" aria-label="BLE">
+        <svg viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg>
+      </button>
+      <div class="topbar-title" id="hdrTitle">Kiri TH28 Pro Max</div>
+      <button type="button" class="icon-btn" id="btnMenuOpen" aria-label="Menu">
+        <svg viewBox="0 0 24 24"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>
+      </button>
+    </header>
 
-<!-- Sticky Mini Status Bar -->
-<div class="mini-bar">
-  <div class="mini-metrics">
-    <span id="miniTemp">--°C</span>
-    <span>·</span>
-    <span id="miniWatt">--W</span>
-    <span>·</span>
-    <span id="miniVolt">--V</span>
-  </div>
-  <span id="miniState" class="mini-chip">Chưa kết nối</span>
-</div>
-
-<div id="app">
-  <!-- Header -->
-  <header class="hdr">
-    <div class="brand">
-      <div class="brand-row">
-        <h1>Kiri TH28</h1>
-        <span id="hdrVer" class="ver-tag"></span>
+    <div class="container">
+      <div id="safetyBanner" class="alert-banner hidden">
+        <span id="safetyBannerText"></span>
+        <button type="button" id="btnDismissAlert" data-i18n="dismiss">Đóng</button>
       </div>
-      <div class="conn-line">
-        <span id="connDot" class="dot off"></span>
-        <span id="connText">Chưa kết nối</span>
-      </div>
-    </div>
-    <div class="hdr-acts">
-      <button type="button" id="btnDemoToggle" class="btn-s" onclick="haptic();toggleDemo()" data-i18n="btnDemo">Demo</button>
-      <button type="button" id="btnMainConn" class="btn-p" onclick="onMainConnClick()" data-i18n="btnConnect">Kết nối</button>
-    </div>
-  </header>
 
-  <!-- Safety Alert Banner -->
-  <div id="alertBanner" class="alert-banner" role="alert">
-    <span id="alertText"></span>
-    <button type="button" id="btnAckAlert" class="btn-xs" onclick="ackAlert()" data-i18n="alertAck">Tắt báo</button>
-  </div>
-
-  <!-- ================= TAB 1: CONTROL ================= -->
-  <section id="tab-ctrl" class="tab-pane active">
-    <div class="card">
-      <div class="hero-grid">
-        <div class="cooler-wrap">
-          <svg class="cooler-svg" viewBox="0 0 200 200" aria-label="Kiri TH28 Cooler">
-            <circle cx="100" cy="100" r="92" fill="url(#bodyW)" stroke="rgba(255,255,255,0.14)" stroke-width="3"/>
-            <circle id="ctrlLedRing" cx="100" cy="100" r="81" fill="none" stroke="url(#rimBlue)" stroke-width="8" stroke-linecap="round"/>
-            <g id="ctrlFanBlades" class="fan-group">
-              <path d="M100 100 C92 64 114 42 132 54 C122 72 114 86 100 100Z" fill="url(#bladeG)"/>
-              <path d="M100 100 C136 92 158 114 146 132 C128 122 114 114 100 100Z" fill="url(#bladeG)"/>
-              <path d="M100 100 C108 136 86 158 68 146 C78 128 86 114 100 100Z" fill="url(#bladeG)"/>
-              <path d="M100 100 C64 108 42 86 54 68 C72 78 86 86 100 100Z" fill="url(#bladeG)"/>
-              <path d="M100 100 C74 72 80 44 100 44 C104 66 104 82 100 100Z" fill="url(#wingA)" opacity="0.55"/>
-              <path d="M100 100 C128 126 120 156 100 156 C96 134 96 118 100 100Z" fill="url(#wingB)" opacity="0.55"/>
+      <!-- Hero Cooler Visual -->
+      <div class="hero-wrap">
+        <div class="cooler-stage" id="heroStage">
+          <div class="cooler-glow" id="heroGlow"></div>
+          <svg class="cooler-svg" viewBox="0 0 200 200" aria-hidden="true">
+            <defs>
+              <radialGradient id="bodyGrad" cx="35%" cy="30%" r="75%">
+                <stop offset="0%" stop-color="#333B48"/>
+                <stop offset="100%" stop-color="#14181F"/>
+              </radialGradient>
+              <linearGradient id="rimGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#525D6E"/>
+                <stop offset="100%" stop-color="#1D222B"/>
+              </linearGradient>
+            </defs>
+            <!-- Outer shell -->
+            <circle cx="100" cy="100" r="86" fill="url(#bodyGrad)" stroke="url(#rimGrad)" stroke-width="5"/>
+            <!-- RGB Ring -->
+            <circle id="heroRgbRing" cx="100" cy="100" r="74" fill="none" stroke="#18D964" stroke-width="5" stroke-opacity="0.85"/>
+            <!-- Fan inner housing -->
+            <circle cx="100" cy="100" r="64" fill="#0F1319" stroke="#28303D" stroke-width="2"/>
+            <!-- 7-blade fan -->
+            <g id="heroFanBlades" class="fan-blades">
+              <path d="M100 100 C92 78, 98 52, 114 44 C122 54, 115 80, 100 100 Z" fill="#2A3340"/>
+              <path d="M100 100 C92 78, 98 52, 114 44 C122 54, 115 80, 100 100 Z" fill="#2A3340" transform="rotate(51.4 100 100)"/>
+              <path d="M100 100 C92 78, 98 52, 114 44 C122 54, 115 80, 100 100 Z" fill="#2A3340" transform="rotate(102.8 100 100)"/>
+              <path d="M100 100 C92 78, 98 52, 114 44 C122 54, 115 80, 100 100 Z" fill="#2A3340" transform="rotate(154.2 100 100)"/>
+              <path d="M100 100 C92 78, 98 52, 114 44 C122 54, 115 80, 100 100 Z" fill="#2A3340" transform="rotate(205.6 100 100)"/>
+              <path d="M100 100 C92 78, 98 52, 114 44 C122 54, 115 80, 100 100 Z" fill="#2A3340" transform="rotate(257 100 100)"/>
+              <path d="M100 100 C92 78, 98 52, 114 44 C122 54, 115 80, 100 100 Z" fill="#2A3340" transform="rotate(308.4 100 100)"/>
             </g>
-            <circle cx="100" cy="100" r="22" fill="url(#hubG)" stroke="url(#redGold)" stroke-width="2.5"/>
+            <!-- Center Hub -->
+            <circle cx="100" cy="100" r="22" fill="#181D25" stroke="#3B4556" stroke-width="2.5"/>
+            <text x="100" y="104" text-anchor="middle" fill="#E2E8F0" font-size="11" font-weight="800" letter-spacing="0.8">TH28</text>
           </svg>
         </div>
-        <div class="hero-info">
-          <div id="heroTemp" class="hero-temp">--°C</div>
-          <div class="hero-sub">
-            <span id="heroWatt">-- W</span>
-            <span>·</span>
-            <span id="heroVolt">-- V</span>
+
+        <div class="hero-badges">
+          <button type="button" class="status-pill" id="heroConnPill">
+            <span class="status-dot"></span>
+            <span id="heroConnText" data-i18n="bleDisconnected">Chưa kết nối</span>
+          </button>
+          <button type="button" class="status-pill timer-pill hidden" id="heroTimerPill">
+            <span id="heroTimerText">00:00</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 4-Column Flat Telemetry & Power Bar -->
+      <div class="telemetry-bar">
+        <div class="t-col">
+          <div class="t-val" id="valTempWrap">
+            <span id="valTemp">--</span><span class="t-unit">°C</span><span class="t-trend" id="tempTrend"></span>
           </div>
-          <span id="heroModeBadge" class="hero-badge">CHỜ KẾT NỐI</span>
+          <div class="t-lbl" data-i18n="lblTemp">Nhiệt độ</div>
+        </div>
+
+        <button type="button" class="t-col clickable" id="btnColVolt">
+          <div class="t-val"><span id="valVolt">--</span><span class="t-unit">V</span></div>
+          <div class="t-lbl" id="valPdRail">PD --</div>
+        </button>
+
+        <button type="button" class="t-col clickable" id="btnColPower">
+          <div class="t-val"><span id="valPower">--</span><span class="t-unit">W</span></div>
+          <div class="t-lbl" data-i18n="lblPower">Công suất</div>
+        </button>
+
+        <div class="t-col">
+          <button type="button" class="pwr-switch" id="pwrToggleBtn" aria-label="Power"></button>
+          <div class="t-lbl" id="valPwrState" data-i18n="pwrOff">Đang tắt</div>
         </div>
       </div>
 
-      <div class="pwr-row">
-        <button type="button" id="btnPower" class="pwr-btn" onclick="togglePower()">BẬT / TẮT</button>
-        <button type="button" id="btnTurboQuick" class="btn-s" onclick="toggleTurbo()">🔥 Turbo</button>
-        <button type="button" class="btn-s" onclick="haptic();openTimerSheet()">🌙</button>
-      </div>
-    </div>
-
-    <!-- Cooling Modes -->
-    <div class="card">
-      <div class="card-hd">
-        <h2 data-i18n="modeTitle">Chế độ làm lạnh</h2>
-        <span id="timerBadge" class="pill muted">Chưa hẹn giờ</span>
-      </div>
-      <div class="mode-grid">
-        <button type="button" class="mode-btn" data-mode="11" onclick="haptic();reqMode(0x11)">L1<small>Êm</small></button>
-        <button type="button" class="mode-btn" data-mode="12" onclick="haptic();reqMode(0x12)">L2<small>Mát</small></button>
-        <button type="button" class="mode-btn" data-mode="13" onclick="haptic();reqMode(0x13)">Turbo<small>37W</small></button>
-        <button type="button" class="mode-btn" data-mode="14" onclick="haptic();reqMode(0x14)">AI<small>Tự động</small></button>
-      </div>
-    </div>
-
-    <!-- Custom Level Slider -->
-    <div class="card">
-      <div class="card-hd">
-        <h2 data-i18n="levelTitle">Công suất quạt / sò (0–100%)</h2>
-        <strong id="lvlVal">--%</strong>
-      </div>
-      <div class="slider-row">
-        <button type="button" class="nudge-btn" onclick="nudgeLvl(-5)">−</button>
-        <input type="range" id="lvlSlider" min="0" max="100" value="0" aria-label="Cooling level">
-        <button type="button" class="nudge-btn" onclick="nudgeLvl(5)">+</button>
-      </div>
-    </div>
-
-    <!-- 1-Tap Overnight / AFK Mode -->
-    <div id="afkCard" class="card afk-card">
-      <div class="card-hd">
-        <h2 data-i18n="afkTitle">Chế độ Treo máy / AFK qua đêm</h2>
-        <button type="button" id="btnAfkToggle" class="btn-s" onclick="toggleAfkMode()" data-i18n="afkOff">Bật AFK 1 chạm</button>
-      </div>
-      <p class="afk-desc" data-i18n="afkDesc">Tắt LED, chạy mức êm 55%, tự bảo vệ quá nhiệt & báo lỏng cáp</p>
-    </div>
-
-    <!-- Quick Presets -->
-    <div class="card">
-      <div class="card-hd">
-        <h2 data-i18n="presetsTitle">Cấu hình nhanh (Presets)</h2>
-        <button type="button" class="btn-xs" onclick="haptic();openPresetModal()">+ Lưu</button>
-      </div>
-      <div id="presetGrid" class="preset-grid"></div>
-    </div>
-  </section>
-
-  <!-- ================= TAB 2: LED ================= -->
-  <section id="tab-led" class="tab-pane">
-    <div class="card">
-      <div class="card-hd">
-        <h2>Đèn LED RGB</h2>
-        <div style="display:flex;gap:6px;align-items:center;">
-          <select id="colorOrd" class="inp" aria-label="Color order" onchange="onOrdChange(this.value)">
-            <option value="RGB">RGB</option>
-            <option value="GRB">GRB</option>
-            <option value="BGR">BGR</option>
-            <option value="RBG">RBG</option>
-            <option value="GBR">GBR</option>
-            <option value="BRG">BRG</option>
-          </select>
-          <button type="button" id="btnLedPwr" class="btn-s on" onclick="haptic();toggleLedPower()">ĐÈN BẬT</button>
-        </div>
-      </div>
-
-      <div style="display:flex;align-items:center;justify-content:center;gap:14px;margin-bottom:8px;">
-        <svg id="ledCoolerSvg" class="cooler-svg" style="width:76px;height:76px;" viewBox="0 0 200 200" aria-hidden="true">
-          <circle cx="100" cy="100" r="92" fill="url(#bodyW)" stroke="rgba(255,255,255,0.14)" stroke-width="3"/>
-          <circle id="ledPreviewRing" cx="100" cy="100" r="81" fill="none" stroke="url(#rimBlue)" stroke-width="9"/>
-          <g id="ledFanBlades" class="fan-group">
-            <path d="M100 100 C92 64 114 42 132 54 C122 72 114 86 100 100Z" fill="url(#bladeG)"/>
-            <path d="M100 100 C136 92 158 114 146 132 C128 122 114 114 100 100Z" fill="url(#bladeG)"/>
-            <path d="M100 100 C108 136 86 158 68 146 C78 128 86 114 100 100Z" fill="url(#bladeG)"/>
-            <path d="M100 100 C64 108 42 86 54 68 C72 78 86 86 100 100Z" fill="url(#bladeG)"/>
-          </g>
-          <circle cx="100" cy="100" r="22" fill="url(#hubG)" stroke="url(#redGold)" stroke-width="2.5"/>
-        </svg>
-        <div class="color-readout" style="margin:0;">
-          <span id="colorSwatch" class="swatch"></span>
-          <strong id="hexVal" class="mono">#00D2FF</strong>
-        </div>
-      </div>
-
-      <div class="wheel-wrap">
-        <canvas id="colorWheel" width="214" height="214"></canvas>
-        <div id="wheelDot" class="wheel-dot"></div>
-      </div>
-
-      <div class="card-hd" style="margin-top:6px;">
-        <small>Độ sáng (B0)</small><strong id="b0Val">100%</strong>
-      </div>
-      <div class="slider-row">
-        <button type="button" class="nudge-btn" onclick="haptic();nudgeB(0,-10)">−</button>
-        <input type="range" id="b0Slider" min="0" max="100" value="100" aria-label="LED brightness">
-        <button type="button" class="nudge-btn" onclick="haptic();nudgeB(0,10)">+</button>
-      </div>
-
-      <div class="card-hd" style="margin-top:10px;">
-        <small>Tốc độ hiệu ứng (B2)</small><strong id="b2Val">74%</strong>
-      </div>
-      <div class="slider-row">
-        <button type="button" class="nudge-btn" onclick="haptic();nudgeB(2,-10)">−</button>
-        <input type="range" id="b2Slider" min="0" max="100" value="74" aria-label="LED speed">
-        <button type="button" class="nudge-btn" onclick="haptic();nudgeB(2,10)">+</button>
-      </div>
-    </div>
-
-    <div class="card">
-      <div class="card-hd"><h2>Hiệu ứng gốc & Tùy chỉnh màu</h2></div>
-      <div id="ledPresetGrid" class="led-grid"></div>
-      <div id="ledCustomGrid" class="led-grid"></div>
-      <div id="ledHiddenGrid" class="led-grid two"></div>
-      <div id="colorPresetBar"></div>
-    </div>
-
-    <div class="card">
-      <div class="card-hd">
-        <h2>10 Màn trình diễn T28</h2>
-        <div style="display:flex;gap:6px;align-items:center;">
-          <span id="showNowBadge" class="pill muted">Đang tắt</span>
-          <button type="button" id="bStopShow" class="btn-xs" disabled onclick="haptic();stopLedShow(true)">Dừng</button>
-        </div>
-      </div>
-      <div class="slider-row">
-        <small>Tốc độ</small>
-        <input type="range" id="showSpeedSlider" min="0.5" max="1.5" step="0.1" value="1.0" oninput="setShowSpeed(this.value)">
-        <strong id="showSpeedVal">1.0x</strong>
-      </div>
-      <label class="set-row" style="border:none;padding-bottom:2px;">
-        <span>Giảm nháy gắt (dịu mắt)</span>
-        <input type="checkbox" id="chkNoStrobe" onchange="toggleNoStrobe()">
-      </label>
-      <div id="ledShowGrid" class="show-grid"></div>
-    </div>
-
-    <details class="card">
-      <summary style="font-weight:700;font-size:13.5px;cursor:pointer;">Dò chế độ LED ẩn (08–1F)</summary>
-      <div id="hiddenProbeBox" style="margin-top:8px;"></div>
-    </details>
-  </section>
-
-  <!-- ================= TAB 3: ANALYTICS ================= -->
-  <section id="tab-stats" class="tab-pane">
-    <div class="card">
-      <div class="card-hd">
-        <h2 data-i18n="chargerTitle">Phân tích Củ sạc & Cáp (USB-PD)</h2>
-        <button type="button" class="btn-xs" onclick="resetChargerAnalyzer()">Đặt lại</button>
-      </div>
-      <div class="stat-grid">
-        <div class="stat-box"><b id="chRailVal">--</b><small>Nấc áp PD</small></div>
-        <div class="stat-box"><b id="chSagVal">--</b><small>Sụt áp ΔV</small></div>
-        <div class="stat-box"><span id="chGradeVal" class="grade-pill">--</span><small>Xếp hạng</small></div>
-      </div>
-      <div id="chRailList" class="rail-list"></div>
-    </div>
-
-    <div class="card">
-      <div class="card-hd">
-        <h2 data-i18n="chartTitle">Biểu đồ Nhiệt độ & Công suất</h2>
-        <div style="display:flex;gap:5px;">
-          <button type="button" class="btn-xs" onclick="copyCsvText()">Copy CSV</button>
-          <button type="button" class="btn-xs" onclick="exportCsvFile()">Xuất CSV</button>
-        </div>
-      </div>
-      <canvas id="statsChart"></canvas>
-      <div id="chartTip" class="chart-tip"></div>
-      <div class="stat-grid" style="margin-top:8px;">
-        <div class="stat-box"><b id="stMinT">--</b><small>Thấp nhất</small></div>
-        <div class="stat-box"><b id="stMaxT">--</b><small>Cao nhất</small></div>
-        <div class="stat-box"><b id="stMaxW">0 W</b><small>Đỉnh W</small></div>
-        <div class="stat-box"><b id="stAvgW">--</b><small>TB công suất</small></div>
-        <div class="stat-box"><b id="stDur">0m 00s</b><small>Thời lượng bật</small></div>
-        <div class="stat-box"><b id="stWh">0.00 Wh</b><small>Điện năng</small></div>
-      </div>
-    </div>
-
-    <div class="card">
-      <div class="card-hd">
-        <h2 data-i18n="alertTitle">Giám sát An toàn (4 lớp)</h2>
-        <button type="button" id="alertCardState" class="pill ok" onclick="haptic();toggleAlertCard()">Đang bật 4 lớp</button>
-      </div>
-      <p class="afk-desc">1. Tự ngắt quá nhiệt (độc lập công suất) · 2. Báo đóng băng · 3. Báo lỏng cáp (≤2W) · 4. Báo sụt áp PD.</p>
-    </div>
-  </section>
-
-  <!-- ================= TAB 4: SETTINGS ================= -->
-  <section id="tab-set" class="tab-pane">
-    <div class="card">
-      <div class="card-hd"><h2>Giao diện & Trải nghiệm</h2></div>
-      <div class="set-row">
-        <span>Ngôn ngữ</span>
-        <select id="selLang" class="inp" onchange="onSettingChange()">
-          <option value="vi">Tiếng Việt</option>
-          <option value="en">English</option>
-        </select>
-      </div>
-      <div class="set-row">
-        <span>Chủ đề</span>
-        <select id="selTheme" class="inp" onchange="onSettingChange()">
-          <option value="system">Theo hệ thống</option>
-          <option value="dark">Tối</option>
-          <option value="light">Sáng</option>
-        </select>
-      </div>
-      <label class="set-row"><span>Nền đen OLED (#000000)</span><input type="checkbox" id="chkOled" onchange="onSettingChange()"></label>
-      <label class="set-row"><span>Rung phản hồi (Haptic)</span><input type="checkbox" id="chkHaptic" onchange="onSettingChange()"></label>
-      <label class="set-row"><span>Tự đồng bộ LED khi đổi chế độ</span><input type="checkbox" id="chkModeLedSync" onchange="onSettingChange()"></label>
-      <label class="set-row"><span>Chạy LED Show nền (KiriBleService)</span><input type="checkbox" id="chkBgLedShow" onchange="onSettingChange()"></label>
-    </div>
-
-    <div class="card">
-      <div class="card-hd"><h2>An toàn & Kết nối nền</h2></div>
-      <label class="set-row"><span>Tự kết nối lại khi rớt BLE</span><input type="checkbox" id="chkAutoReconn" onchange="onSettingChange()"></label>
-      <label class="set-row"><span>Soft Stop hạ tải êm khi tắt</span><input type="checkbox" id="chkSoftStop" onchange="onSettingChange()"></label>
-      <label class="set-row"><span>Hiện mọi thiết bị BLE khi quét</span><input type="checkbox" id="chkScanAll" onchange="onSettingChange()"></label>
-      <label class="set-row"><span>Bật cảnh báo an toàn 4 lớp</span><input type="checkbox" id="chkAlertOn" onchange="onSettingChange()"></label>
-      <label class="set-row"><span>Cảnh báo lỏng cáp (≤ 2W)</span><input type="checkbox" id="chkLooseWarn" onchange="onSettingChange()"></label>
-      <div class="set-row">
-        <span>Ngưỡng cắt quá nhiệt (°C)</span>
-        <input type="number" id="inpOverheatC" class="inp inp-sm" min="30" max="55" onchange="onSettingChange()">
-      </div>
-      <div class="set-row">
-        <span>Ngưỡng báo đóng băng (°C)</span>
-        <input type="number" id="inpIceWarnC" class="inp inp-sm" min="-10" max="15" onchange="onSettingChange()">
-      </div>
-      <div class="set-row">
-        <span>Ngưỡng báo sụt áp ΔV (V)</span>
-        <input type="number" id="inpSagWarnV" class="inp inp-sm" step="0.1" min="0.3" max="3.0" onchange="onSettingChange()">
-      </div>
-      <div class="set-row">
-        <span>Hiệu chuẩn nhiệt độ (°C)</span>
-        <input type="number" id="inpTempCal" class="inp inp-sm" step="0.5" min="-10" max="10" onchange="onSettingChange()">
-      </div>
-      <div class="set-row">
-        <span>Chu kỳ đọc trạng thái (ms)</span>
-        <input type="number" id="inpPollMs" class="inp inp-sm" min="600" max="5000" step="100" onchange="onSettingChange()">
-      </div>
-    </div>
-
-    <div class="card">
-      <div class="card-hd"><h2>Phiên bản & Cập nhật</h2><span id="verBadge" class="ver-tag"></span></div>
-      <div class="set-row">
-        <button type="button" id="verTapTarget" class="btn-xs" onclick="onVersionTap()">Chạm 5 lần mở Dev Mode</button>
-        <button type="button" id="btnCheckUpd" class="btn-p" onclick="checkUpdates()" data-i18n="updCheck">Kiểm tra bản mới</button>
-      </div>
-      <div id="updStatus" style="font-size:12px;color:var(--muted);margin-top:6px;"></div>
-    </div>
-
-    <!-- Developer Mode ẩn (chạm 5 lần để mở) -->
-    <div id="devModePanel" class="card" style="display:none;">
-      <div class="card-hd">
-        <h2>🛠 Developer Mode</h2>
-        <button type="button" class="btn-xs" onclick="manualPollPair()">Poll B1+B9</button>
-      </div>
-      <div class="set-row"><span class="mono" id="devTxRx">TX 0 · RX 0</span><span class="mono" id="devRtt">--</span></div>
-      <div class="set-row"><span class="mono" id="devErrs">CS 0 · Len 0 · Oth 0</span><span class="mono" id="b9RawHex">--</span></div>
-
-      <div class="set-row">
-        <span>Mã hóa nhiệt</span>
-        <select id="selTempEnc" class="inp" onchange="onSettingChange()">
-          <option value="offset40">Raw - 40 (TH28)</option>
-          <option value="int8">Signed Int8</option>
-        </select>
-      </div>
-      <div class="set-row">
-        <span>Chế độ ghi GATT</span>
-        <select id="selTxMode" class="inp" onchange="onSettingChange()">
-          <option value="writeWithoutResponse">Write Without Response</option>
-          <option value="writeWithResponse">Write With Response</option>
-        </select>
-      </div>
-      <div class="set-row"><span>Device ID (6 byte)</span><input type="text" id="inpDevId" class="inp mono" style="width:140px;" onchange="onSettingChange()"></div>
-      <div class="set-row"><span>Service UUID</span><input type="text" id="inpSvcUuid" class="inp mono" style="width:180px;" onchange="onSettingChange()"></div>
-      <div class="set-row"><span>Write UUID</span><input type="text" id="inpWrtUuid" class="inp mono" style="width:180px;" onchange="onSettingChange()"></div>
-      <div class="set-row"><span>Notify UUID</span><input type="text" id="inpNtfUuid" class="inp mono" style="width:180px;" onchange="onSettingChange()"></div>
-
-      <div style="display:flex;gap:6px;margin-top:8px;">
-        <input type="text" id="inpCustomHex" class="inp inp-full mono" placeholder="VD: B4 01 hoặc 6A B1 ...">
-        <button type="button" class="btn-p" onclick="sendCustomHex()">Gửi</button>
-      </div>
-
-      <details style="margin-top:10px;" ontoggle="if(this.open && typeof renderB1Table==='function') renderB1Table()">
-        <summary style="font-weight:700;font-size:12.5px;cursor:pointer;">Soi gói thô B1 (22 byte) & Diff Turbo</summary>
-        <table class="dev-table">
-          <thead><tr><th>Byte</th><th>Hex</th><th>Dec</th><th>Turbo</th></tr></thead>
-          <tbody id="b1TableBody"></tbody>
-        </table>
-      </details>
-
-      <div style="margin-top:12px;">
-        <div class="card-hd" style="margin-bottom:4px;">
-          <strong style="font-size:12.5px;">Java Crash Log (Android)</strong>
-          <div style="display:flex;gap:5px;">
-            <button type="button" class="btn-xs" onclick="copyJavaCrashLog()">Copy</button>
-            <button type="button" class="btn-xs" onclick="clearJavaCrashLog()">Xóa</button>
+      <!-- 2x3 Feature Grid -->
+      <div class="grid-2x3">
+        <!-- 1. Chế độ hiệu năng -->
+        <div class="feat-card" id="cardPerf" role="button" tabindex="0">
+          <div class="feat-top">
+            <span class="feat-ico">
+              <svg viewBox="0 0 24 24"><path d="M12 2v4m0 12v4M4.93 4.93l2.83 2.83m8.48 8.48l2.83 2.83M2 12h4m12 0h4M4.93 19.07l2.83-2.83m8.48-8.48l2.83-2.83"/></svg>
+            </span>
+            <button type="button" class="feat-arrow" id="btnPerfDetail" aria-label="Custom level">
+              <svg viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg>
+            </button>
+          </div>
+          <div>
+            <div class="feat-title" data-i18n="cardPerf">Chế độ hiệu năng</div>
+            <div class="feat-sub" id="subPerf">L1 · 35%</div>
           </div>
         </div>
-        <pre id="crashLogBox" class="log-box mono"></pre>
-      </div>
 
-      <div style="margin-top:10px;">
-        <strong style="font-size:12px;">Log giao thức</strong>
-        <pre id="devLogBox" class="log-box mono"></pre>
+        <!-- 2. Đèn LED -->
+        <button type="button" class="feat-card" id="cardLed">
+          <div class="feat-top">
+            <span class="feat-ico">
+              <svg viewBox="0 0 24 24"><path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z"/></svg>
+            </span>
+            <span class="feat-arrow">
+              <svg viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg>
+            </span>
+          </div>
+          <div>
+            <div class="feat-title" data-i18n="cardLed">Đèn LED</div>
+            <div class="feat-sub">
+              <span class="swatch-mini" id="cardLedSwatch" style="background:#18D964"></span>
+              <span id="subLed">Chuyển sắc êm</span>
+            </div>
+          </div>
+        </button>
+
+        <!-- 3. Turbo -->
+        <button type="button" class="feat-card" id="cardTurbo">
+          <div class="feat-top">
+            <span class="feat-ico">
+              <svg viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+            </span>
+            <span class="feat-dot"></span>
+          </div>
+          <div>
+            <div class="feat-title" data-i18n="cardTurbo">Turbo</div>
+            <div class="feat-sub" data-i18n="subTurbo">Cực đại · 100%</div>
+          </div>
+        </button>
+
+        <!-- 4. AI Thông minh -->
+        <button type="button" class="feat-card" id="cardAi">
+          <div class="feat-top">
+            <span class="feat-ico">
+              <svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4"/><circle cx="9.5" cy="10" r="1.2"/><circle cx="14.5" cy="10" r="1.2"/><path d="M9 15c1.5 1.2 4.5 1.2 6 0"/></svg>
+            </span>
+            <span class="feat-dot"></span>
+          </div>
+          <div>
+            <div class="feat-title" data-i18n="cardAi">AI thông minh</div>
+            <div class="feat-sub" id="subAi" data-i18n="subAi">Tự điều tiết + LED</div>
+          </div>
+        </button>
+
+        <!-- 5. Game / AFK -->
+        <button type="button" class="feat-card" id="cardAfk">
+          <div class="feat-top">
+            <span class="feat-ico">
+              <svg viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+            </span>
+            <span class="feat-dot"></span>
+          </div>
+          <div>
+            <div class="feat-title" data-i18n="cardAfk">Game / AFK</div>
+            <div class="feat-sub" id="subAfk" data-i18n="subAfk">Tắt LED · Bảo vệ nền</div>
+          </div>
+        </button>
+
+        <!-- 6. Hẹn giờ tắt -->
+        <button type="button" class="feat-card" id="cardTimer">
+          <div class="feat-top">
+            <span class="feat-ico">
+              <svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><polyline points="12 9 12 13 15 15"/><line x1="9" y1="2" x2="15" y2="2"/></svg>
+            </span>
+            <span class="feat-arrow">
+              <svg viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg>
+            </span>
+          </div>
+          <div>
+            <div class="feat-title" data-i18n="cardTimer">Hẹn giờ tắt</div>
+            <div class="feat-sub" id="subTimer" data-i18n="timerOff">Chưa đặt</div>
+          </div>
+        </button>
       </div>
     </div>
-
-    <div id="footVer" class="foot"></div>
   </section>
-</div>
 
-<!-- Bottom Navigation -->
-<nav class="bnav" aria-label="Main navigation">
-  <button type="button" class="nav-btn active" data-tab="ctrl" onclick="haptic();switchTab('ctrl')"><span>❄️</span><span data-i18n="tabCtrl">Điều khiển</span></button>
-  <button type="button" class="nav-btn" data-tab="led" onclick="haptic();switchTab('led')"><span>🌈</span><span data-i18n="tabLed">Đèn LED</span></button>
-  <button type="button" class="nav-btn" data-tab="stats" onclick="haptic();switchTab('stats')"><span>⚡</span><span data-i18n="tabStats">Phân tích</span></button>
-  <button type="button" class="nav-btn" data-tab="set" onclick="haptic();switchTab('set')"><span>⚙️</span><span data-i18n="tabSet">Cài đặt</span></button>
-</nav>
+  <!-- ================= VIEW 2: LED SETTINGS SUBPAGE ================= -->
+  <section id="viewLed" class="view">
+    <header class="topbar">
+      <button type="button" class="icon-btn" id="btnLedBack" aria-label="Back">
+        <svg viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg>
+      </button>
+      <div class="topbar-title" data-i18n="ledPageTitle">Cài đặt đèn LED</div>
+      <button type="button" class="toggle-sm on" id="ledMasterToggle" aria-label="Toggle LED" style="justify-self:end;"></button>
+    </header>
 
-<!-- ================= MODALS & SHEETS (NGOÀI #app) ================= -->
+    <div class="container">
+      <div class="card">
+        <button type="button" class="row-item" id="rowLedMode">
+          <div class="row-left">
+            <span class="row-label" data-i18n="ledModeRow">Chế độ đèn</span>
+            <span class="row-note" data-i18n="ledModeNote">Vòng cuộn chọn hiệu ứng phần cứng</span>
+          </div>
+          <div class="row-right">
+            <span id="ledModeName">Chuyển sắc êm</span>
+            <svg viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg>
+          </div>
+        </button>
 
-<!-- BLE Scan Sheet -->
-<div id="bleSheet" class="sheet-bg" onclick="if(event.target===this) closeBleSheet()">
-  <div class="sheet">
-    <div class="card-hd">
-      <h2>Quét sò lạnh BLE</h2>
-      <button type="button" class="btn-xs" onclick="closeBleSheet()">Đóng</button>
-    </div>
-    <div id="scanStatus" style="font-size:12px;color:var(--muted);"></div>
-    <div id="scanList" class="scan-list"></div>
-    <div style="display:flex;gap:8px;">
-      <button type="button" id="btnRescan" class="btn-p" style="flex:1;" onclick="haptic();startBleScan()">Quét lại</button>
-      <button type="button" class="btn-s" onclick="haptic();quickReconnectLast()">Kết nối lại gần nhất</button>
-    </div>
-  </div>
-</div>
+        <button type="button" class="row-item" id="rowLedShow">
+          <div class="row-left">
+            <span class="row-label" data-i18n="ledShowRow">Phối màu / 10 Show T28</span>
+            <span class="row-note" data-i18n="ledShowNote">Chạy nền liên tục cả khi khóa màn hình</span>
+          </div>
+          <div class="row-right">
+            <span id="ledShowName" data-i18n="showNone">Chưa chọn</span>
+            <svg viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg>
+          </div>
+        </button>
 
-<!-- Sleep Timer Sheet -->
-<div id="timerSheet" class="sheet-bg" onclick="if(event.target===this) closeTimerSheet()">
-  <div class="sheet">
-    <div class="card-hd">
-      <h2 data-i18n="timerTitle">Hẹn giờ tắt ngủ</h2>
-      <button type="button" class="btn-xs" onclick="closeTimerSheet()">Đóng</button>
-    </div>
-    <div class="timer-chips">
-      <button type="button" class="btn-s" onclick="setSleepTimerMin(15)">15p</button>
-      <button type="button" class="btn-s" onclick="setSleepTimerMin(30)">30p</button>
-      <button type="button" class="btn-s" onclick="setSleepTimerMin(45)">45p</button>
-      <button type="button" class="btn-s" onclick="setSleepTimerMin(60)">60p</button>
-      <button type="button" class="btn-s" onclick="setSleepTimerMin(90)">90p</button>
-      <button type="button" class="btn-s" onclick="setSleepTimerMin(120)">2 giờ</button>
-      <button type="button" class="btn-s" onclick="setSleepTimerMin(180)">3 giờ</button>
-      <button type="button" class="btn-s" onclick="setSleepTimerMin(240)">4 giờ</button>
-    </div>
-    <div style="display:flex;gap:8px;margin-top:8px;">
-      <input type="number" id="tCustomMin" class="inp inp-full" inputmode="numeric" min="1" max="720" placeholder="Số phút tùy chỉnh (1–720)">
-      <button type="button" class="btn-p" onclick="setSleepTimerCustom()">Đặt</button>
-    </div>
+        <div class="slider-block">
+          <div class="slider-head">
+            <span data-i18n="ledSpeed">Tốc độ (B2)</span>
+            <span class="slider-val" id="b2Val">65%</span>
+          </div>
+          <input type="range" class="neon-range" id="b2Slider" min="0" max="100" value="65" />
+        </div>
 
-    <div class="set-row" style="margin-top:12px;">
-      <div>
-        <div style="font-weight:700;font-size:12.5px;">Chạy nền ban đêm (OriginOS / Android)</div>
-        <span id="batOptStatus" class="pill muted" style="display:inline-block;margin-top:4px;">Đang kiểm tra...</span>
+        <div class="slider-block">
+          <div class="slider-head">
+            <span data-i18n="ledBright">Độ sáng (B0)</span>
+            <span class="slider-val" id="b0Val">90%</span>
+          </div>
+          <input type="range" class="neon-range" id="b0Slider" min="0" max="100" value="90" />
+        </div>
       </div>
-      <div style="display:flex;flex-direction:column;gap:5px;">
-        <button type="button" class="btn-xs" onclick="openBatteryOptSettings()">Bỏ tối ưu pin</button>
-        <button type="button" class="btn-xs" onclick="openExactAlarmSettings()">Báo thức chính xác</button>
+
+      <!-- Large HSV Color Wheel -->
+      <div class="card wheel-card" id="wheelCard">
+        <div class="wheel-wrap" id="wheelWrap">
+          <canvas id="colorWheelCanvas" width="236" height="236"></canvas>
+          <div class="wheel-cursor" id="wheelCursor"></div>
+        </div>
+        <div class="swatches-row" id="colorSwatches"></div>
+        <div class="hex-bar">
+          <span class="swatch-mini" id="hexSwatch" style="background:#18D964"></span>
+          <span id="hexColorVal">#18D964</span>
+        </div>
       </div>
     </div>
+  </section>
 
-    <div style="margin-top:12px;display:flex;justify-content:flex-end;">
-      <button type="button" id="btnCancelTimer" class="btn-danger" style="display:none;" onclick="cancelSleepTimer()">Hủy hẹn giờ</button>
+  <!-- ================= VIEW 3: MENU (ANALYTICS & SETTINGS) ================= -->
+  <section id="viewMenu" class="view">
+    <header class="topbar">
+      <button type="button" class="icon-btn" id="btnMenuBack" aria-label="Back">
+        <svg viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg>
+      </button>
+      <div class="topbar-title" data-i18n="menuTitle">Phân tích & Cài đặt</div>
+      <div style="width:40px"></div>
+    </header>
+
+    <div class="container">
+      <div class="seg-tabs">
+        <button type="button" class="seg-tab active" id="tabBtnAnalytics" data-i18n="tabAnalytics">Phân tích</button>
+        <button type="button" class="seg-tab" id="tabBtnSettings" data-i18n="tabSettings">Cài đặt</button>
+      </div>
+
+      <!-- ===== ANALYTICS TAB ===== -->
+      <div id="tabAnalytics" style="display:flex;flex-direction:column;gap:14px;">
+        <!-- Charger Analyzer -->
+        <div class="card">
+          <div class="card-title">
+            <span data-i18n="chargerTitle">Charger Analyzer (PD)</span>
+            <button type="button" id="btnResetSession" style="color:var(--acc-strong);font-size:12px;font-weight:700;" data-i18n="resetSession">Đặt lại</button>
+          </div>
+          <div class="stat-grid">
+            <div class="stat-box">
+              <span class="stat-k" data-i18n="pdRailLbl">Nấc điện áp PD</span>
+              <span class="stat-v" id="anaPdRail">--</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-k" data-i18n="sagLbl">Sụt áp ΔV</span>
+              <span class="stat-v" id="anaSag">0.00 V</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-k" data-i18n="peakWLbl">Công suất đỉnh</span>
+              <span class="stat-v" id="anaMaxW">0 W</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-k" data-i18n="voltRangeLbl">Đỉnh / Đáy V</span>
+              <span class="stat-v" id="anaVoltRange">--</span>
+            </div>
+          </div>
+          <div class="verdict-pill" id="anaVerdict" data-i18n="anaWaiting">Chờ dữ liệu từ sò lạnh...</div>
+        </div>
+
+        <!-- Telemetry Chart -->
+        <div class="card">
+          <div class="card-title">
+            <span data-i18n="chartTitle">Biểu đồ Nhiệt độ & Công suất</span>
+            <span id="chartCount" style="font-size:11px;font-weight:600;">0 mẫu</span>
+          </div>
+          <div class="chart-box" id="chartBox">
+            <div class="chart-tooltip hidden" id="chartTooltip"></div>
+            <canvas id="telemetryChart"></canvas>
+          </div>
+          <div class="chart-legend">
+            <div class="legend-pair">
+              <span class="lg-item"><span class="lg-dot" style="background:#18D964"></span><span data-i18n="lblTemp">Nhiệt độ</span> (°C)</span>
+              <span class="lg-item"><span class="lg-dot" style="background:#F97316"></span><span data-i18n="lblPower">Công suất</span> (W)</span>
+            </div>
+            <span id="chartSyncTime">--:--:--</span>
+          </div>
+          <div class="stat-grid" style="margin-top:10px;">
+            <div class="stat-box">
+              <span class="stat-k" data-i18n="tempMinMaxLbl">Thấp nhất / Cao nhất</span>
+              <span class="stat-v" id="anaTempMinMax">--</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-k" data-i18n="avgWLbl">Công suất TB / Phiên</span>
+              <span class="stat-v" id="anaAvgW">--</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- CSV Export -->
+        <div class="card">
+          <div class="card-title"><span data-i18n="csvTitle">Nhật ký dữ liệu CSV</span></div>
+          <div class="btn-row">
+            <button type="button" class="btn" id="btnCopyCsv" data-i18n="copyCsv">Sao chép CSV</button>
+            <button type="button" class="btn primary" id="btnSaveCsv" data-i18n="saveCsv">Lưu tệp CSV</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ===== SETTINGS TAB ===== -->
+      <div id="tabSettings" class="hidden" style="display:flex;flex-direction:column;gap:14px;">
+        <!-- Appearance & Demo -->
+        <div class="card">
+          <div class="card-title"><span data-i18n="secGeneral">Giao diện & Chung</span></div>
+
+          <div class="row-item">
+            <div class="row-left">
+              <span class="row-label" data-i18n="setLang">Ngôn ngữ</span>
+            </div>
+            <select id="setLang" class="ctrl-select">
+              <option value="vi">Tiếng Việt</option>
+              <option value="en">English</option>
+            </select>
+          </div>
+
+          <div class="row-item">
+            <div class="row-left">
+              <span class="row-label" data-i18n="setTheme">Chủ đề giao diện</span>
+            </div>
+            <select id="setTheme" class="ctrl-select">
+              <option value="light" data-i18n="themeLight">Sáng</option>
+              <option value="dark" data-i18n="themeDark">Tối</option>
+              <option value="system" data-i18n="themeSystem">Theo hệ thống</option>
+            </select>
+          </div>
+
+          <div class="row-item">
+            <div class="row-left">
+              <span class="row-label" data-i18n="setOled">Nền đen OLED (#000)</span>
+              <span class="row-note" data-i18n="setOledNote">Chỉ áp dụng khi đang ở chế độ Tối</span>
+            </div>
+            <button type="button" class="toggle-sm" id="setOled"></button>
+          </div>
+
+          <div class="row-item">
+            <div class="row-left">
+              <span class="row-label" data-i18n="setDemo">Chế độ Demo mô phỏng</span>
+              <span class="row-note" data-i18n="setDemoNote">Thử giao diện không cần kết nối sò thật</span>
+            </div>
+            <button type="button" class="toggle-sm" id="setDemoToggle"></button>
+          </div>
+
+          <div class="row-item">
+            <div class="row-left">
+              <span class="row-label" data-i18n="setOrd">Thứ tự kênh màu LED</span>
+              <span class="row-note" data-i18n="setOrdNote">Sửa khi màu trên sò lệch với bánh xe màu</span>
+            </div>
+            <select id="setOrd" class="ctrl-select">
+              <option value="RGB">RGB</option>
+              <option value="GRB">GRB</option>
+              <option value="BGR">BGR</option>
+              <option value="RBG">RBG</option>
+              <option value="GBR">GBR</option>
+              <option value="BRG">BRG</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- 4-Layer Safety -->
+        <div class="card">
+          <div class="card-title"><span data-i18n="secSafety">Bảo vệ 4 lớp (chạy cả khi tắt màn hình)</span></div>
+
+          <div class="row-item">
+            <div class="row-left">
+              <span class="row-label" data-i18n="setAlertEn">Bật bảo vệ & cảnh báo</span>
+              <span class="row-note" data-i18n="setAlertNote">Tách quá nhiệt độc lập với công suất W</span>
+            </div>
+            <button type="button" class="toggle-sm on" id="setAlertEnabled"></button>
+          </div>
+
+          <div class="row-item">
+            <div class="row-left">
+              <span class="row-label" data-i18n="setOverheatC">Ngưỡng quá nhiệt (°C)</span>
+            </div>
+            <input type="text" inputmode="decimal" class="ctrl-input num" id="setOverheatC" value="38" />
+          </div>
+
+          <div class="row-item">
+            <div class="row-left">
+              <span class="row-label" data-i18n="setOverheatCut">Tự ngắt sò khi quá nhiệt</span>
+              <span class="row-note" data-i18n="setOverheatCutNote">Gửi lệnh tắt khẩn ưu tiên kể cả khi khóa máy</span>
+            </div>
+            <button type="button" class="toggle-sm on" id="setOverheatCut"></button>
+          </div>
+
+          <div class="row-item">
+            <div class="row-left">
+              <span class="row-label" data-i18n="setFreezeC">Cảnh báo quá lạnh (°C)</span>
+            </div>
+            <input type="text" inputmode="decimal" class="ctrl-input num" id="setFreezeC" value="-5" />
+          </div>
+
+          <div class="row-item">
+            <div class="row-left">
+              <span class="row-label" data-i18n="setLowVolt">Cảnh báo sụt áp thấp (V)</span>
+            </div>
+            <input type="text" inputmode="decimal" class="ctrl-input num" id="setLowVolt" value="4.5" />
+          </div>
+
+          <div class="row-item">
+            <div class="row-left">
+              <span class="row-label" data-i18n="setSagWarn">Ngưỡng sụt áp cáp ΔV (V)</span>
+              <span class="row-note" data-i18n="setSagWarnNote">Nhận cả dấu phẩy (,) và dấu chấm (.)</span>
+            </div>
+            <input type="text" inputmode="decimal" class="ctrl-input num" id="setSagWarnV" value="0.6" />
+          </div>
+
+          <div class="row-item">
+            <div class="row-left">
+              <span class="row-label" data-i18n="setLooseCable">Báo lỏng cáp / nguồn yếu (≤ 2W)</span>
+              <span class="row-note" data-i18n="setLooseNote">Tự bỏ qua ở chế độ AI để tránh báo giả; tự bật trong Game/AFK</span>
+            </div>
+            <button type="button" class="toggle-sm on" id="setLooseCableAlert"></button>
+          </div>
+        </div>
+
+        <!-- BLE & Background Android -->
+        <div class="card">
+          <div class="card-title"><span data-i18n="secBleBg">Kết nối BLE & Chạy nền Android</span></div>
+
+          <div class="row-item">
+            <div class="row-left">
+              <span class="row-label" data-i18n="setAutoReconn">Tự động kết nối lại</span>
+            </div>
+            <button type="button" class="toggle-sm on" id="setAutoReconn"></button>
+          </div>
+
+          <div class="row-item">
+            <div class="row-left">
+              <span class="row-label" data-i18n="setTxMode">Chế độ ghi BLE</span>
+            </div>
+            <select id="setTxWriteMode" class="ctrl-select">
+              <option value="writeWithoutResponse">No Response</option>
+              <option value="writeWithResponse">With Response</option>
+            </select>
+          </div>
+
+          <div class="row-item">
+            <div class="row-left">
+              <span class="row-label" data-i18n="setTempEnc">Định dạng byte nhiệt độ</span>
+            </div>
+            <select id="setTempEncoding" class="ctrl-select">
+              <option value="offset40">Offset -40 (TH28)</option>
+              <option value="int8">Signed Int8</option>
+            </select>
+          </div>
+
+          <div class="row-item">
+            <div class="row-left">
+              <span class="row-label" data-i18n="setTempCal">Hiệu chỉnh nhiệt độ (°C)</span>
+              <span class="row-note" data-i18n="setTempCalNote">Mặc định 0°C khớp màn hình rời trên sò</span>
+            </div>
+            <input type="text" inputmode="decimal" class="ctrl-input num" id="setTempCal" value="0" />
+          </div>
+
+          <button type="button" class="row-item" id="btnBatteryOpt">
+            <div class="row-left">
+              <span class="row-label" data-i18n="setBatOpt">Bỏ tối ưu pin Android</span>
+              <span class="row-note" data-i18n="setBatOptNote">Giữ BLE & bảo vệ nền không bị hệ thống tắt</span>
+            </div>
+            <div class="row-right">
+              <span id="batteryOptBadge" class="badge-warn">--</span>
+              <svg viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg>
+            </div>
+          </button>
+
+          <button type="button" class="row-item" id="btnExactAlarm">
+            <div class="row-left">
+              <span class="row-label" data-i18n="setExactAlarm">Quyền báo thức chính xác</span>
+              <span class="row-note" data-i18n="setExactAlarmNote">Đảm bảo hẹn giờ ngủ tắt sò đúng giờ</span>
+            </div>
+            <div class="row-right">
+              <span id="exactAlarmBadge" class="badge-warn">--</span>
+              <svg viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg>
+            </div>
+          </button>
+        </div>
+
+        <!-- App Version & Update (hidden 5-tap Dev Mode trigger) -->
+        <div class="card">
+          <div class="card-title"><span data-i18n="secAbout">Ứng dụng & Cập nhật</span></div>
+          <div class="row-item">
+            <div class="row-left">
+              <span class="row-label" data-i18n="checkUpdateLbl">Kiểm tra bản cập nhật</span>
+              <span class="row-note" id="updateStatus">GitHub Releases</span>
+            </div>
+            <button type="button" class="btn" id="btnCheckUpdate" style="flex:0 0 auto;min-height:36px;padding:6px 14px;" data-i18n="btnCheck">Kiểm tra</button>
+          </div>
+          <div class="row-item" id="versionTapRow" style="user-select:none;cursor:pointer;">
+            <div class="row-left">
+              <span class="row-label">Kiri TH28 Pro Max</span>
+              <span class="row-note">Single-Owner Native BLE</span>
+            </div>
+            <div class="row-right">
+              <span id="appVersionText">v2.1.0</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Hidden Developer Mode Panel -->
+        <div class="card hidden" id="devPanel">
+          <div class="card-title">
+            <span>Developer Mode</span>
+            <button type="button" id="btnHideDev" style="color:var(--danger);font-size:12px;font-weight:700;" data-i18n="hideDev">Ẩn</button>
+          </div>
+
+          <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:12px;">
+            <label class="row-note">Service UUID</label>
+            <input type="text" class="ctrl-input full" id="devSvc" />
+            <label class="row-note">Write UUID</label>
+            <input type="text" class="ctrl-input full" id="devWrt" />
+            <label class="row-note">Notify UUID</label>
+            <input type="text" class="ctrl-input full" id="devNtf" />
+            <label class="row-note">Device ID (12 hex — tự học theo thiết bị)</label>
+            <input type="text" class="ctrl-input full" id="devIdInput" />
+            <button type="button" class="btn primary" id="btnSaveDevCfg">Lưu & Đồng bộ Native</button>
+          </div>
+
+          <div class="stat-grid" style="margin-bottom:12px;">
+            <div class="stat-box"><span class="stat-k">TX / RX</span><span class="stat-v" id="devTxRx">0 / 0</span></div>
+            <div class="stat-box"><span class="stat-k">RTT / Errors</span><span class="stat-v" id="devRttErr">--</span></div>
+          </div>
+
+          <!-- Hidden LED Mode Probe (08-1F) -->
+          <div style="margin-bottom:12px;">
+            <div class="row-label" style="margin-bottom:6px;">Dò mode LED ẩn (0x08 – 0x1F)</div>
+            <div class="btn-row">
+              <button type="button" class="btn" id="btnProbePrev">-1</button>
+              <button type="button" class="btn primary" id="btnProbeAuto">Tự dò (0x08)</button>
+              <button type="button" class="btn" id="btnProbeNext">+1</button>
+            </div>
+          </div>
+
+          <!-- Custom HEX TX -->
+          <div style="margin-bottom:12px;">
+            <div class="row-label" style="margin-bottom:6px;">Gửi gói HEX tùy chỉnh</div>
+            <div class="btn-row">
+              <input type="text" class="ctrl-input full" id="devHexInput" placeholder="6A B1 0A 03 ..." style="flex:2;" />
+              <button type="button" class="btn primary" id="btnSendCustomHex" style="flex:0 0 78px;">Gửi</button>
+            </div>
+          </div>
+
+          <!-- Live B1 Raw Table -->
+          <div style="margin-bottom:12px;">
+            <div class="row-label" style="margin-bottom:6px;">Gói B1 gần nhất</div>
+            <div style="overflow-x:auto;">
+              <table class="b1-table" id="b1Table">
+                <thead><tr><th>Idx</th><th>0..5</th><th>6..11</th><th>12..17</th><th>18..21</th></tr></thead>
+                <tbody id="b1TableBody"><tr><td colspan="5">--</td></tr></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Runtime Log & Native Crash Log -->
+          <div style="margin-bottom:12px;">
+            <div class="row-label" style="margin-bottom:6px;">Nhật ký hoạt động</div>
+            <div class="mono-box" id="devLogBox">--</div>
+          </div>
+
+          <div>
+            <div class="card-title" style="margin-bottom:6px;">
+              <span>Crash Log Java</span>
+              <div style="display:flex;gap:10px;">
+                <button type="button" id="btnLoadCrashLog" style="color:var(--acc-strong);font-size:12px;font-weight:700;">Tải</button>
+                <button type="button" id="btnClearCrashLog" style="color:var(--danger);font-size:12px;font-weight:700;">Xóa</button>
+              </div>
+            </div>
+            <div class="mono-box" id="crashLogBox">(Trống)</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= BOTTOM SHEET 1: BLE SCAN ================= -->
+  <div class="sheet-backdrop" id="bleSheet">
+    <div class="sheet">
+      <div class="sheet-handle"></div>
+      <div class="sheet-head">
+        <div class="sheet-title" data-i18n="bleSheetTitle">Kết nối sò lạnh BLE</div>
+        <button type="button" class="icon-btn" id="btnCloseBleSheet" aria-label="Close">
+          <svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+
+      <div class="row-item" style="padding:6px 0 10px;">
+        <span class="row-note" id="scanStatus" data-i18n="bleTapScan">Nhấn Quét lại để tìm sò lạnh</span>
+        <label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;">
+          <input type="checkbox" id="chkScanAll" />
+          <span data-i18n="scanAllLbl">Hiện mọi thiết bị</span>
+        </label>
+      </div>
+
+      <div class="scan-list" id="scanList"></div>
+
+      <div class="btn-row">
+        <button type="button" class="btn primary" id="btnRescan" data-i18n="btnRescan">Quét lại</button>
+        <button type="button" class="btn" id="btnQuickReconn" data-i18n="btnQuickReconn">Kết nối lại</button>
+        <button type="button" class="btn danger hidden" id="btnDisconnectBle" data-i18n="btnDisconnect">Ngắt kết nối</button>
+      </div>
     </div>
   </div>
-</div>
 
-<!-- Save Preset Modal -->
-<div id="presetModal" class="sheet-bg" onclick="if(event.target===this) closePresetModal()">
-  <div class="sheet">
-    <div class="card-hd">
-      <h2>Lưu cấu hình nhanh</h2>
-      <button type="button" class="btn-xs" onclick="closePresetModal()">Đóng</button>
-    </div>
-    <input type="text" id="inpPresetName" class="inp inp-full" maxlength="24" placeholder="VD: Genshin 60fps, Treo đêm...">
-    <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px;">
-      <button type="button" class="btn-s" onclick="closePresetModal()">Hủy</button>
-      <button type="button" class="btn-p" onclick="saveCurrentAsPreset()">Lưu</button>
+  <!-- ================= BOTTOM SHEET 2: CUSTOM COOLING LEVEL ================= -->
+  <div class="sheet-backdrop" id="perfSheet">
+    <div class="sheet">
+      <div class="sheet-handle"></div>
+      <div class="sheet-head">
+        <div class="sheet-title" data-i18n="perfSheetTitle">Điều chỉnh công suất (0–100%)</div>
+        <button type="button" class="icon-btn" id="btnClosePerfSheet" aria-label="Close">
+          <svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+
+      <div class="chip-group" style="margin-bottom:14px;">
+        <button type="button" class="chip" data-mode-pick="0x11">L1 · Êm</button>
+        <button type="button" class="chip" data-mode-pick="0x12">L2 · Cân bằng</button>
+        <button type="button" class="chip" data-mode-pick="0x13">L3 · Turbo</button>
+        <button type="button" class="chip" data-mode-pick="0x14">AI</button>
+      </div>
+
+      <div class="slider-block" style="border-bottom:none;">
+        <div class="slider-head">
+          <span data-i18n="customLevelLbl">Mức tùy chỉnh (0x15)</span>
+          <span class="slider-val" id="customLevelVal">70%</span>
+        </div>
+        <input type="range" class="neon-range" id="customLevelSlider" min="0" max="100" value="70" />
+      </div>
     </div>
   </div>
-</div>
 
-<div id="toast" role="status" aria-live="polite"></div>
+  <!-- ================= BOTTOM SHEET 3: LED MODE WHEEL PICKER ================= -->
+  <div class="sheet-backdrop" id="ledModeSheet">
+    <div class="sheet">
+      <div class="sheet-handle"></div>
+      <div class="sheet-head">
+        <div class="sheet-title" data-i18n="ledWheelTitle">Chọn chế độ đèn</div>
+        <button type="button" class="icon-btn" id="btnCloseLedModeSheet" aria-label="Close">
+          <svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
 
-<script src="core.js"></script>
-<script src="ble.js"></script>
-<script src="led.js"></script>
+      <div class="wheel-picker-frame">
+        <div class="wheel-highlight"></div>
+        <div class="wheel-list" id="ledWheelList"></div>
+      </div>
+
+      <div class="btn-row">
+        <button type="button" class="btn primary" id="btnConfirmLedWheel" data-i18n="btnApply">Áp dụng</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= BOTTOM SHEET 4: 10 SHOW T28 & PRESETS ================= -->
+  <div class="sheet-backdrop" id="presetModal">
+    <div class="sheet">
+      <div class="sheet-handle"></div>
+      <div class="sheet-head">
+        <div class="sheet-title" data-i18n="showSheetTitle">Phối màu & 10 Show T28</div>
+        <button type="button" class="icon-btn" id="btnClosePresetModal" aria-label="Close">
+          <svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+
+      <div class="row-item" style="padding:8px 0;">
+        <div class="row-left">
+          <span class="row-label" data-i18n="showReactive">LED sống động theo W/°C (chế độ AI)</span>
+        </div>
+        <button type="button" class="toggle-sm" id="setPowerReactive"></button>
+      </div>
+
+      <div class="row-item" style="padding:8px 0;">
+        <div class="row-left">
+          <span class="row-label" data-i18n="showNoStrobe">Chống nhấp nháy gắt (No-Strobe)</span>
+        </div>
+        <button type="button" class="toggle-sm on" id="setNoStrobe"></button>
+      </div>
+
+      <div class="slider-block" style="padding:8px 0 10px;">
+        <div class="slider-head">
+          <span data-i18n="showSpeed">Tốc độ Show</span>
+          <span class="slider-val" id="showSpeedVal">1.0x</span>
+        </div>
+        <input type="range" class="neon-range" id="showSpeedSlider" min="50" max="200" step="10" value="100" />
+      </div>
+
+      <div class="show-list" id="showList"></div>
+
+      <div class="btn-row" style="margin-top:10px;">
+        <button type="button" class="btn danger" id="btnStopShow" data-i18n="btnStopShow">Dừng Show</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= BOTTOM SHEET 5: SLEEP TIMER & SOFT STOP ================= -->
+  <div class="sheet-backdrop" id="timerSheet">
+    <div class="sheet">
+      <div class="sheet-handle"></div>
+      <div class="sheet-head">
+        <div class="sheet-title" data-i18n="timerSheetTitle">Hẹn giờ tắt sò</div>
+        <button type="button" class="icon-btn" id="btnCloseTimerSheet" aria-label="Close">
+          <svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+
+      <div class="chip-group" style="margin-bottom:12px;">
+        <button type="button" class="chip" data-timer-min="15">15p</button>
+        <button type="button" class="chip" data-timer-min="30">30p</button>
+        <button type="button" class="chip" data-timer-min="45">45p</button>
+        <button type="button" class="chip" data-timer-min="60">60p</button>
+        <button type="button" class="chip" data-timer-min="90">90p</button>
+        <button type="button" class="chip" data-timer-min="120">120p</button>
+      </div>
+
+      <div class="row-item">
+        <div class="row-left">
+          <span class="row-label" data-i18n="timerCustomMin">Tùy chọn (phút)</span>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <input type="number" class="ctrl-input num" id="timerCustomInput" min="1" max="480" value="30" />
+          <button type="button" class="btn primary" id="btnStartCustomTimer" style="min-height:36px;padding:6px 14px;" data-i18n="btnSetTimer">Đặt</button>
+        </div>
+      </div>
+
+      <div class="row-item">
+        <div class="row-left">
+          <span class="row-label" data-i18n="softStopLbl">Hạ nhiệt êm (Soft Stop)</span>
+          <span class="row-note" data-i18n="softStopNote">Chỉ hạ qua các nấc thấp hơn công suất hiện tại trước khi tắt</span>
+        </div>
+        <button type="button" class="toggle-sm on" id="setSoftStop"></button>
+      </div>
+
+      <div class="row-item">
+        <div class="row-left">
+          <span class="row-label" data-i18n="timerBgStatus">Trạng thái chạy nền</span>
+          <span class="row-note" data-i18n="timerBgStatusNote">Bỏ tối ưu pin & Báo thức chính xác</span>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;">
+          <button type="button" id="timerBatBadge" class="badge-warn">Pin: --</button>
+          <button type="button" id="timerAlarmBadge" class="badge-warn">Alarm: --</button>
+        </div>
+      </div>
+
+      <div id="timerActiveBox" class="verdict-pill hidden" style="display:flex;align-items:center;justify-content:space-between;margin-top:10px;">
+        <span id="timerRemainBig">00:00</span>
+        <button type="button" class="btn danger" id="btnCancelTimer" style="flex:0 0 auto;min-height:34px;padding:4px 12px;" data-i18n="btnCancelTimer">Hủy hẹn giờ</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toastEl"></div>
+
+  <script src="protocol.js"></script>
+  <script src="core.js"></script>
+  <script src="ble.js"></script>
+  <script src="led.js"></script>
 </body>
 </html>
