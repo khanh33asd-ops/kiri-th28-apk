@@ -3,6 +3,9 @@ name: Build Kiri TH28 APK
 on:
   push:
     branches: [ main ]
+    paths-ignore:
+      - '**.md'
+      - '.github/workflows/check-secrets.yml'
   workflow_dispatch:
     inputs:
       allow_overwrite:
@@ -21,6 +24,7 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Tai ma nguon
         uses: actions/checkout@v4
@@ -32,16 +36,86 @@ jobs:
         with:
           node-version: '20'
 
+      - name: Kiem tra tep www, UTF-8 Mojibake, cu phap JS va khop version
+        id: precheck
+        run: |
+          set -euo pipefail
+          node -e '
+            const fs = require("fs");
+            const path = require("path");
+
+            const wwwDir = path.join(process.cwd(), "www");
+            if (!fs.existsSync(path.join(wwwDir, "index.html"))) {
+              console.error("LOI: Thieu www/index.html");
+              process.exit(1);
+            }
+
+            // 1. Chan file rac trong www/
+            const junkRe = /(\.(txt|bak|old|orig|tmp|swp)$|\(\d+\)\.[a-z0-9]+$|~$)/i;
+            const badFiles = [];
+            function walk(dir) {
+              for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+                const full = path.join(dir, ent.name);
+                if (ent.isDirectory()) walk(full);
+                else if (junkRe.test(ent.name)) badFiles.push(path.relative(process.cwd(), full));
+              }
+            }
+            walk(wwwDir);
+            if (badFiles.length) {
+              console.error("LOI: Phat hien tep rac trong www/:", badFiles.join(", "));
+              process.exit(1);
+            }
+
+            // 2. Phat hien Mojibake / loi ma hoa UTF-8 trong www/
+            const mojibakeRe = /\u00F0\u0178|\u00C3\u0192|\u00C3\u201A|\u00C2\u00B0|\u00E2\u20AC|\uFFFD/;
+            const textFiles = ["index.html", "protocol.js", "core.js", "ble.js", "led.js"];
+            for (const f of textFiles) {
+              const p = path.join(wwwDir, f);
+              if (!fs.existsSync(p)) continue;
+              const raw = fs.readFileSync(p, "utf8");
+              const m = raw.match(mojibakeRe);
+              if (m) {
+                console.error(`LOI UTF-8/Mojibake trong www/${f}: tim thay chuoi loi tai vi tri ${m.index}`);
+                process.exit(1);
+              }
+            }
+
+            // 3. Kiem tra khop version giua package.json va www/core.js ngay dau job
+            const pkgVer = String(JSON.parse(fs.readFileSync("package.json", "utf8")).version || "").trim();
+            const coreSrc = fs.readFileSync(path.join(wwwDir, "core.js"), "utf8");
+            const mVer = coreSrc.match(/\bAPP_VERSION\s*=\s*["\x27]([^"\x27]+)["\x27]/);
+            const coreVer = mVer ? mVer[1].trim() : "";
+            const matched = Boolean(pkgVer && coreVer && pkgVer === coreVer);
+            console.log(`Version check: package.json=${pkgVer} | www/core.js=${coreVer} | match=${matched}`);
+            if (!matched) {
+              console.warn("::warning::package.json chua khop APP_VERSION trong www/core.js — se bo qua dang Release.");
+            }
+            if (process.env.GITHUB_OUTPUT) {
+              fs.appendFileSync(process.env.GITHUB_OUTPUT, `pkg_ver=${pkgVer}\ncore_ver=${coreVer}\nversion_match=${matched}\n`);
+            }
+          '
+
+          for f in www/protocol.js www/core.js www/ble.js www/led.js native-android/patch-android.mjs; do
+            echo "=== Checking $f ==="
+            node --check "$f"
+          done
+
       - name: Tu sinh va dong bo package-lock.json neu thieu/lech
         run: |
+          set -euo pipefail
           NEED_LOCK=0
           if [ ! -f package-lock.json ]; then
+            echo "Chua co package-lock.json -> se tao moi."
             NEED_LOCK=1
           else
-            npm ci --dry-run >/dev/null 2>&1 || NEED_LOCK=1
+            if ! DRY_OUT=$(npm ci --dry-run 2>&1); then
+              echo "npm ci --dry-run bao loi:"
+              echo "$DRY_OUT"
+              NEED_LOCK=1
+            fi
           fi
           if [ "$NEED_LOCK" -eq 1 ]; then
-            echo "Dang sinh package-lock.json tu package.json..."
+            echo "Dang sinh lai package-lock.json tu package.json..."
             npm install --package-lock-only --no-audit --no-fund
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -52,22 +126,6 @@ jobs:
             fi
           fi
 
-      - name: Kiem tra tep www va cu phap JS
-        run: |
-          if [ ! -f www/index.html ]; then
-            echo "LOI: Thieu www/index.html"
-            exit 1
-          fi
-          ERR=0
-          for f in www/core.js www/ble.js www/led.js native-android/patch-android.mjs; do
-            echo "=== Checking $f ==="
-            node --check "$f" || ERR=1
-          done
-          exit $ERR
-
-      - name: Chay kiem thu giao thuc (npm test)
-        run: npm test
-
       - name: Cai Java 17 (Temurin)
         uses: actions/setup-java@v4
         with:
@@ -77,8 +135,12 @@ jobs:
       - name: Cai dependencies co dinh theo package-lock.json
         run: npm ci --no-audit --no-fund
 
+      - name: Chay kiem thu giao thuc (npm test)
+        run: npm test
+
       - name: Tao va dong bo project Android
         run: |
+          set -euo pipefail
           if [ ! -d android ]; then
             npx cap add android
           fi
@@ -89,6 +151,7 @@ jobs:
         env:
           RUN_NUM: ${{ github.run_number }}
         run: |
+          set -euo pipefail
           node native-android/patch-android.mjs --apply --run-number "$RUN_NUM"
 
       - name: Kiem tra Secrets va Build APK
@@ -101,7 +164,9 @@ jobs:
           APP_VER: ${{ steps.ver.outputs.version }}
           RUN_NUM: ${{ github.run_number }}
         run: |
-          set -e
+          set -euo pipefail
+          trap 'rm -f "$GITHUB_WORKSPACE/android/release.keystore" "$GITHUB_WORKSPACE/android/app-aligned.apk"' EXIT
+
           HAS_ALL_SECRETS=1
           for var_name in KEYSTORE_BASE64 KEY_ALIAS KEYSTORE_PASSWORD KEY_PASSWORD; do
             if [ -z "${!var_name}" ]; then
@@ -116,41 +181,55 @@ jobs:
             TAG_NAME="v${APP_VER}"
             OUT_APK="$GITHUB_WORKSPACE/$APK_NAME"
 
-            cd android
+            cd "$GITHUB_WORKSPACE/android"
             chmod +x gradlew
+
             node -e '
               const fs = require("fs");
-              const raw = (process.env.KEYSTORE_BASE64 || "").replace(/[^A-Za-z0-9+/=]/g, "");
-              if (raw.length < 100) { console.error("LOI: KEYSTORE_BASE64 khong hop le!"); process.exit(1); }
-              fs.writeFileSync("release.keystore", Buffer.from(raw, "base64"));
+              const raw = String(process.env.KEYSTORE_BASE64 || "").replace(/\s+/g, "");
+              if (raw.length < 200 || raw.length % 4 !== 0 || !/^[A-Za-z0-9+/]+=*$/.test(raw)) {
+                console.error("LOI: KEYSTORE_BASE64 sai dinh dang Base64 hoac qua ngan!");
+                process.exit(1);
+              }
+              const buf = Buffer.from(raw, "base64");
+              if (buf.length < 100) {
+                console.error("LOI: Tep keystore sau giai ma qua nho (" + buf.length + " bytes)!");
+                process.exit(1);
+              }
+              fs.writeFileSync("release.keystore", buf);
+              console.log("Decoded release.keystore OK (" + buf.length + " bytes)");
             '
+
             echo "=== Kiem tra Keystore & Alias ==="
-            keytool -list -v -keystore release.keystore -alias "$KEY_ALIAS" -storepass "$KEYSTORE_PASSWORD" | head -n 25
+            keytool -list -v \
+              -keystore release.keystore \
+              -alias "$KEY_ALIAS" \
+              -storepass:env KEYSTORE_PASSWORD >/dev/null
+            echo "Keystore & Alias hop le."
 
             ./gradlew assembleRelease -x lintVitalAnalyzeRelease -x lintVitalRelease
 
             cd "$GITHUB_WORKSPACE"
             node native-android/patch-android.mjs --verify-merged release
 
-            cd android
+            cd "$GITHUB_WORKSPACE/android"
             SDK_DIR="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
             BUILD_TOOLS=$(ls -d "$SDK_DIR"/build-tools/* | sort -V | tail -n 1)
-            "$BUILD_TOOLS/zipalign" -v -p 4 app/build/outputs/apk/release/app-release-unsigned.apk app-aligned.apk
+            "$BUILD_TOOLS/zipalign" -f -v -p 4 app/build/outputs/apk/release/app-release-unsigned.apk app-aligned.apk
             "$BUILD_TOOLS/apksigner" sign \
               --ks release.keystore \
               --ks-key-alias "$KEY_ALIAS" \
-              --ks-pass "pass:$KEYSTORE_PASSWORD" \
-              --key-pass "pass:$KEY_PASSWORD" \
+              --ks-pass env:KEYSTORE_PASSWORD \
+              --key-pass env:KEY_PASSWORD \
               --out "$OUT_APK" app-aligned.apk
             "$BUILD_TOOLS/apksigner" verify --verbose "$OUT_APK"
-            rm -f release.keystore app-aligned.apk
           else
             VARIANT="debug"
             APK_NAME="Kiri-TH28-Pro-Max-v${APP_VER}-debug.apk"
             TAG_NAME="v${APP_VER}-debug-b${RUN_NUM}"
             OUT_APK="$GITHUB_WORKSPACE/$APK_NAME"
 
-            cd android
+            cd "$GITHUB_WORKSPACE/android"
             chmod +x gradlew
             ./gradlew assembleDebug
 
@@ -168,22 +247,30 @@ jobs:
         with:
           name: ${{ steps.build_apk.outputs.apk_name }}
           path: ${{ steps.build_apk.outputs.apk_name }}
+          retention-days: 14
 
       - name: Kiem tra dieu kien dang GitHub Release
         id: rel
         env:
+          VERSION_MATCH: ${{ steps.precheck.outputs.version_match }}
+          PKG_VER: ${{ steps.precheck.outputs.pkg_ver }}
           APP_VER: ${{ steps.ver.outputs.version }}
           TAG_NAME: ${{ steps.build_apk.outputs.tag_name }}
           VARIANT: ${{ steps.build_apk.outputs.variant }}
           ALLOW_OVERWRITE: ${{ inputs.allow_overwrite }}
         run: |
-          PKG_VER=$(node -p "require('./package.json').version")
-          if [ "$PKG_VER" != "$APP_VER" ]; then
-            echo "Bo qua Release: package.json ($PKG_VER) chua khop www/core.js ($APP_VER) — dang tai len do dang."
+          set -euo pipefail
+          if [ "$VARIANT" != "release" ]; then
+            echo "Khoa Release: chi dang ban release da ky Keystore (ban debug chi luu o Artifact)."
             echo "publish=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          if [ "$VARIANT" = "release" ] && git rev-parse -q --verify "refs/tags/$TAG_NAME" >/dev/null; then
+          if [ "$VERSION_MATCH" != "true" ]; then
+            echo "Bo qua Release: package.json ($PKG_VER) chua khop www/core.js ($APP_VER)."
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if git rev-parse -q --verify "refs/tags/$TAG_NAME" >/dev/null; then
             if [ "$ALLOW_OVERWRITE" != "true" ]; then
               echo "Tag $TAG_NAME da ton tai. Hay tang APP_VERSION (hoac chay thu cong voi allow_overwrite=true). Van giu APK trong Artifact."
               echo "publish=false" >> "$GITHUB_OUTPUT"
@@ -198,5 +285,5 @@ jobs:
         with:
           tag_name: ${{ steps.build_apk.outputs.tag_name }}
           name: Kiri TH28 Pro Max ${{ steps.build_apk.outputs.tag_name }}
-          prerelease: ${{ contains(steps.ver.outputs.version, 'beta') || steps.build_apk.outputs.variant == 'debug' }}
+          prerelease: ${{ contains(steps.ver.outputs.version, 'beta') }}
           files: ${{ steps.build_apk.outputs.apk_name }}
