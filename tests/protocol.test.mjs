@@ -1,111 +1,157 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
 
-const DEFAULT_DEV_ID = [0x0A, 0x03, 0x00, 0x00, 0x27, 0x96];
-const COLOR_ORDERS = ['RGB', 'GRB', 'BGR', 'RBG', 'GBR', 'BRG'];
+const require = createRequire(import.meta.url);
+const proto = require('../www/protocol.js');
 
-function ordCol([r, g, b], o) {
-  switch (o) {
-    case 'GRB': return [g, r, b];
-    case 'BGR': return [b, g, r];
-    case 'RBG': return [r, b, g];
-    case 'GBR': return [g, b, r];
-    case 'BRG': return [b, r, g];
-    default: return [r, g, b];
-  }
-}
+test('buildPacket + verifyPacketChecksum: valid & corrupted packets', () => {
+  const pkt = proto.buildPacket(0xB4, [0x01], {
+    devId: '0A0300002796',
+    seq: 0x05,
+    ts: 0x1234
+  });
+  assert.equal(pkt[0], 0x6A);
+  assert.equal(pkt[1], 0xB4);
+  assert.equal(pkt[8], 5);
+  assert.equal(pkt.length, 15);
+  assert.deepEqual(proto.verifyPacketChecksum(pkt), { ok: true, reason: '' });
 
-function unOrdCol([c0, c1, c2], o) {
-  switch (o) {
-    case 'GRB': return [c1, c0, c2];
-    case 'BGR': return [c2, c1, c0];
-    case 'RBG': return [c0, c2, c1];
-    case 'GBR': return [c2, c0, c1];
-    case 'BRG': return [c1, c2, c0];
-    default: return [c0, c1, c2];
-  }
-}
+  const badCs = Uint8Array.from(pkt);
+  badCs[badCs.length - 1] ^= 0xFF;
+  assert.deepEqual(proto.verifyPacketChecksum(badCs), { ok: false, reason: 'cs' });
 
-function buildPacket(cmd, extra = [], devId = DEFAULT_DEV_ID, seq = 1, ts = 0x1234) {
-  const pl = [0x01, seq & 0xFF, (ts >> 8) & 0xFF, ts & 0xFF, ...extra.map(v => v & 0xFF)];
-  const sum = pl.reduce((acc, v) => (acc + v) & 0xFF, 0);
-  const cs = (0xFF - sum) & 0xFF;
-  return new Uint8Array([0x6A, cmd & 0xFF, ...devId, pl.length, ...pl, cs]);
-}
-
-function verifyPacketChecksum(pkt, devId = DEFAULT_DEV_ID) {
-  if (!pkt || pkt.length < 10 || pkt[0] !== 0x6A) return false;
-  const plLen = pkt[8];
-  if (pkt.length !== 10 + plLen) return false;
-  for (let i = 0; i < 6; i++) {
-    if (pkt[2 + i] !== devId[i]) return false;
-  }
-  let sum = 0;
-  for (let i = 9; i < 9 + plLen; i++) sum = (sum + pkt[i]) & 0xFF;
-  return pkt[9 + plLen] === ((0xFF - sum) & 0xFF);
-}
-
-const COOLER_NAME_RE = /th28|kiri|piva|^DS[0-9a-fA-F]{12}$/i;
-
-function parseSemver(v) {
-  const clean = String(v || '').trim().replace(/^v/i, '');
-  const [core, pre = ''] = clean.split('-');
-  const nums = core.split('.').map(n => parseInt(n, 10) || 0);
-  while (nums.length < 3) nums.push(0);
-  return { nums, pre };
-}
-
-function isNewerVersion(remote, local) {
-  const a = parseSemver(remote), b = parseSemver(local);
-  for (let i = 0; i < 3; i++) if (a.nums[i] !== b.nums[i]) return a.nums[i] > b.nums[i];
-  if (b.pre && !a.pre) return true;
-  if (!b.pre && a.pre) return false;
-  return a.pre > b.pre;
-}
-
-test('buildPacket & verifyPacketChecksum for B1, B9, custom devId', () => {
-  const b1 = buildPacket(0xB1, [0x00, 0x01, 0x15, 58, 85, 120, 0x00, 27]);
-  assert.equal(b1.length, 22);
-  assert.equal(verifyPacketChecksum(b1), true);
-
-  const b9 = buildPacket(0xB9, [100, 6, 74, 255, 42, 60]);
-  assert.equal(b9.length, 20);
-  assert.equal(verifyPacketChecksum(b9), true);
-
-  const tamperedCs = new Uint8Array(b1);
-  tamperedCs[tamperedCs.length - 1] ^= 0x01;
-  assert.equal(verifyPacketChecksum(tamperedCs), false);
-
-  const wrongDevId = new Uint8Array(b1);
-  wrongDevId[7] ^= 0xFF;
-  assert.equal(verifyPacketChecksum(wrongDevId), false);
-
-  const customDev = [0x11, 0x22, 0x33, 0x44, 0x55, 0x66];
-  const pktCustom = buildPacket(0xB4, [0x01], customDev);
-  assert.equal(verifyPacketChecksum(pktCustom, customDev), true);
-  assert.equal(verifyPacketChecksum(pktCustom, DEFAULT_DEV_ID), false);
+  const badDev = proto.verifyPacketChecksum(pkt, {
+    strictDevId: true,
+    expectedDevId: '112233445566'
+  });
+  assert.deepEqual(badDev, { ok: false, reason: 'devId' });
 });
 
-test('ordCol / unOrdCol round-trip for all 6 RGB byte orders', () => {
-  const sample = [17, 134, 249];
-  for (const ord of COLOR_ORDERS) {
-    const encoded = ordCol(sample, ord);
-    assert.deepEqual(unOrdCol(encoded, ord), sample, `Failed round-trip for ${ord}`);
+test('extractRxPackets: reassembles fragmented chunks with leading noise', () => {
+  const p1 = proto.buildPacket(0xB1, [0, 1, 0x12, 55, 65, 120, 0, 24], { seq: 1, ts: 10 });
+  const p2 = proto.buildPacket(0xB9, [90, 6, 65, 24, 217, 100], { seq: 2, ts: 20 });
+
+  const stream = new Uint8Array(3 + p1.length + p2.length);
+  stream.set([0x00, 0xFF, 0x55], 0);
+  stream.set(p1, 3);
+  stream.set(p2, 3 + p1.length);
+
+  // Tách luồng làm 2 mảnh cắt ngang giữa p1 và p2
+  const cut = 3 + 12;
+  const first = proto.extractRxPackets(stream.slice(0, cut));
+  assert.equal(first.packets.length, 0);
+  assert.ok(first.remainder.length > 0);
+
+  const combined = new Uint8Array(first.remainder.length + (stream.length - cut));
+  combined.set(first.remainder, 0);
+  combined.set(stream.slice(cut), first.remainder.length);
+
+  const second = proto.extractRxPackets(combined);
+  assert.equal(second.packets.length, 2);
+  assert.equal(second.remainder.length, 0);
+  assert.equal(second.packets[0][1], 0xB1);
+  assert.equal(second.packets[1][1], 0xB9);
+});
+
+test('decodeTempC & decodeB1Packet: offset40, int8, tempCal', () => {
+  assert.equal(proto.decodeTempC(40, { tempEncoding: 'offset40', tempCal: 0 }), 0);
+  assert.equal(proto.decodeTempC(35, { tempEncoding: 'offset40', tempCal: 0 }), -5);
+  assert.equal(proto.decodeTempC(65, { tempEncoding: 'offset40', tempCal: 1.5 }), 26.5);
+  assert.equal(proto.decodeTempC(251, { tempEncoding: 'int8', tempCal: 0 }), -5);
+
+  const b1 = proto.buildPacket(0xB1, [0x00, 0x01, 0x13, 46, 100, 121, 0x00, 34], {
+    devId: 'AABBCCDDEEFF'
+  });
+  const dec = proto.decodeB1Packet(b1, { tempEncoding: 'offset40', tempCal: 0 });
+  assert.equal(dec.ok, true);
+  assert.equal(dec.devIdHex, 'AABBCCDDEEFF');
+  assert.equal(dec.pwr, true);
+  assert.equal(dec.mode, 0x13);
+  assert.equal(dec.temp, 6);
+  assert.equal(dec.level, 100);
+  assert.equal(dec.volt, 12.1);
+  assert.equal(dec.pwrW, 34);
+});
+
+test('buildLedPayload, decodeB9Packet & 6 color orders (supports hidden mode >= 0x08)', () => {
+  const srcRgb = [10, 120, 240];
+  for (const ord of proto.COLOR_ORDERS) {
+    const mapped = proto.ordCol(srcRgb, ord);
+    assert.deepEqual(proto.unOrdCol(mapped, ord), srcRgb);
   }
+
+  const plRgb = proto.buildLedPayload(85, 3, 50, [24, 217, 100], 'GRB');
+  assert.deepEqual(plRgb, [85, 3, 50, 217, 24, 100]);
+
+  const plNonRgb = proto.buildLedPayload(85, 1, 70, [24, 217, 100], 'RGB');
+  assert.deepEqual(plNonRgb, [85, 1, 70]);
+
+  // Kiểm tra B9 không kẹp ledId >= 0x08 (mode ẩn)
+  const b9Hidden = proto.buildPacket(0xB9, [80, 0x0E, 60]);
+  const decHidden = proto.decodeB9Packet(b9Hidden, { ord: 'RGB' });
+  assert.equal(decHidden.ok, true);
+  assert.equal(decHidden.ledId, 0x0E);
+  assert.equal(decHidden.b0, 80);
 });
 
-test('BLE cooler name matching includes DS<12hex>', () => {
-  assert.equal(COOLER_NAME_RE.test('DS0A0300002796'), true);
-  assert.equal(COOLER_NAME_RE.test('ds0a0300002796'), true);
-  assert.equal(COOLER_NAME_RE.test('Kiri TH28 Pro'), true);
-  assert.equal(COOLER_NAME_RE.test('Piva-Cooler'), true);
-  assert.equal(COOLER_NAME_RE.test('DS12345'), false);
-  assert.equal(COOLER_NAME_RE.test('Mi Band 8'), false);
+test('HYBRID_SHOWS durations & compileNativeShowPayload', () => {
+  assert.equal(proto.HYBRID_SHOWS.length, 10);
+  const dual = proto.HYBRID_SHOWS.find(s => s.id === 't28_dual_clash');
+  assert.ok(dual);
+  assert.equal(proto.computeShowDurationMs(dual), 7500);
+
+  const compiled = proto.compileNativeShowPayload(dual, {
+    ord: 'GRB',
+    devId: '0A0300002796',
+    masterB0: 50,
+    speed: 1.0,
+    noStrobe: true,
+    loop: true
+  });
+  assert.equal(compiled.id, 't28_dual_clash');
+  assert.ok(compiled.steps.length >= dual.steps.length);
+  assert.ok(compiled.handoffHex.length > 0);
+
+  for (const st of compiled.steps) {
+    assert.ok(st.ms >= 240);
+    const bytes = proto.parseHexBytes(st.hex);
+    assert.equal(proto.verifyPacketChecksum(bytes).ok, true);
+    assert.equal(bytes[1], 0xB7);
+  }
+  const handoffBytes = proto.parseHexBytes(compiled.handoffHex);
+  assert.equal(proto.verifyPacketChecksum(handoffBytes).ok, true);
 });
 
-test('isNewerVersion handles semver and prerelease tags', () => {
-  assert.equal(isNewerVersion('v2.0.1', '2.0.0'), true);
-  assert.equal(isNewerVersion('v2.0.0', '2.0.0-beta.1'), true);
-  assert.equal(isNewerVersion('v2.0.0-beta.2', '2.0.0'), false);
-  assert.equal(isNewerVersion('v1.9.9', '2.0.0'), false);
+test('isNewerVersion handles standard semver and prerelease tags', () => {
+  assert.equal(proto.isNewerVersion('2.1.0', '2.0.0'), true);
+  assert.equal(proto.isNewerVersion('v2.1.0', '2.1.0'), false);
+  assert.equal(proto.isNewerVersion('2.0.9', '2.1.0'), false);
+  assert.equal(proto.isNewerVersion('2.1.0', '2.1.0-beta.1'), true);
+  assert.equal(proto.isNewerVersion('2.1.0-beta.1', '2.1.0'), false);
+  assert.equal(proto.isNewerVersion('2.1.0-beta.2', '2.1.0-beta.1'), true);
+  assert.equal(proto.isNewerVersion('2.1.0-rc.1', '2.1.0-beta.9'), true);
+});
+
+test('classifyPdRail avoids 13.5V/13.6V false splitting between 12V and 15V PD', () => {
+  assert.equal(proto.classifyPdRail(5.1, 0), 5);
+  assert.equal(proto.classifyPdRail(9.0, 0), 9);
+  assert.equal(proto.classifyPdRail(12.2, 0), 12);
+  assert.equal(proto.classifyPdRail(13.5, 12), 12);
+  assert.equal(proto.classifyPdRail(13.6, 12), 12);
+  assert.equal(proto.classifyPdRail(15.0, 12), 15);
+  assert.equal(proto.classifyPdRail(13.8, 15), 15);
+  assert.equal(proto.classifyPdRail(19.8, 15), 20);
+});
+
+test('computeSoftStopSteps never jumps upward & parseLocaleNumber accepts comma', () => {
+  assert.deepEqual(proto.computeSoftStopSteps(100), [60, 35, 15]);
+  assert.deepEqual(proto.computeSoftStopSteps(50), [35, 15]);
+  assert.deepEqual(proto.computeSoftStopSteps(20), []);
+  assert.deepEqual(proto.computeSoftStopSteps(25), [15]);
+
+  assert.equal(proto.parseLocaleNumber('0,6', 0.5), 0.6);
+  assert.equal(proto.parseLocaleNumber('0.75', 0.5), 0.75);
+  assert.equal(proto.normalizeUuid('ffe0'), '0000ffe0-0000-1000-8000-00805f9b34fb');
+  assert.equal(proto.extractDevIdFromName('DS0a0300002796'), '0A0300002796');
 });
