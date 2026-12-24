@@ -1,5 +1,12 @@
 {
   "appId": "com.khanh33asd.kirith28ble",
   "appName": "Kiri TH28 Pro Max",
-  "webDir": "www"
+  "webDir": "www",
+  "android": {
+    "backgroundColor": "#F5F7FA",
+    "allowMixedContent": false
+  },
+  "server": {
+    "androidScheme": "https"
+  }
 }
