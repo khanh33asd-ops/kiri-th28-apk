@@ -1,977 +1,645 @@
 /* =====================================================================
-   KIRI TH28 PRO MAX — ble.js (v2.0.0)
-   Single-Owner BLE Bridge -> KiriBleService (via Capacitor KiriNative)
-   + Web Bluetooth fallback (Browser) + Demo Simulator
+   KIRI TH28 PRO MAX — ble.js (v2.1.0)
+   Single-Owner Native BLE Bridge, Scan Sheet, RX Parser & BG Permissions
+   (Uses trKey() exclusively — never shadows core.js tr())
    ===================================================================== */
 
-const COOLER_NAME_RE = /th28|kiri|piva|^DS[0-9a-fA-F]{12}$/i;
-const DEFAULT_DEV_ID = [0x0A, 0x03, 0x00, 0x00, 0x27, 0x96];
-const MAX_CSV_ROWS = 3600;
-const TX_TIMEOUT_WEB_MS = 900;
+(function () {
+  'use strict';
 
-let nativeListenersBound = false;
-let bleConnecting = false;
-let scanToken = 0;
-let scanRenderTimer = null;
-let pollTimer = null;
-let pollSoonTimer = null;
-let demoTimer = null;
-let txSeqWeb = 1;
+  const P = window.KiriProtocol;
+  const App = window.KiriApp;
+  const { cfg, state, $, tr, trKey, showToast, addLog } = App;
 
-// Web Bluetooth fallback state (chỉ dùng khi mở trên trình duyệt PC/Web)
-let wbDevice = null;
-let wbServer = null;
-let wbWrtChar = null;
-let wbNtfChar = null;
-let wbRxBuf = new Uint8Array(0);
-let wbTxBusy = false;
-const wbTxQueue = [];
+  const scanDevices = new Map();
+  let rxRemainder = new Uint8Array(0);
+  let pollInterval = null;
+  let pollSoonTimer = null;
+  let bridgeReady = false;
 
-// Theo dõi RTT cho Developer Mode
-let lastPollTxAt = 0;
-let pendingPollExpect = false;
-
-function getNativePlugin() {
-  return window.Capacitor?.Plugins?.KiriNative || null;
-}
-
-function isNativeBle() {
-  return !!getNativePlugin();
-}
-
-function tr(key, fallback) {
-  return typeof t === 'function' ? t(key) : (fallback || key);
-}
-
-// ================= HEX & PROTOCOL HELPERS =================
-
-function parseHexBytes(str) {
-  if (!str) return new Uint8Array(0);
-  const clean = String(str).replace(/[^0-9a-fA-F]/g, '');
-  if (clean.length < 2 || (clean.length & 1) !== 0) return new Uint8Array(0);
-  const out = new Uint8Array(clean.length / 2);
-  for (let i = 0; i < out.length; i++) {
-    out[i] = parseInt(clean.slice(i * 2, i * 2 + 2), 16);
+  function getNative() {
+    return window.Capacitor?.Plugins?.KiriNative || null;
   }
-  return out;
-}
 
-function bytesToHex(bytes, sep = '') {
-  if (!bytes || !bytes.length) return '';
-  let out = '';
-  for (let i = 0; i < bytes.length; i++) {
-    if (i > 0 && sep) out += sep;
-    out += (bytes[i] & 0xFF).toString(16).padStart(2, '0');
-  }
-  return out;
-}
-
-function toUint8Array(val) {
-  if (!val) return new Uint8Array(0);
-  if (val instanceof Uint8Array) return val;
-  if (val instanceof ArrayBuffer) return new Uint8Array(val);
-  if (ArrayBuffer.isView(val)) return new Uint8Array(val.buffer, val.byteOffset, val.byteLength);
-  if (Array.isArray(val)) return Uint8Array.from(val.map(v => v & 0xFF));
-  if (typeof val === 'string') {
-    const trimmed = val.trim();
-    if (/^[0-9a-fA-F\s]+$/.test(trimmed)) {
-      const hex = trimmed.replace(/\s+/g, '');
-      if (hex.length >= 2 && (hex.length & 1) === 0) return parseHexBytes(hex);
-    }
+  async function syncConfigToNative() {
+    const native = getNative();
+    if (!native || typeof native.syncConfig !== 'function') return;
     try {
-      const bin = atob(trimmed);
-      const out = new Uint8Array(bin.length);
-      for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i) & 0xFF;
-      return out;
-    } catch (_) {
-      return new Uint8Array(0);
+      await native.syncConfig({
+        svc: cfg.svc,
+        wrt: cfg.wrt,
+        ntf: cfg.ntf,
+        devId: state.activeDevId || cfg.devId,
+        txWriteMode: cfg.txWriteMode,
+        ord: cfg.ord,
+        autoReconn: cfg.autoReconn,
+        softStop: cfg.softStop,
+        tempEncoding: cfg.tempEncoding,
+        tempCal: Number(cfg.tempCal) || 0,
+        alertEnabled: cfg.alertEnabled,
+        overheatC: Number(cfg.overheatC) || 38,
+        overheatCut: cfg.overheatCut,
+        freezeC: Number(cfg.freezeC) || -5,
+        lowVolt: Number(cfg.lowVolt) || 4.5,
+        looseCableAlert: cfg.looseCableAlert,
+        afkActive: state.afkActive
+      });
+    } catch (err) {
+      addLog('syncConfig err: ' + (err?.message || err));
     }
   }
-  return new Uint8Array(0);
-}
 
-function getDevIdBytes() {
-  const parsed = parseHexBytes(cfg?.devId || '');
-  return parsed.length === 6 ? parsed : Uint8Array.from(DEFAULT_DEV_ID);
-}
-
-function buildPacket(cmd, extra = []) {
-  const devId = getDevIdBytes();
-  const ts = Date.now() & 0xFFFF;
-  const seq = (txSeqWeb++) & 0xFF;
-  const ex = Array.isArray(extra) ? extra : Array.from(extra || []);
-  const pl = new Uint8Array(4 + ex.length);
-  pl[0] = 0x01;
-  pl[1] = seq;
-  pl[2] = (ts >> 8) & 0xFF;
-  pl[3] = ts & 0xFF;
-  for (let i = 0; i < ex.length; i++) pl[4 + i] = ex[i] & 0xFF;
-
-  let sum = 0;
-  for (let i = 0; i < pl.length; i++) sum = (sum + pl[i]) & 0xFF;
-  const cs = (0xFF - sum) & 0xFF;
-
-  const pkt = new Uint8Array(10 + pl.length);
-  pkt[0] = 0x6A;
-  pkt[1] = cmd & 0xFF;
-  pkt.set(devId, 2);
-  pkt[8] = pl.length;
-  pkt.set(pl, 9);
-  pkt[9 + pl.length] = cs;
-  return pkt;
-}
-
-function verifyPacketChecksum(pkt) {
-  if (!pkt || pkt.length < 10 || pkt[0] !== 0x6A) return { ok: false, reason: 'hdr' };
-  const plLen = pkt[8];
-  if (pkt.length !== 10 + plLen) return { ok: false, reason: 'len' };
-  const devId = getDevIdBytes();
-  for (let i = 0; i < 6; i++) {
-    if (pkt[2 + i] !== devId[i]) return { ok: false, reason: 'devId' };
-  }
-  let sum = 0;
-  for (let i = 9; i < 9 + plLen; i++) sum = (sum + pkt[i]) & 0xFF;
-  const expect = (0xFF - sum) & 0xFF;
-  if (pkt[9 + plLen] !== expect) return { ok: false, reason: 'cs' };
-  return { ok: true, reason: '' };
-}
-
-function decodeTempC(rawByte) {
-  const raw = rawByte & 0xFF;
-  let base;
-  if (cfg?.tempEncoding === 'int8') {
-    base = raw > 127 ? raw - 256 : raw;
-  } else {
-    base = raw - 40;
-  }
-  const cal = Number.isFinite(Number(cfg?.tempCal)) ? Number(cfg.tempCal) : 0;
-  return +(base + cal).toFixed(1);
-}
-
-// ================= NATIVE CONFIG SYNC =================
-
-async function syncNativeConfig() {
-  const native = getNativePlugin();
-  if (!native) return;
-  try {
-    await native.syncConfig({
-      svc: cfg.svc,
-      wrt: cfg.wrt,
-      ntf: cfg.ntf,
-      devId: bytesToHex(getDevIdBytes()),
-      txWriteMode: cfg.txWriteMode || 'writeWithoutResponse',
-      ord: cfg.ord || 'RGB',
-      autoReconn: cfg.autoReconn !== false,
-      softStop: cfg.softStop !== false
-    });
-  } catch (e) {
-    if (typeof logMsg === 'function') logMsg('syncConfig err: ' + (e?.message || e), 'warn');
-  }
-}
-
-// ================= NATIVE EVENT BRIDGE =================
-
-async function initBleBridge() {
-  const native = getNativePlugin();
-  if (!native) return;
-  await syncNativeConfig();
-
-  if (!nativeListenersBound) {
-    nativeListenersBound = true;
-
-    native.addListener('bleState', ev => {
-      onNativeBleState(ev || {});
-    });
-
-    native.addListener('scanResult', ev => {
-      onScanDeviceFound(ev || {});
-    });
-
-    native.addListener('scanState', ev => {
-      state.scanning = !!ev?.scanning;
-      updateScanUi(ev?.error || '');
-    });
-
-    native.addListener('rxPacket', ev => {
-      const hex = ev?.hex || '';
-      if (!hex) return;
-      const pkt = parseHexBytes(hex);
-      if (pkt.length) onRawPacket(pkt);
-    });
-
-    native.addListener('showState', ev => {
-      if (typeof onNativeShowState === 'function') onNativeShowState(ev || {});
-    });
-
-    native.addListener('timerEvent', ev => {
-      if (ev?.type === 'fired' && typeof onNativeTimerAlarm === 'function') {
-        onNativeTimerAlarm();
-      } else if (ev?.type === 'confirmed' && typeof onNativeTimerConfirmed === 'function') {
-        onNativeTimerConfirmed();
+  async function ensurePermissions() {
+    const native = getNative();
+    if (!native || typeof native.requestPermissionsNow !== 'function') return true;
+    try {
+      const res = await native.requestPermissionsNow();
+      if (!res?.granted) {
+        showToast(tr('Cần cấp quyền Bluetooth (Thiết bị lân cận) để kết nối sò', 'Bluetooth permission required'), 3200);
+        return false;
       }
-    });
-
-    native.addListener('nativeLog', ev => {
-      if (ev?.msg && typeof logMsg === 'function') logMsg('[Native] ' + ev.msg);
-    });
-  }
-
-  try {
-    const snap = await native.getState();
-    if (snap && snap.state === 'connected') {
-      onNativeBleState(snap);
-    }
-  } catch (_) {}
-}
-
-function onNativeBleState(ev) {
-  const st = ev.state || 'disconnected';
-  const prevConnected = state.connected;
-  state.bleStatus = st;
-
-  if (ev.address) state.devAddr = ev.address;
-  if (ev.name && !/^BLE Device\s*\(/i.test(ev.name)) {
-    state.devName = ev.name;
-  }
-
-  if (st === 'connected') {
-    bleConnecting = false;
-    state.connected = true;
-    state.reconnecting = false;
-    if (state.demo) stopDemoSilent();
-    if (state.devAddr) {
-      cfg.lastAddr = state.devAddr;
-      if (state.devName) cfg.lastName = state.devName;
-      if (typeof saveCfg === 'function') saveCfg(false);
-    }
-    closeBleSheet();
-    startPollLoop();
-    if (!prevConnected) {
-      if (typeof toast === 'function') toast(tr('bleConnectedToast', 'Đã kết nối ') + (state.devName || state.devAddr));
-      if (typeof logMsg === 'function') logMsg('BLE connected: ' + (state.devName || state.devAddr), 'ok');
-    }
-  } else if (st === 'connecting' || st === 'reconnecting') {
-    state.connected = false;
-    state.reconnecting = (st === 'reconnecting');
-    stopPollLoop();
-    if (st === 'reconnecting' && typeof logMsg === 'function') {
-      logMsg(`BLE reconnecting (${ev.attempt || 1}/${ev.maxAttempts || 6})...`, 'warn');
-    }
-  } else {
-    bleConnecting = false;
-    state.connected = false;
-    state.reconnecting = false;
-    stopPollLoop();
-    cleanupOnDisconnect(false);
-    if (prevConnected && ev.reason !== 'user') {
-      if (typeof toast === 'function') toast(tr('bleLostToast', 'Mất kết nối BLE'));
+      return true;
+    } catch (err) {
+      addLog('perm err: ' + (err?.message || err));
+      return false;
     }
   }
 
-  if (typeof updConnUi === 'function') updConnUi();
-  if (typeof renderFromTruth === 'function') renderFromTruth();
-}
+  // ================= POLLING & TX =================
 
-// ================= SCANNING & SHEET =================
+  function startForegroundPolling() {
+    stopForegroundPolling();
+    pollInterval = setInterval(() => {
+      if (state.bleState !== 'connected' || document.hidden) return;
+      sendPacket(0xB1, null, { tag: 'poll_b1', coalesce: true });
+    }, 1500);
+  }
 
-const scanDevices = new Map();
+  function stopForegroundPolling() {
+    if (pollInterval) {
+      clearInterval(pollInterval);
+      pollInterval = null;
+    }
+    if (pollSoonTimer) {
+      clearTimeout(pollSoonTimer);
+      pollSoonTimer = null;
+    }
+  }
 
-function openBleSheet() {
-  const sheet = $('bleSheet');
-  if (sheet) sheet.classList.add('open');
-  startBleScan();
-}
+  function pollSoon(kind) {
+    if (state.bleState !== 'connected') return;
+    clearTimeout(pollSoonTimer);
+    pollSoonTimer = setTimeout(() => {
+      if (state.bleState !== 'connected') return;
+      if (kind === 'both' || kind === 'b1' || !kind) {
+        sendPacket(0xB1, null, { tag: 'poll_b1', coalesce: true });
+      }
+      if (kind === 'both' || kind === 'b9') {
+        sendPacket(0xB9, null, { tag: 'poll_b9', coalesce: true });
+      }
+    }, 140);
+  }
 
-function closeBleSheet() {
-  stopBleScan();
-  const sheet = $('bleSheet');
-  if (sheet) sheet.classList.remove('open');
-}
+  async function sendPacket(cmd, extra, opts) {
+    const o = opts || {};
+    const pkt = P.buildPacket(cmd, extra, { devId: state.activeDevId || cfg.devId });
+    const hex = P.bytesToHex(pkt);
+    state.stats.tx++;
+    state.stats.lastTxAt = Date.now();
 
-async function startBleScan() {
-  if (state.demo) await window.toggleDemo();
-  scanDevices.clear();
-  renderScanListNow();
+    if (state.demo) {
+      if (cmd === 0xB4 && Array.isArray(extra)) state.pwr = extra[0] === 1;
+      if (cmd === 0xB5 && Array.isArray(extra)) state.mode = extra[0];
+      if (cmd === 0xB6 && Array.isArray(extra)) { state.mode = 0x15; state.level = extra[0]; }
+      App.renderDashboard();
+      return true;
+    }
 
-  const myTok = ++scanToken;
-  const native = getNativePlugin();
-
-  if (native) {
-    state.scanning = true;
-    updateScanUi('');
+    const native = getNative();
+    if (!native || state.bleState !== 'connected') return false;
     try {
-      await native.requestPermissionsNow();
-      if (myTok !== scanToken) return;
-      await syncNativeConfig();
+      await native.sendPacket({
+        hex,
+        tag: o.tag || `cmd_${cmd.toString(16)}`,
+        coalesce: o.coalesce !== false,
+        priority: Boolean(o.priority)
+      });
+      return true;
+    } catch (err) {
+      state.stats.err++;
+      addLog('TX err: ' + (err?.message || err));
+      return false;
+    }
+  }
+
+  async function sendCustomHex(rawHex, opts) {
+    const bytes = P.parseHexBytes(rawHex);
+    if (!bytes.length) {
+      showToast(tr('Chuỗi HEX không hợp lệ', 'Invalid HEX packet'));
+      return false;
+    }
+    const o = opts || {};
+    const native = getNative();
+    if (!native || state.bleState !== 'connected') {
+      showToast(tr('BLE chưa kết nối', 'BLE not connected'));
+      return false;
+    }
+    try {
+      state.stats.tx++;
+      await native.sendPacket({
+        hex: P.bytesToHex(bytes),
+        tag: o.tag || 'custom_hex',
+        coalesce: o.coalesce !== undefined ? Boolean(o.coalesce) : false,
+        priority: Boolean(o.priority)
+      });
+      addLog('TX custom: ' + P.bytesToHex(bytes, ' ').toUpperCase());
+      showToast(tr('Đã gửi gói HEX', 'Custom HEX sent'));
+      return true;
+    } catch (err) {
+      state.stats.err++;
+      showToast(tr('Gửi HEX lỗi: ', 'HEX send failed: ') + (err?.message || err));
+      return false;
+    }
+  }
+
+  // ================= RX PACKET HANDLING =================
+
+  function handleRxHex(hex) {
+    const chunk = P.parseHexBytes(hex);
+    if (!chunk.length) return;
+    const merged = new Uint8Array(rxRemainder.length + chunk.length);
+    merged.set(rxRemainder, 0);
+    merged.set(chunk, rxRemainder.length);
+
+    const { packets, remainder } = P.extractRxPackets(merged);
+    rxRemainder = remainder;
+
+    for (const pkt of packets) {
+      const chk = P.verifyPacketChecksum(pkt);
+      if (!chk.ok) {
+        state.stats.err++;
+        continue;
+      }
+      state.stats.rx++;
+      if (state.stats.lastTxAt > 0) {
+        const dt = Date.now() - state.stats.lastTxAt;
+        if (dt >= 0 && dt < 2000) state.stats.rttMs = dt;
+      }
+
+      // Tự học devId từ gói hợp lệ đầu tiên (không khóa cứng 1 máy duy nhất)
+      const pktDevId = P.bytesToHex(pkt.slice(2, 8)).toUpperCase();
+      if (pktDevId.length === 12 && pktDevId !== state.activeDevId) {
+        state.activeDevId = pktDevId;
+        if ($('devIdInput')) $('devIdInput').value = pktDevId;
+        addLog('Learned devId: ' + pktDevId);
+      }
+
+      const cmd = pkt[1] & 0xFF;
+      if (cmd === 0xB1) {
+        const d = P.decodeB1Packet(pkt, { tempEncoding: cfg.tempEncoding, tempCal: cfg.tempCal });
+        if (d.ok) App.onB1Decoded(d, pkt);
+      } else if (cmd === 0xB9) {
+        window.KiriLed?.handleB9?.(pkt);
+      }
+    }
+  }
+
+  // ================= DISCONNECT & STATE SYNC =================
+
+  function cleanupOnDisconnect() {
+    stopForegroundPolling();
+    rxRemainder = new Uint8Array(0);
+    state.bleState = 'disconnected';
+    state.pwr = false;
+    state.volt = 0;
+    state.pwrW = 0;
+    state.temp = null;
+    state.prevTemp = null;
+    state.tempTrend = 0;
+    state.afkActive = false;
+    state.afkSnapshot = null;
+    state.led.showRunning = false;
+
+    App.resetSafetyStreaks();
+    App.resetChargerSession();
+    App.clearJsSoftStop();
+    window.KiriLed?.onBleDisconnected?.();
+
+    const tempWrap = $('valTempWrap');
+    if (tempWrap) tempWrap.classList.remove('hot', 'cold');
+
+    updateBleSheetControls();
+    App.renderDashboard();
+  }
+
+  function onNativeBleState(ev) {
+    const st = ev?.state || 'disconnected';
+    state.bleState = st;
+    if (ev?.address) state.addr = ev.address;
+    if (ev?.name) state.name = ev.name;
+
+    if (st === 'connected') {
+      state.demo = false;
+      const learned = P.extractDevIdFromName(state.name);
+      if (learned) state.activeDevId = learned;
+
+      cfg.lastAddr = state.addr;
+      cfg.lastName = state.name;
+      App.saveCfg();
+      App.syncSettingsInputsFromCfg();
+
+      App.closeSheet('bleSheet');
+      startForegroundPolling();
+      pollSoon('both');
+      showToast(tr('Đã kết nối ' + (state.name || state.addr), 'Connected to ' + (state.name || state.addr)));
+    } else if (st === 'reconnecting') {
+      stopForegroundPolling();
+      addLog(`Reconnecting (${ev.attempt || 1}/${ev.maxAttempts || 6})...`);
+    } else if (st === 'disconnected') {
+      cleanupOnDisconnect();
+    }
+
+    updateBleSheetControls();
+    App.renderDashboard();
+  }
+
+  // ================= BLE SCAN SHEET =================
+
+  function isLikelyCooler(name) {
+    const n = String(name || '').toUpperCase();
+    return n.startsWith('DS') || n.includes('KIRI') || n.includes('TH28') || n.includes('COOL') || n.includes('PIVA') || n.includes('B25');
+  }
+
+  function renderScanList() {
+    const list = $('scanList');
+    if (!list) return;
+    const showAll = Boolean($('chkScanAll')?.checked);
+
+    const items = Array.from(scanDevices.values())
+      .filter((d) => showAll || isLikelyCooler(d.name))
+      .sort((a, b) => {
+        const ac = isLikelyCooler(a.name) ? 1 : 0;
+        const bc = isLikelyCooler(b.name) ? 1 : 0;
+        if (ac !== bc) return bc - ac;
+        return (b.rssi || -100) - (a.rssi || -100);
+      });
+
+    if (!items.length) {
+      list.innerHTML = `<div class="scan-empty">${trKey('bleScanEmpty')}</div>`;
+      return;
+    }
+
+    list.innerHTML = '';
+    for (const dev of items) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'scan-item' + (isLikelyCooler(dev.name) ? ' cooler-match' : '');
+      btn.innerHTML = `
+        <div>
+          <div class="scan-name">${escapeHtml(dev.name || tr('Không tên', 'Unnamed'))}</div>
+          <div class="scan-addr">${escapeHtml(dev.address)}</div>
+        </div>
+        <span class="scan-rssi">${dev.rssi || '--'} dBm</span>
+      `;
+      btn.addEventListener('click', () => connectToDevice(dev.address, dev.name));
+      list.appendChild(btn);
+    }
+  }
+
+  function escapeHtml(s) {
+    return String(s || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function updateBleSheetControls() {
+    const isConn = state.bleState === 'connected';
+    $('btnDisconnectBle')?.classList.toggle('hidden', !isConn);
+    $('btnQuickReconn')?.classList.toggle('hidden', isConn || !cfg.lastAddr);
+    const st = $('scanStatus');
+    if (st) {
+      if (state.scanning) st.textContent = trKey('bleScanning');
+      else if (isConn) st.textContent = `${trKey('bleConnected')}: ${state.name || state.addr}`;
+      else st.textContent = trKey('bleTapScan');
+    }
+  }
+
+  async function startScan() {
+    const native = getNative();
+    if (!native) {
+      showToast(tr('Chức năng BLE chỉ chạy trên Android APK (hãy bật Demo trong Cài đặt nếu thử trên web)', 'BLE requires Android APK (enable Demo in Settings to preview on web)'), 3200);
+      return;
+    }
+    const ok = await ensurePermissions();
+    if (!ok) return;
+
+    scanDevices.clear();
+    renderScanList();
+    await syncConfigToNative();
+    try {
       await native.startScan();
-    } catch (e) {
-      state.scanning = false;
-      updateScanUi(e?.message || 'Scan error');
+    } catch (err) {
+      showToast(tr('Không thể quét BLE: ', 'Scan error: ') + (err?.message || err));
     }
-    return;
   }
 
-  if (!navigator.bluetooth) {
-    updateScanUi(tr('bleNoSupport', 'Trình duyệt không hỗ trợ Web Bluetooth'));
-    return;
-  }
-  try {
-    state.scanning = true;
-    updateScanUi('');
-    const filters = cfg.scanAll
-      ? undefined
-      : [{ namePrefix: 'DS' }, { namePrefix: 'TH28' }, { namePrefix: 'Kiri' }, { namePrefix: 'Piva' }];
-    const reqOpts = filters
-      ? { filters, optionalServices: [cfg.svc] }
-      : { acceptAllDevices: true, optionalServices: [cfg.svc] };
-    const dev = await navigator.bluetooth.requestDevice(reqOpts);
-    state.scanning = false;
-    updateScanUi('');
-    if (dev) await connectWebBluetooth(dev);
-  } catch (e) {
-    state.scanning = false;
-    if (e?.name !== 'NotFoundError') updateScanUi(e?.message || 'Web BLE error');
-    else updateScanUi('');
-  }
-}
-
-async function stopBleScan() {
-  scanToken++;
-  if (scanRenderTimer) { clearTimeout(scanRenderTimer); scanRenderTimer = null; }
-  const native = getNativePlugin();
-  if (native && state.scanning) {
-    try { await native.stopScan(); } catch (_) {}
-  }
-  state.scanning = false;
-  updateScanUi('');
-}
-
-function onScanDeviceFound(ev) {
-  const addr = String(ev.address || '').trim();
-  if (!addr) return;
-  const rawName = String(ev.name || '').trim();
-  const rssi = Number.isFinite(Number(ev.rssi)) ? Number(ev.rssi) : -99;
-
-  const isMatch = COOLER_NAME_RE.test(rawName);
-  if (!cfg.scanAll && !isMatch) return;
-
-  const prev = scanDevices.get(addr);
-  const keepName = (rawName && !/^BLE Device\s*\(/i.test(rawName))
-    ? rawName
-    : (prev?.name || '');
-
-  scanDevices.set(addr, {
-    address: addr,
-    name: keepName,
-    rssi,
-    isCooler: isMatch || !!prev?.isCooler,
-    seenAt: Date.now()
-  });
-
-  if (!scanRenderTimer) {
-    scanRenderTimer = setTimeout(() => {
-      scanRenderTimer = null;
-      renderScanListNow();
-    }, 180);
-  }
-}
-
-function updateScanUi(errMsg) {
-  const stEl = $('scanStatus');
-  if (stEl) {
-    if (errMsg) stEl.textContent = errMsg;
-    else if (state.scanning) stEl.textContent = tr('bleScanning', 'Đang quét thiết bị BLE...');
-    else stEl.textContent = scanDevices.size
-      ? tr('bleFoundCount', 'Tìm thấy thiết bị:') + ' ' + scanDevices.size
-      : tr('bleTapScan', 'Nhấn Quét lại để tìm sò lạnh');
-  }
-  const btn = $('btnRescan');
-  if (btn) btn.disabled = state.scanning;
-}
-
-function renderScanListNow() {
-  const list = $('scanList');
-  if (!list) return;
-  list.textContent = '';
-
-  const arr = Array.from(scanDevices.values()).sort((a, b) => {
-    if (a.isCooler !== b.isCooler) return a.isCooler ? -1 : 1;
-    return b.rssi - a.rssi;
-  });
-
-  if (!arr.length) {
-    const empty = document.createElement('div');
-    empty.className = 'scan-empty';
-    empty.textContent = state.scanning
-      ? tr('bleScanningHint', 'Đang tìm DS / Kiri TH28 gần đây...')
-      : tr('bleNoDevice', 'Chưa thấy thiết bị nào. Hãy bật sò hoặc bật "Hiện mọi thiết bị".');
-    list.appendChild(empty);
-    return;
+  async function stopScan() {
+    const native = getNative();
+    if (!native || !state.scanning) return;
+    try {
+      await native.stopScan();
+    } catch (_) {}
   }
 
-  const frag = document.createDocumentFragment();
-  for (const d of arr) {
-    const row = document.createElement('button');
-    row.type = 'button';
-    row.className = 'scan-item' + (d.isCooler ? ' cooler-match' : '');
+  async function connectToDevice(address, name) {
+    const native = getNative();
+    if (!native || !address) return;
+    const ok = await ensurePermissions();
+    if (!ok) return;
 
-    const left = document.createElement('div');
-    left.className = 'scan-info';
-    const title = document.createElement('div');
-    title.className = 'scan-name';
-    title.textContent = d.name || ('BLE (' + d.address.slice(-5) + ')');
-    const sub = document.createElement('div');
-    sub.className = 'scan-addr';
-    sub.textContent = d.address + (d.isCooler ? ' · Kiri/TH28' : '');
-    left.appendChild(title);
-    left.appendChild(sub);
+    if (state.demo) App.toggleDemo(false);
+    const learned = P.extractDevIdFromName(name);
+    if (learned) state.activeDevId = learned;
 
-    const right = document.createElement('span');
-    right.className = 'scan-rssi';
-    right.textContent = d.rssi + ' dBm';
+    await syncConfigToNative();
+    state.bleState = 'connecting';
+    state.addr = address;
+    state.name = name || 'Kiri TH28';
+    App.renderDashboard();
+    updateBleSheetControls();
 
-    row.appendChild(left);
-    row.appendChild(right);
-    row.addEventListener('click', () => {
-      if (typeof haptic === 'function') haptic();
-      connectBleDevice(d.address, d.name);
+    try {
+      await native.connect({ address, name: state.name });
+    } catch (err) {
+      showToast(tr('Kết nối thất bại: ', 'Connect failed: ') + (err?.message || err));
+      cleanupOnDisconnect();
+    }
+  }
+
+  function quickReconnectLast() {
+    if (!cfg.lastAddr) {
+      showToast(tr('Chưa có thiết bị đã lưu', 'No saved device'));
+      return;
+    }
+    connectToDevice(cfg.lastAddr, cfg.lastName || 'Kiri TH28');
+  }
+
+  async function disconnectBle() {
+    const native = getNative();
+    if (native) {
+      try {
+        await native.disconnect();
+      } catch (_) {}
+    }
+    cleanupOnDisconnect();
+    App.closeSheet('bleSheet');
+    showToast(tr('Đã ngắt kết nối BLE', 'BLE disconnected'));
+  }
+
+  function openBleSheet() {
+    updateBleSheetControls();
+    renderScanList();
+    App.openSheet('bleSheet');
+    if (state.bleState === 'disconnected' && getNative()) {
+      startScan();
+    }
+  }
+
+  // ================= BG PERMISSIONS & CRASH LOG =================
+
+  async function refreshBgPermissionsUi() {
+    const native = getNative();
+    const batBadges = [$('batteryOptBadge'), $('timerBatBadge')];
+    const alarmBadges = [$('exactAlarmBadge'), $('timerAlarmBadge')];
+
+    if (!native) {
+      batBadges.forEach(el => { if (el) { el.textContent = 'Web'; el.className = 'badge-warn'; } });
+      alarmBadges.forEach(el => { if (el) { el.textContent = 'Web'; el.className = 'badge-warn'; } });
+      return;
+    }
+
+    try {
+      const b = await native.isIgnoringBatteryOptimizations();
+      const ok = Boolean(b?.ignoring);
+      batBadges.forEach((el, idx) => {
+        if (!el) return;
+        el.textContent = idx === 0
+          ? (ok ? tr('Đã bật', 'OK') : tr('Chưa tắt', 'Restricted'))
+          : (ok ? tr('Pin: OK', 'Bat: OK') : tr('Pin: Hạn chế', 'Bat: Limit'));
+        el.className = ok ? 'badge-ok' : 'badge-warn';
+      });
+    } catch (_) {}
+
+    try {
+      const a = await native.canScheduleExactAlarms();
+      const ok = Boolean(a?.can);
+      alarmBadges.forEach((el, idx) => {
+        if (!el) return;
+        el.textContent = idx === 0
+          ? (ok ? tr('Đã cấp', 'OK') : tr('Chưa cấp', 'Missing'))
+          : (ok ? 'Alarm: OK' : tr('Alarm: Thiếu', 'Alarm: Off'));
+        el.className = ok ? 'badge-ok' : 'badge-warn';
+      });
+    } catch (_) {}
+  }
+
+  async function requestBatteryOpt() {
+    const native = getNative();
+    if (native?.requestBatteryOptimizationExemption) {
+      await native.requestBatteryOptimizationExemption();
+      setTimeout(refreshBgPermissionsUi, 1200);
+    }
+  }
+
+  async function openExactAlarmSettings() {
+    const native = getNative();
+    if (native?.openExactAlarmSettings) {
+      await native.openExactAlarmSettings();
+      setTimeout(refreshBgPermissionsUi, 1200);
+    }
+  }
+
+  async function clearNativeSafetyAlert() {
+    const native = getNative();
+    if (native?.clearSafetyAlert) {
+      try { await native.clearSafetyAlert(); } catch (_) {}
+    }
+  }
+
+  async function loadCrashLog() {
+    const box = $('crashLogBox');
+    const native = getNative();
+    if (!box) return;
+    if (!native?.getCrashLog) {
+      box.textContent = tr('(Chỉ khả dụng trên Android)', '(Android only)');
+      return;
+    }
+    try {
+      const res = await native.getCrashLog();
+      box.textContent = res?.log ? res.log : tr('(Trống — chưa có lỗi Java)', '(Empty)');
+    } catch (err) {
+      box.textContent = 'Err: ' + (err?.message || err);
+    }
+  }
+
+  async function clearCrashLog() {
+    const native = getNative();
+    if (native?.clearCrashLog) {
+      await native.clearCrashLog();
+    }
+    if ($('crashLogBox')) $('crashLogBox').textContent = tr('(Đã xóa)', '(Cleared)');
+    showToast(tr('Đã xóa Crash Log', 'Crash log cleared'));
+  }
+
+  // ================= INIT BRIDGE =================
+
+  async function initBleBridge() {
+    if (bridgeReady) return;
+    bridgeReady = true;
+
+    // Sheet buttons
+    $('btnCloseBleSheet')?.addEventListener('click', () => {
+      stopScan();
+      App.closeSheet('bleSheet');
     });
-    frag.appendChild(row);
-  }
-  list.appendChild(frag);
-}
-
-// ================= CONNECT / DISCONNECT =================
-
-async function connectBleDevice(address, name = '') {
-  if (bleConnecting || !address) return;
-  bleConnecting = true;
-  if (state.demo) stopDemoSilent();
-  await stopBleScan();
-
-  const native = getNativePlugin();
-  if (!native) {
-    bleConnecting = false;
-    return;
-  }
-
-  state.bleStatus = 'connecting';
-  state.devAddr = address;
-  if (name) state.devName = name;
-  if (typeof updConnUi === 'function') updConnUi();
-
-  try {
-    await syncNativeConfig();
-    await native.connect({ address, name });
-  } catch (e) {
-    bleConnecting = false;
-    state.bleStatus = 'disconnected';
-    if (typeof updConnUi === 'function') updConnUi();
-    if (typeof toast === 'function') toast(tr('bleConnectErr', 'Lỗi kết nối: ') + (e?.message || e));
-  }
-}
-
-async function quickReconnectLast() {
-  if (cfg.lastAddr && isNativeBle()) {
-    await connectBleDevice(cfg.lastAddr, cfg.lastName || '');
-  } else {
-    openBleSheet();
-  }
-}
-
-async function connectWebBluetooth(dev) {
-  bleConnecting = true;
-  state.bleStatus = 'connecting';
-  if (typeof updConnUi === 'function') updConnUi();
-  try {
-    wbDevice = dev;
-    dev.addEventListener('gattserverdisconnected', () => {
-      wbServer = null; wbWrtChar = null; wbNtfChar = null;
-      state.connected = false;
-      state.bleStatus = 'disconnected';
-      stopPollLoop();
-      cleanupOnDisconnect(false);
-      if (typeof updConnUi === 'function') updConnUi();
-      if (typeof renderFromTruth === 'function') renderFromTruth();
-    });
-    wbServer = await dev.gatt.connect();
-    const svc = await wbServer.getPrimaryService(cfg.svc);
-    wbWrtChar = await svc.getCharacteristic(cfg.wrt);
-    wbNtfChar = await svc.getCharacteristic(cfg.ntf);
-    await wbNtfChar.startNotifications();
-    wbNtfChar.addEventListener('characteristicvaluechanged', e => {
-      const chunk = toUint8Array(e.target.value);
-      if (chunk.length) feedWebRxChunk(chunk);
-    });
-    bleConnecting = false;
-    state.connected = true;
-    state.bleStatus = 'connected';
-    state.devName = dev.name || 'Web BLE Cooler';
-    state.devAddr = dev.id || 'web-ble';
-    closeBleSheet();
-    startPollLoop();
-    pollSoon('both');
-    if (typeof updConnUi === 'function') updConnUi();
-  } catch (e) {
-    bleConnecting = false;
-    state.connected = false;
-    state.bleStatus = 'disconnected';
-    if (typeof updConnUi === 'function') updConnUi();
-    if (typeof toast === 'function') toast('Web BLE err: ' + (e?.message || e));
-  }
-}
-
-function feedWebRxChunk(chunk) {
-  const merged = new Uint8Array(wbRxBuf.length + chunk.length);
-  merged.set(wbRxBuf, 0);
-  merged.set(chunk, wbRxBuf.length);
-  wbRxBuf = merged;
-
-  while (wbRxBuf.length >= 10) {
-    const start = wbRxBuf.indexOf(0x6A);
-    if (start === -1) { wbRxBuf = new Uint8Array(0); return; }
-    if (start > 0) wbRxBuf = wbRxBuf.slice(start);
-    if (wbRxBuf.length < 10) return;
-    const total = 10 + wbRxBuf[8];
-    if (total > 64) { wbRxBuf = wbRxBuf.slice(1); continue; }
-    if (wbRxBuf.length < total) return;
-    const pkt = wbRxBuf.slice(0, total);
-    wbRxBuf = wbRxBuf.slice(total);
-    onRawPacket(pkt);
-  }
-}
-
-async function disconnectBle() {
-  bleConnecting = false;
-  stopPollLoop();
-  const native = getNativePlugin();
-  if (native) {
-    try { await native.disconnect(); } catch (_) {}
-  }
-  if (wbDevice?.gatt?.connected) {
-    try { wbDevice.gatt.disconnect(); } catch (_) {}
-  }
-  wbServer = null; wbWrtChar = null; wbNtfChar = null;
-  state.connected = false;
-  state.reconnecting = false;
-  state.bleStatus = 'disconnected';
-  cleanupOnDisconnect(false);
-  if (typeof updConnUi === 'function') updConnUi();
-  if (typeof renderFromTruth === 'function') renderFromTruth();
-}
-
-function flushWebTxQueue(reason) {
-  while (wbTxQueue.length) {
-    const item = wbTxQueue.shift();
-    try { item.reject(new Error(reason)); } catch (_) {}
-  }
-  wbTxBusy = false;
-}
-
-function cleanupOnDisconnect(resetStats) {
-  flushWebTxQueue('disconnected');
-  wbRxBuf = new Uint8Array(0);
-  pendingPollExpect = false;
-
-  if (typeof stopHiddenProbe === 'function') stopHiddenProbe(false);
-  if (typeof stopLedShow === 'function') stopLedShow(false);
-  if (typeof cancelModeLedSeq === 'function') cancelModeLedSeq();
-  if (typeof disablePowerReactive === 'function') disablePowerReactive();
-  if (typeof cancelSoftStop === 'function') cancelSoftStop();
-
-  state.actual = {
-    hasB1: false,
-    pwr: false,
-    mode: 0x11,
-    temp: null,
-    tempRaw: null,
-    level: 0,
-    volt: 0,
-    pwrW: 0,
-    flag0: 0,
-    flag1: 0,
-    ts: 0
-  };
-  state.lastB1Raw = null;
-  state.lastB9Raw = null;
-  state.optimistic = null;
-
-  if (resetStats && typeof resetSessionStats === 'function') {
-    resetSessionStats();
-  }
-}
-
-// ================= TX COMMAND DISPATCH =================
-
-function enqueueCmd(cmd, extra = [], opts = {}) {
-  const pkt = buildPacket(cmd, extra);
-  return sendRawPacket(pkt, opts);
-}
-
-async function sendRawPacket(pkt, opts = {}) {
-  if (!pkt || !pkt.length) return;
-  const cmd = pkt[1] & 0xFF;
-
-  if (state.demo) {
-    handleDemoTx(pkt);
-    return;
-  }
-
-  if (!state.connected) {
-    throw new Error('BLE not connected');
-  }
-
-  if (cmd === 0xB1) {
-    lastPollTxAt = performance.now();
-    pendingPollExpect = true;
-  }
-
-  state.stats.txCount = (state.stats.txCount || 0) + 1;
-  if (!opts.quiet && typeof logMsg === 'function') {
-    logMsg('TX ' + bytesToHex(pkt, ' ').toUpperCase());
-  }
-
-  const native = getNativePlugin();
-  if (native) {
-    await native.sendPacket({
-      hex: bytesToHex(pkt),
-      tag: opts.tag || (opts.coalesce ? ('cmd_' + cmd) : ''),
-      coalesce: opts.coalesce !== false
-    });
-    return;
-  }
-
-  return new Promise((resolve, reject) => {
-    const tag = opts.tag || (opts.coalesce ? ('cmd_' + cmd) : '');
-    if (opts.coalesce && tag) {
-      for (let i = wbTxQueue.length - 1; i >= 0; i--) {
-        if (wbTxQueue[i].tag === tag) {
-          const old = wbTxQueue.splice(i, 1)[0];
-          try { old.resolve(); } catch (_) {}
-        }
+    $('bleSheet')?.addEventListener('click', (e) => {
+      if (e.target.id === 'bleSheet') {
+        stopScan();
+        App.closeSheet('bleSheet');
       }
+    });
+    $('btnRescan')?.addEventListener('click', startScan);
+    $('btnQuickReconn')?.addEventListener('click', quickReconnectLast);
+    $('btnDisconnectBle')?.addEventListener('click', disconnectBle);
+    $('chkScanAll')?.addEventListener('change', renderScanList);
+
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden && state.bleState === 'connected') {
+        pollSoon('both');
+      }
+      if (!document.hidden) {
+        refreshBgPermissionsUi();
+      }
+    });
+
+    const native = getNative();
+    if (!native) {
+      updateBleSheetControls();
+      return;
     }
-    const item = { pkt, tag, resolve, reject };
-    if (opts.priority) wbTxQueue.unshift(item);
-    else wbTxQueue.push(item);
-    pumpWebTxQueue();
-  });
-}
 
-async function pumpWebTxQueue() {
-  if (wbTxBusy || !wbTxQueue.length || !wbWrtChar) return;
-  wbTxBusy = true;
-  const item = wbTxQueue.shift();
-  try {
-    const writePromise = (cfg.txWriteMode === 'writeWithResponse' && wbWrtChar.properties.write)
-      ? wbWrtChar.writeValueWithResponse(item.pkt)
-      : (wbWrtChar.writeValueWithoutResponse
-          ? wbWrtChar.writeValueWithoutResponse(item.pkt)
-          : wbWrtChar.writeValue(item.pkt));
-    await Promise.race([
-      writePromise,
-      new Promise((_, rej) => setTimeout(() => rej(new Error('TX timeout')), TX_TIMEOUT_WEB_MS))
-    ]);
-    item.resolve();
-  } catch (e) {
-    item.reject(e);
-  } finally {
-    wbTxBusy = false;
-    if (wbTxQueue.length) setTimeout(pumpWebTxQueue, 20);
-  }
-}
+    await syncConfigToNative();
 
-// ================= RX PACKET DECODER =================
+    native.addListener('bleState', onNativeBleState);
+    native.addListener('scanState', (ev) => {
+      state.scanning = Boolean(ev?.scanning);
+      if (ev?.error) showToast(ev.error, 3000);
+      updateBleSheetControls();
+    });
+    native.addListener('scanResult', (ev) => {
+      if (!ev?.address) return;
+      scanDevices.set(ev.address, {
+        address: ev.address,
+        name: ev.name || '',
+        rssi: ev.rssi || -99
+      });
+      renderScanList();
+    });
+    native.addListener('rxPacket', (ev) => {
+      if (ev?.hex) handleRxHex(ev.hex);
+    });
+    native.addListener('showState', (ev) => {
+      window.KiriLed?.onNativeShowState?.(ev);
+    });
+    native.addListener('timerEvent', (ev) => {
+      if (ev?.type === 'fired') {
+        state.timer.nativeHandling = Boolean(ev.nativeHandled);
+        state.timer.endAtMs = 0;
+        App.clearJsSoftStop();
+        App.renderTimerUi();
+      } else if (ev?.type === 'confirmed') {
+        state.timer.nativeHandling = false;
+        state.timer.endAtMs = 0;
+        App.renderTimerUi();
+        showToast(tr('Hẹn giờ ngủ: Đã tắt sò & xác nhận OK', 'Sleep timer confirmed power OFF'), 3500);
+      }
+    });
+    native.addListener('safetyEvent', (ev) => {
+      if (ev?.msg) {
+        App.showSafetyBanner(ev.msg, ev.autoShutoff ? 'danger' : 'warn');
+        showToast(ev.msg, 3500);
+        addLog('NATIVE SAFETY: ' + ev.msg);
+      }
+    });
+    native.addListener('nativeLog', (ev) => {
+      if (ev?.msg) addLog('[Native] ' + ev.msg);
+    });
 
-function onRawPacket(pkt) {
-  state.stats.rxCount = (state.stats.rxCount || 0) + 1;
-  const chk = verifyPacketChecksum(pkt);
-  if (!chk.ok) {
-    if (chk.reason === 'cs') state.stats.badCs = (state.stats.badCs || 0) + 1;
-    else if (chk.reason === 'len') state.stats.badLen = (state.stats.badLen || 0) + 1;
-    else state.stats.badOther = (state.stats.badOther || 0) + 1;
-    if (typeof updDevStatsUi === 'function') updDevStatsUi();
-    return;
-  }
+    // Phục hồi đầy đủ trạng thái khi mở lại app
+    try {
+      const snap = await native.getState();
+      if (snap) {
+        state.bleState = snap.state || 'disconnected';
+        state.addr = snap.address || state.addr;
+        state.name = snap.name || state.name;
+        state.scanning = Boolean(snap.scanning);
+        state.led.showRunning = Boolean(snap.showRunning);
+        if (snap.showId) state.led.activeShowId = snap.showId;
+        state.led.showStepIdx = Number(snap.showStepIdx || 0);
 
-  const cmd = pkt[1] & 0xFF;
-  if (cmd === 0xB1) {
-    handleB1(pkt);
-  } else if (cmd === 0xB9) {
-    handleB9(pkt);
-  } else if (typeof logMsg === 'function') {
-    logMsg('RX ' + bytesToHex(pkt, ' ').toUpperCase());
-  }
-}
-
-function handleB1(pkt) {
-  if (pkt.length !== 22) {
-    state.stats.badLen = (state.stats.badLen || 0) + 1;
-    if (typeof updDevStatsUi === 'function') updDevStatsUi();
-    return;
-  }
-
-  if (pendingPollExpect) {
-    pendingPollExpect = false;
-    const rtt = Math.max(1, Math.round(performance.now() - lastPollTxAt));
-    state.stats.lastRttMs = rtt;
-    state.stats.rttAvgMs = state.stats.rttAvgMs
-      ? Math.round(state.stats.rttAvgMs * 0.8 + rtt * 0.2)
-      : rtt;
-  }
-
-  state.prevB1Raw = state.lastB1Raw;
-  state.lastB1Raw = Array.from(pkt);
-
-  const flag0 = pkt[13] & 0xFF;
-  const pwr = (pkt[14] & 0xFF) === 1;
-  const mode = pkt[15] & 0xFF;
-  const tempRaw = pkt[16] & 0xFF;
-  const temp = decodeTempC(tempRaw);
-  const level = pkt[17] & 0xFF;
-  const volt = +((pkt[18] & 0xFF) / 10).toFixed(1);
-  const flag1 = pkt[19] & 0xFF;
-  const pwrW = pkt[20] & 0xFF;
-  const now = Date.now();
-
-  state.actual = {
-    hasB1: true,
-    pwr,
-    mode,
-    temp,
-    tempRaw,
-    level,
-    volt,
-    pwrW,
-    flag0,
-    flag1,
-    ts: now
-  };
-
-  if (!Array.isArray(state.csvRows)) state.csvRows = [];
-  state.csvRows.push([
-    new Date(now).toISOString(),
-    pwr ? 1 : 0,
-    '0x' + mode.toString(16).toUpperCase(),
-    temp,
-    level,
-    volt,
-    pwrW,
-    flag0,
-    flag1
-  ]);
-  if (state.csvRows.length > MAX_CSV_ROWS) {
-    state.csvRows.splice(0, state.csvRows.length - MAX_CSV_ROWS);
-  }
-
-  if (typeof updateSessionMetrics === 'function') updateSessionMetrics(state.actual);
-  if (typeof onChargerSample === 'function') onChargerSample(volt, pwrW, pwr);
-  if (typeof onSafetyTick === 'function') onSafetyTick(state.actual);
-  if (typeof onLedPowerWatts === 'function') onLedPowerWatts(pwrW);
-  if (typeof renderFromTruth === 'function') renderFromTruth();
-  if (typeof renderB1Table === 'function') renderB1Table();
-}
-
-function handleB9(pkt) {
-  if (pkt.length < 17) {
-    state.stats.badLen = (state.stats.badLen || 0) + 1;
-    return;
-  }
-  state.lastB9Raw = Array.from(pkt);
-
-  const now = Date.now();
-  if (state.ledUi?.dragging || (now - (state.ledUi?.lastInteract || 0) < 2200)) return;
-  if (typeof isLedShowActive === 'function' && isLedShowActive()) return;
-
-  const b0 = clamp(pkt[13] & 0xFF, 0, 100);
-  const ledId = clamp(pkt[14] & 0xFF, 0, 7);
-  const b2 = clamp(pkt[15] & 0xFF, 0, 100);
-
-  state.ledUi.id = ledId;
-  if ($('b0Slider')) $('b0Slider').value = b0;
-  if ($('b2Slider')) $('b2Slider').value = b2;
-  if (pkt.length >= 20 && (ledId === 3 || ledId === 5 || ledId === 6)) {
-    const rawRgb = [pkt[16] & 0xFF, pkt[17] & 0xFF, pkt[18] & 0xFF];
-    state.ledUi.rgb = typeof unOrdCol === 'function' ? unOrdCol(rawRgb, cfg.ord) : rawRgb;
-  }
-  if (typeof updColorUi === 'function') updColorUi();
-  if (typeof updLedUi === 'function') updLedUi();
-}
-
-// ================= POLLING LOOP =================
-
-function startPollLoop() {
-  stopPollLoop();
-  const interval = clamp(Number(cfg?.pollMs) || 1200, 600, 5000);
-  pollTimer = setInterval(() => {
-    if (!state.connected && !state.demo) return;
-    if (document.hidden) return;
-    if (typeof isLedShowActive === 'function' && isLedShowActive() && state.actual.hasB1) {
-      if (Date.now() - state.actual.ts < 2000) return;
-    }
-    enqueueCmd(0xB1, [], { quiet: true, coalesce: true, tag: 'pollB1' }).catch(() => {});
-  }, interval);
-}
-
-function stopPollLoop() {
-  if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
-  if (pollSoonTimer) { clearTimeout(pollSoonTimer); pollSoonTimer = null; }
-}
-
-function pollSoon(kind = 'B1') {
-  if (!state.connected && !state.demo) return;
-  if (pollSoonTimer) clearTimeout(pollSoonTimer);
-  pollSoonTimer = setTimeout(() => {
-    pollSoonTimer = null;
-    if (!state.connected && !state.demo) return;
-    if (kind === 'B9') {
-      enqueueCmd(0xB9, [], { quiet: true, coalesce: true, tag: 'pollB9' }).catch(() => {});
-    } else if (kind === 'both') {
-      enqueueCmd(0xB1, [], { quiet: true, coalesce: true, tag: 'pollB1' }).catch(() => {});
-      setTimeout(() => {
-        if (state.connected || state.demo) {
-          enqueueCmd(0xB9, [], { quiet: true, coalesce: true, tag: 'pollB9' }).catch(() => {});
+        if (snap.lastSafetyAlert?.msg) {
+          App.showSafetyBanner(snap.lastSafetyAlert.msg, snap.lastSafetyAlert.autoShutoff ? 'danger' : 'warn');
         }
-      }, 220);
-    } else {
-      enqueueCmd(0xB1, [], { quiet: true, coalesce: true, tag: 'pollB1' }).catch(() => {});
+
+        if (state.bleState === 'connected') {
+          startForegroundPolling();
+          pollSoon('both');
+        }
+        updateBleSheetControls();
+        App.renderDashboard();
+        window.KiriLed?.renderLedUi?.();
+      }
+    } catch (err) {
+      addLog('getState err: ' + (err?.message || err));
     }
-  }, 180);
-}
 
-// ================= DEMO SIMULATOR =================
+    try {
+      const tm = await native.getTimerStatus();
+      if (tm?.endAtMs > Date.now()) {
+        state.timer.endAtMs = tm.endAtMs;
+        App.ensureTimerTick();
+        App.renderTimerUi();
+      }
+      const fired = await native.consumeTimerFired();
+      if (fired?.confirmed) {
+        showToast(tr('Hẹn giờ ngủ trước đó đã tắt sò thành công', 'Previous sleep timer turned cooler OFF'), 3200);
+      }
+    } catch (_) {}
 
-const demoSim = {
-  pwr: true,
-  mode: 0x14,
-  level: 72,
-  tempC: 22.0,
-  baseVolt: 12.0,
-  ledB0: 100,
-  ledId: 6,
-  ledB2: 74,
-  ledRgb: [0, 210, 255]
-};
-
-function stopDemoSilent() {
-  if (demoTimer) { clearInterval(demoTimer); demoTimer = null; }
-  state.demo = false;
-}
-
-window.toggleDemo = async function () {
-  if (state.demo) {
-    stopDemoSilent();
-    stopPollLoop();
-    cleanupOnDisconnect(true);
-    if (typeof updConnUi === 'function') updConnUi();
-    if (typeof renderFromTruth === 'function') renderFromTruth();
-    if (typeof toast === 'function') toast(tr('demoOff', 'Đã tắt chế độ Demo'));
-    return;
+    refreshBgPermissionsUi();
   }
 
-  if (state.connected || bleConnecting) {
-    await disconnectBle();
-  }
-
-  state.demo = true;
-  state.devName = 'Kiri TH28 (Demo)';
-  state.devAddr = 'DS0A0300002796';
-  demoSim.pwr = true;
-  demoSim.mode = 0x14;
-  demoSim.level = 72;
-  demoSim.tempC = 21.0;
-  demoSim.baseVolt = 12.0;
-
-  closeBleSheet();
-  if (typeof updConnUi === 'function') updConnUi();
-  if (typeof toast === 'function') toast(tr('demoOn', 'Đã bật chế độ Demo mô phỏng'));
-
-  emitDemoB1();
-  emitDemoB9();
-  demoTimer = setInterval(stepDemoPhysics, 1000);
-};
-
-function stepDemoPhysics() {
-  if (!state.demo) return;
-  let targetW = 0;
-  if (demoSim.pwr) {
-    if (demoSim.mode === 0x11) targetW = 11;
-    else if (demoSim.mode === 0x12) targetW = 19;
-    else if (demoSim.mode === 0x13) targetW = 35;
-    else if (demoSim.mode === 0x14) {
-      targetW = Math.round(18 + 11 * Math.sin(Date.now() / 7000));
-    } else {
-      targetW = Math.round((demoSim.level / 100) * 34);
-    }
-  }
-  const targetTemp = demoSim.pwr ? (26 - targetW * 0.85) : 29;
-  demoSim.tempC += (targetTemp - demoSim.tempC) * 0.22;
-  emitDemoB1(targetW);
-}
-
-function emitDemoB1(forcedW) {
-  let w = forcedW;
-  if (w === undefined) {
-    w = demoSim.pwr
-      ? (demoSim.mode === 0x13 ? 35 : demoSim.mode === 0x12 ? 19 : demoSim.mode === 0x11 ? 11 : Math.round((demoSim.level / 100) * 34))
-      : 0;
-  }
-  const sag = demoSim.pwr ? +(w * 0.015).toFixed(2) : 0;
-  const voltRaw = clamp(Math.round((demoSim.baseVolt - sag) * 10), 40, 210);
-  const rawTemp = cfg?.tempEncoding === 'int8'
-    ? (Math.round(demoSim.tempC) & 0xFF)
-    : clamp(Math.round(demoSim.tempC + 40), 0, 255);
-  const pkt = buildPacket(0xB1, [
-    0x00,
-    demoSim.pwr ? 1 : 0,
-    demoSim.mode,
-    rawTemp,
-    demoSim.level,
-    voltRaw,
-    0x00,
-    clamp(w, 0, 45)
-  ]);
-  onRawPacket(pkt);
-}
-
-function emitDemoB9() {
-  const ordered = typeof ordCol === 'function' ? ordCol(demoSim.ledRgb, cfg.ord) : demoSim.ledRgb;
-  const pkt = buildPacket(0xB9, [demoSim.ledB0, demoSim.ledId, demoSim.ledB2, ordered[0], ordered[1], ordered[2]]);
-  onRawPacket(pkt);
-}
-
-function handleDemoTx(pkt) {
-  const cmd = pkt[1] & 0xFF;
-  if (cmd === 0xB4 && pkt.length >= 15) {
-    demoSim.pwr = pkt[13] === 1;
-    emitDemoB1();
-  } else if (cmd === 0xB5 && pkt.length >= 15) {
-    demoSim.mode = pkt[13];
-    demoSim.pwr = true;
-    emitDemoB1();
-  } else if (cmd === 0xB6 && pkt.length >= 15) {
-    demoSim.mode = 0x15;
-    demoSim.level = clamp(pkt[13], 0, 100);
-    demoSim.pwr = demoSim.level > 0;
-    emitDemoB1();
-  } else if (cmd === 0xB7 && pkt.length >= 17) {
-    demoSim.ledB0 = pkt[13];
-    demoSim.ledId = pkt[14];
-    demoSim.ledB2 = pkt[15];
-    if (pkt.length >= 20 && (demoSim.ledId === 3 || demoSim.ledId === 5 || demoSim.ledId === 6)) {
-      const raw = [pkt[16], pkt[17], pkt[18]];
-      demoSim.ledRgb = typeof unOrdCol === 'function' ? unOrdCol(raw, cfg.ord) : raw;
-    }
-  } else if (cmd === 0xB1) {
-    emitDemoB1();
-  } else if (cmd === 0xB9) {
-    emitDemoB9();
-  }
-}
-
-window.openBleSheet = openBleSheet;
-window.closeBleSheet = closeBleSheet;
-window.startBleScan = startBleScan;
-window.stopBleScan = stopBleScan;
-window.disconnectBle = disconnectBle;
-window.quickReconnectLast = quickReconnectLast;
+  window.KiriBle = {
+    getNative,
+    initBleBridge,
+    syncConfigToNative,
+    openBleSheet,
+    startScan,
+    stopScan,
+    connectToDevice,
+    quickReconnectLast,
+    disconnectBle,
+    cleanupOnDisconnect,
+    sendPacket,
+    sendCustomHex,
+    pollSoon,
+    refreshBgPermissionsUi,
+    requestBatteryOpt,
+    openExactAlarmSettings,
+    clearNativeSafetyAlert,
+    loadCrashLog,
+    clearCrashLog
+  };
+})();
