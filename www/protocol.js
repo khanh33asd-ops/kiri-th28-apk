@@ -1,6 +1,6 @@
 /* =====================================================================
-   KIRI TH28 PRO MAX — protocol.js (v2.1.0)
-   Shared Protocol, LED Show Compiler, PD Classifier & Version Utilities
+   KIRI TH28 PRO MAX — protocol.js (v2.2.0)
+   Shared Protocol, Smooth HSV LED Show Compiler, PD & Version Utilities
    Works in Capacitor WebView (<script>) AND Node.js (tests/protocol.test.mjs)
    ===================================================================== */
 
@@ -30,158 +30,84 @@
     { id: 7, vi: 'Bảy màu luân phiên', en: '7-Color Cycle', hasRgb: false, hasSpeed: true }
   ];
 
-  // 10 Show phối màu T28 (tổng thời lượng chuẩn hóa, t28_dual_clash = 7.5s)
+  // Đúng 5 Show phối màu chọn lọc, nội suy HSV mượt (t28_dual_clash = 7.5s)
   const HYBRID_SHOWS = [
     {
-      id: 't28_cyber_pulse',
-      vi: 'Cyber Neon Pulse',
-      en: 'Cyber Neon Pulse',
-      descVi: 'Xanh neon & tím điện tử nhịp nhàng · 6,0s',
-      descEn: 'Neon green & cyber violet pulse · 6.0s',
-      accent: '#18D964',
+      id: 't28_aurora_wave',
+      vi: 'Cực Quang Aurora',
+      en: 'Northern Aurora',
+      descVi: 'Dải lục ngọc – lam băng – tím êm · 8,0s',
+      descEn: 'Silky emerald, cyan & violet aurora · 8.0s',
+      accent: '#00E5A0',
       steps: [
-        { led: 3, b0: 100, b2: 65, rgb: [24, 217, 100], ms: 1500, fade: 2 },
-        { led: 3, b0: 95, b2: 65, rgb: [0, 230, 210], ms: 1500, fade: 2 },
-        { led: 3, b0: 100, b2: 65, rgb: [138, 43, 226], ms: 1500, fade: 2 },
-        { led: 3, b0: 95, b2: 65, rgb: [0, 200, 140], ms: 1500, fade: 2 }
+        { led: 3, b0: 95, b2: 60, rgb: [16, 235, 130], ms: 2000, fade: 1 },
+        { led: 3, b0: 95, b2: 60, rgb: [0, 200, 255], ms: 2000, fade: 1 },
+        { led: 3, b0: 90, b2: 60, rgb: [110, 80, 255], ms: 2000, fade: 1 },
+        { led: 3, b0: 95, b2: 60, rgb: [40, 240, 180], ms: 2000, fade: 1 }
       ],
-      handoff: { led: 6, b0: 90, b2: 65, rgb: [24, 217, 100] }
+      handoff: { led: 6, b0: 90, b2: 60, rgb: [16, 235, 130] }
     },
     {
       id: 't28_dual_clash',
       vi: 'Dual Clash Đỏ–Xanh',
       en: 'Dual Clash Red-Cyan',
-      descVi: 'Đối lập Đỏ lửa & Xanh băng · 7,5s',
-      descEn: 'Fiery red vs ice cyan clash · 7.5s',
+      descVi: 'Chuyển mượt Đỏ lửa – Xanh băng · 7,5s',
+      descEn: 'Smooth fiery red & ice cyan flow · 7.5s',
       accent: '#FF3B30',
       steps: [
-        { led: 3, b0: 100, b2: 80, rgb: [255, 40, 40], ms: 1250, fade: 1 },
-        { led: 3, b0: 100, b2: 80, rgb: [0, 225, 255], ms: 1250, fade: 1 },
-        { led: 3, b0: 100, b2: 80, rgb: [255, 95, 0], ms: 1250, fade: 1 },
-        { led: 3, b0: 100, b2: 80, rgb: [0, 165, 255], ms: 1250, fade: 1 },
-        { led: 3, b0: 100, b2: 80, rgb: [255, 20, 90], ms: 1250, fade: 1 },
-        { led: 3, b0: 100, b2: 80, rgb: [20, 240, 180], ms: 1250, fade: 1 }
+        { led: 3, b0: 100, b2: 75, rgb: [255, 40, 40], ms: 1250, fade: 1 },
+        { led: 3, b0: 100, b2: 75, rgb: [255, 95, 0], ms: 1250, fade: 1 },
+        { led: 3, b0: 100, b2: 75, rgb: [255, 25, 110], ms: 1250, fade: 1 },
+        { led: 3, b0: 100, b2: 75, rgb: [0, 160, 255], ms: 1250, fade: 1 },
+        { led: 3, b0: 100, b2: 75, rgb: [0, 240, 255], ms: 1250, fade: 1 },
+        { led: 3, b0: 100, b2: 75, rgb: [24, 245, 176], ms: 1250, fade: 1 }
       ],
       handoff: { led: 5, b0: 90, b2: 70, rgb: [0, 225, 255] }
-    },
-    {
-      id: 't28_aurora_wave',
-      vi: 'Cực Quang Aurora',
-      en: 'Northern Aurora',
-      descVi: 'Dải cực quang lục – lam – tím · 9,0s',
-      descEn: 'Emerald, cyan & violet aurora · 9.0s',
-      accent: '#00E5A0',
-      steps: [
-        { led: 3, b0: 90, b2: 50, rgb: [16, 235, 130], ms: 2250, fade: 3 },
-        { led: 3, b0: 90, b2: 50, rgb: [0, 195, 220], ms: 2250, fade: 3 },
-        { led: 3, b0: 85, b2: 50, rgb: [120, 70, 255], ms: 2250, fade: 3 },
-        { led: 3, b0: 90, b2: 50, rgb: [40, 240, 170], ms: 2250, fade: 3 }
-      ],
-      handoff: { led: 6, b0: 85, b2: 55, rgb: [16, 235, 130] }
-    },
-    {
-      id: 't28_ice_frost',
-      vi: 'Băng Giá Arctic',
-      en: 'Arctic Frost',
-      descVi: 'Trắng băng & xanh lạnh sâu · 7,2s',
-      descEn: 'Glacier white & deep frost blue · 7.2s',
-      accent: '#4CE0FF',
-      steps: [
-        { led: 3, b0: 95, b2: 55, rgb: [215, 248, 255], ms: 1800, fade: 2 },
-        { led: 3, b0: 90, b2: 55, rgb: [60, 215, 255], ms: 1800, fade: 2 },
-        { led: 3, b0: 85, b2: 55, rgb: [20, 130, 255], ms: 1800, fade: 2 },
-        { led: 3, b0: 90, b2: 55, rgb: [120, 235, 255], ms: 1800, fade: 2 }
-      ],
-      handoff: { led: 5, b0: 85, b2: 55, rgb: [60, 215, 255] }
-    },
-    {
-      id: 't28_plasma_storm',
-      vi: 'Bão Plasma',
-      en: 'Plasma Storm',
-      descVi: 'Hồng magenta – tím – xanh điện · 6,4s',
-      descEn: 'Magenta, electric violet & cyan · 6.4s',
-      accent: '#E040FB',
-      steps: [
-        { led: 3, b0: 100, b2: 75, rgb: [255, 30, 170], ms: 1600, fade: 2 },
-        { led: 3, b0: 100, b2: 75, rgb: [145, 45, 255], ms: 1600, fade: 2 },
-        { led: 3, b0: 100, b2: 75, rgb: [0, 210, 255], ms: 1600, fade: 2 },
-        { led: 3, b0: 100, b2: 75, rgb: [255, 70, 210], ms: 1600, fade: 2 }
-      ],
-      handoff: { led: 1, b0: 95, b2: 75, rgb: [255, 30, 170] }
     },
     {
       id: 't28_sunset_drift',
       vi: 'Hoàng Hôn Sunset',
       en: 'Sunset Drift',
-      descVi: 'Cam cháy – vàng hổ phách – hồng · 8,4s',
-      descEn: 'Warm amber, coral & sunset rose · 8.4s',
+      descVi: 'Cam cháy – vàng hổ phách – hồng tím · 8,0s',
+      descEn: 'Warm coral, amber & sunset magenta · 8.0s',
       accent: '#FF8A00',
       steps: [
-        { led: 3, b0: 95, b2: 50, rgb: [255, 110, 20], ms: 2100, fade: 3 },
-        { led: 3, b0: 95, b2: 50, rgb: [255, 185, 30], ms: 2100, fade: 3 },
-        { led: 3, b0: 90, b2: 50, rgb: [255, 60, 100], ms: 2100, fade: 3 },
-        { led: 3, b0: 90, b2: 50, rgb: [210, 50, 150], ms: 2100, fade: 3 }
+        { led: 3, b0: 95, b2: 55, rgb: [255, 85, 34], ms: 2000, fade: 1 },
+        { led: 3, b0: 100, b2: 55, rgb: [255, 180, 30], ms: 2000, fade: 1 },
+        { led: 3, b0: 95, b2: 55, rgb: [255, 56, 120], ms: 2000, fade: 1 },
+        { led: 3, b0: 90, b2: 55, rgb: [184, 40, 230], ms: 2000, fade: 1 }
       ],
-      handoff: { led: 6, b0: 90, b2: 50, rgb: [255, 110, 20] }
+      handoff: { led: 6, b0: 90, b2: 55, rgb: [255, 110, 20] }
     },
     {
-      id: 't28_matrix_neon',
-      vi: 'Matrix Xanh Neon',
-      en: 'Matrix Neon',
-      descVi: 'Xanh lá neon đặc trưng Piva/Kiri · 6,0s',
-      descEn: 'Signature neon green matrix wave · 6.0s',
+      id: 't28_cyber_pulse',
+      vi: 'Cyber Neon Pulse',
+      en: 'Cyber Neon Pulse',
+      descVi: 'Xanh neon & tím điện tử nhịp thở · 6,0s',
+      descEn: 'Neon green & cyber violet breath · 6.0s',
       accent: '#18D964',
       steps: [
-        { led: 3, b0: 100, b2: 70, rgb: [24, 235, 95], ms: 1500, fade: 2 },
-        { led: 3, b0: 65, b2: 70, rgb: [10, 160, 60], ms: 1500, fade: 2 },
-        { led: 3, b0: 100, b2: 70, rgb: [110, 255, 80], ms: 1500, fade: 2 },
-        { led: 3, b0: 85, b2: 70, rgb: [0, 215, 130], ms: 1500, fade: 2 }
+        { led: 3, b0: 100, b2: 70, rgb: [24, 255, 100], ms: 1500, fade: 1 },
+        { led: 3, b0: 78, b2: 70, rgb: [0, 240, 210], ms: 1500, fade: 1 },
+        { led: 3, b0: 100, b2: 70, rgb: [155, 45, 255], ms: 1500, fade: 1 },
+        { led: 3, b0: 78, b2: 70, rgb: [0, 210, 140], ms: 1500, fade: 1 }
       ],
-      handoff: { led: 5, b0: 90, b2: 65, rgb: [24, 235, 95] }
+      handoff: { led: 6, b0: 90, b2: 65, rgb: [24, 217, 100] }
     },
     {
-      id: 't28_rgb_cinema',
-      vi: 'Điện Ảnh RGB',
-      en: 'RGB Cinema',
-      descVi: 'Kết hợp cầu vồng phần cứng & màu mượt · 9,6s',
-      descEn: 'Hardware rainbow blended with smooth hues · 9.6s',
-      accent: '#34D399',
+      id: 't28_ice_frost',
+      vi: 'Băng Giá Arctic',
+      en: 'Arctic Frost',
+      descVi: 'Trắng băng – xanh tuyết – xanh sâu · 7,2s',
+      descEn: 'Glacier white & deep frost blue · 7.2s',
+      accent: '#4CE0FF',
       steps: [
-        { led: 1, b0: 95, b2: 65, rgb: [24, 217, 100], ms: 3200, fade: 0 },
-        { led: 4, b0: 95, b2: 60, rgb: [0, 210, 255], ms: 3200, fade: 0 },
-        { led: 7, b0: 95, b2: 60, rgb: [255, 120, 40], ms: 3200, fade: 0 }
+        { led: 3, b0: 95, b2: 55, rgb: [215, 248, 255], ms: 1800, fade: 1 },
+        { led: 3, b0: 95, b2: 55, rgb: [60, 215, 255], ms: 1800, fade: 1 },
+        { led: 3, b0: 90, b2: 55, rgb: [20, 124, 255], ms: 1800, fade: 1 },
+        { led: 3, b0: 95, b2: 55, rgb: [108, 238, 255], ms: 1800, fade: 1 }
       ],
-      handoff: { led: 1, b0: 90, b2: 65, rgb: [24, 217, 100] }
-    },
-    {
-      id: 't28_ember_glow',
-      vi: 'Than Hồng Ember',
-      en: 'Ember Glow',
-      descVi: 'Đỏ thẫm & vàng cam ấm áp · 8,0s',
-      descEn: 'Deep crimson & warm ember gold · 8.0s',
-      accent: '#F97316',
-      steps: [
-        { led: 3, b0: 95, b2: 45, rgb: [255, 45, 15], ms: 2000, fade: 2 },
-        { led: 3, b0: 70, b2: 45, rgb: [180, 25, 10], ms: 2000, fade: 2 },
-        { led: 3, b0: 95, b2: 45, rgb: [255, 135, 15], ms: 2000, fade: 2 },
-        { led: 3, b0: 80, b2: 45, rgb: [220, 65, 10], ms: 2000, fade: 2 }
-      ],
-      handoff: { led: 5, b0: 85, b2: 45, rgb: [255, 75, 15] }
-    },
-    {
-      id: 't28_zen_breath',
-      vi: 'Thư Giãn Zen',
-      en: 'Zen Breath',
-      descVi: 'Ánh sáng dịu êm cho ban đêm · 10,0s',
-      descEn: 'Calm low-glare night ambient · 10.0s',
-      accent: '#10B981',
-      steps: [
-        { led: 3, b0: 45, b2: 35, rgb: [20, 185, 130], ms: 2500, fade: 3 },
-        { led: 3, b0: 35, b2: 35, rgb: [45, 150, 200], ms: 2500, fade: 3 },
-        { led: 3, b0: 45, b2: 35, rgb: [80, 195, 165], ms: 2500, fade: 3 },
-        { led: 3, b0: 35, b2: 35, rgb: [30, 165, 145], ms: 2500, fade: 3 }
-      ],
-      handoff: { led: 5, b0: 40, b2: 35, rgb: [20, 185, 130] }
+      handoff: { led: 5, b0: 85, b2: 55, rgb: [60, 215, 255] }
     }
   ];
 
@@ -302,6 +228,26 @@
     if (h < 0) h += 360;
     const s = max === 0 ? 0 : d / max;
     return [h, s, max];
+  }
+
+  function interpColorSmooth(rgbA, rgbB, ratio) {
+    const [h1, s1, v1] = rgbToHsv(rgbA[0], rgbA[1], rgbA[2]);
+    const [h2, s2, v2] = rgbToHsv(rgbB[0], rgbB[1], rgbB[2]);
+    // Màu gần trắng/xám thì nội suy RGB để không bị nhảy sắc độ
+    if (s1 < 0.18 || s2 < 0.18) {
+      return [
+        Math.round(rgbA[0] + (rgbB[0] - rgbA[0]) * ratio),
+        Math.round(rgbA[1] + (rgbB[1] - rgbA[1]) * ratio),
+        Math.round(rgbA[2] + (rgbB[2] - rgbA[2]) * ratio)
+      ];
+    }
+    let dh = h2 - h1;
+    if (dh > 180) dh -= 360;
+    else if (dh < -180) dh += 360;
+    const h = (h1 + dh * ratio + 360) % 360;
+    const s = s1 + (s2 - s1) * ratio;
+    const v = v1 + (v2 - v1) * ratio;
+    return hsvToRgb(h, s, v);
   }
 
   function rgbToHex(rgb) {
@@ -475,7 +421,7 @@
     return [safeB0, safeId, safeB2];
   }
 
-  // ================= NATIVE LED SHOW COMPILER =================
+  // ================= NATIVE LED SHOW COMPILER (SMOOTH HSV) =================
 
   function computeShowDurationMs(show) {
     if (!show || !Array.isArray(show.steps)) return 0;
@@ -486,15 +432,19 @@
     const o = opts || {};
     const ord = o.ord || 'RGB';
     const devId = o.devId || '';
-    const masterB0 = clamp(o.masterB0 !== undefined ? o.masterB0 : 100, 0, 100);
-    const speed = clamp(o.speed !== undefined ? o.speed : 1.0, 0.4, 2.5);
+    const masterB0 = clamp(Number.isFinite(Number(o.masterB0)) ? Number(o.masterB0) : 100, 0, 100);
+    const rawSpeed = Number(o.speed);
+    const speed = clamp(Number.isFinite(rawSpeed) && rawSpeed > 0 ? rawSpeed : 1.0, 0.4, 2.5);
     const noStrobe = Boolean(o.noStrobe);
     const loop = o.loop !== false;
     const startIdx = Math.max(0, Math.floor(Number(o.stepIdx || 0)));
 
     const srcSteps = Array.isArray(show?.steps) ? show.steps : [];
     const compiled = [];
-    let seq = 1;
+    const minFrameMs = noStrobe ? 240 : 120;
+    const targetFrameMs = noStrobe ? 250 : 140;
+    let seq = (internalSeq++) & 0xFF;
+    const baseTs = Date.now() & 0xFFFF;
 
     for (let i = 0; i < srcSteps.length; i++) {
       const cur = srcSteps[i];
@@ -502,37 +452,58 @@
       const ledId = clamp(cur.led ?? 3, 0, 255);
       const effB0 = clamp(Math.round((cur.b0 ?? 100) * (masterB0 / 100)), 0, 100);
       const effB2 = clamp(Math.round(cur.b2 ?? 65), 0, 100);
-      const rawMs = Math.max(120, Math.round(Number(cur.ms || cur.dur || 1000) / speed));
+      const rawMs = Math.max(minFrameMs, Math.round(Number(cur.ms || cur.dur || 1000) / speed));
       const totalStepMs = noStrobe ? Math.max(320, rawMs) : rawMs;
 
-      const wantFade = Number(cur.fade || 0);
-      const canFade = wantFade > 0
+      const wantFade = Number(cur.fade || 0) > 0;
+      const canFade = wantFade
         && RGB_LED_IDS.has(ledId)
         && prev && RGB_LED_IDS.has(clamp(prev.led ?? 3, 0, 255))
         && Array.isArray(cur.rgb) && Array.isArray(prev.rgb);
 
-      const fadeFrames = canFade ? Math.min(noStrobe ? 4 : 3, Math.max(1, Math.floor(wantFade))) : 0;
       const prevB0 = clamp(Math.round((prev?.b0 ?? 100) * (masterB0 / 100)), 0, 100);
 
-      if (fadeFrames > 0) {
-        const subCount = fadeFrames + 1;
-        const perFrameMs = Math.max(noStrobe ? 240 : 120, Math.round(totalStepMs / subCount));
+      if (canFade) {
+        const maxSub = Math.max(1, Math.min(noStrobe ? 8 : 14, Math.floor(totalStepMs / minFrameMs)));
+        const desiredSub = Math.max(2, Math.round(totalStepMs / targetFrameMs));
+        const subCount = Math.min(maxSub, Math.max(1, desiredSub));
+        const perFrameMs = Math.max(minFrameMs, Math.round(totalStepMs / subCount));
+
         for (let f = 1; f <= subCount; f++) {
           const ratio = f / subCount;
-          const interpRgb = [
-            Math.round(prev.rgb[0] + (cur.rgb[0] - prev.rgb[0]) * ratio),
-            Math.round(prev.rgb[1] + (cur.rgb[1] - prev.rgb[1]) * ratio),
-            Math.round(prev.rgb[2] + (cur.rgb[2] - prev.rgb[2]) * ratio)
-          ];
+          const interpRgb = interpColorSmooth(prev.rgb, cur.rgb, ratio);
           const interpB0 = Math.round(prevB0 + (effB0 - prevB0) * ratio);
           const pl = buildLedPayload(interpB0, ledId, effB2, interpRgb, ord);
-          const pkt = buildPacket(0xB7, pl, { devId, seq: seq++, ts: seq * 17 });
-          compiled.push({ hex: bytesToHex(pkt), ms: perFrameMs });
+          const pkt = buildPacket(0xB7, pl, {
+            devId,
+            seq: (seq++) & 0xFF,
+            ts: (baseTs + seq * 37) & 0xFFFF
+          });
+          compiled.push({
+            hex: bytesToHex(pkt),
+            ms: perFrameMs,
+            led: ledId,
+            b0: interpB0,
+            b2: effB2,
+            rgb: interpRgb
+          });
         }
       } else {
-        const pl = buildLedPayload(effB0, ledId, effB2, cur.rgb || [24, 217, 100], ord);
-        const pkt = buildPacket(0xB7, pl, { devId, seq: seq++, ts: seq * 17 });
-        compiled.push({ hex: bytesToHex(pkt), ms: totalStepMs });
+        const rgb = cur.rgb || [24, 217, 100];
+        const pl = buildLedPayload(effB0, ledId, effB2, rgb, ord);
+        const pkt = buildPacket(0xB7, pl, {
+          devId,
+          seq: (seq++) & 0xFF,
+          ts: (baseTs + seq * 37) & 0xFFFF
+        });
+        compiled.push({
+          hex: bytesToHex(pkt),
+          ms: totalStepMs,
+          led: ledId,
+          b0: effB0,
+          b2: effB2,
+          rgb
+        });
       }
     }
 
@@ -541,7 +512,11 @@
       const h = show.handoff;
       const hb0 = clamp(Math.round((h.b0 ?? 90) * (masterB0 / 100)), 0, 100);
       const hPl = buildLedPayload(hb0, h.led ?? 6, h.b2 ?? 65, h.rgb || [24, 217, 100], ord);
-      handoffHex = bytesToHex(buildPacket(0xB7, hPl, { devId, seq: seq++, ts: 0x1234 }));
+      handoffHex = bytesToHex(buildPacket(0xB7, hPl, {
+        devId,
+        seq: (seq++) & 0xFF,
+        ts: (baseTs + 0x1234) & 0xFFFF
+      }));
     }
 
     return {
