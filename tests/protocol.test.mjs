@@ -96,7 +96,7 @@ test('buildLedPayload, decodeB9Packet & 6 color orders (supports hidden mode >= 
 });
 
 test('HYBRID_SHOWS durations & compileNativeShowPayload', () => {
-  assert.equal(proto.HYBRID_SHOWS.length, 10);
+  assert.equal(proto.HYBRID_SHOWS.length, 5);
   const dual = proto.HYBRID_SHOWS.find(s => s.id === 't28_dual_clash');
   assert.ok(dual);
   assert.equal(proto.computeShowDurationMs(dual), 7500);
