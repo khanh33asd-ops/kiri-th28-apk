@@ -54,13 +54,13 @@ test('extractRxPackets: reassembles fragmented chunks with leading noise', () =>
   assert.equal(second.packets[1][1], 0xB9);
 });
 
-test('decodeTempC & decodeB1Packet: offset40, int8, tempCal', () => {
-  assert.equal(proto.decodeTempC(40, { tempEncoding: 'offset40', tempCal: 0 }), 0);
-  assert.equal(proto.decodeTempC(35, { tempEncoding: 'offset40', tempCal: 0 }), -5);
-  assert.equal(proto.decodeTempC(65, { tempEncoding: 'offset40', tempCal: 1.5 }), 26.5);
+test('decodeTempC & decodeB1Packet: offset40 (0x40 = 64), int8, tempCal', () => {
+  assert.equal(proto.decodeTempC(64, { tempEncoding: 'offset40', tempCal: 0 }), 0);
+  assert.equal(proto.decodeTempC(59, { tempEncoding: 'offset40', tempCal: 0 }), -5);
+  assert.equal(proto.decodeTempC(65, { tempEncoding: 'offset40', tempCal: 1.5 }), 2.5);
   assert.equal(proto.decodeTempC(251, { tempEncoding: 'int8', tempCal: 0 }), -5);
 
-  const b1 = proto.buildPacket(0xB1, [0x00, 0x01, 0x13, 46, 100, 121, 0x00, 34], {
+  const b1 = proto.buildPacket(0xB1, [0x00, 0x01, 0x13, 70, 100, 121, 0x00, 34], {
     devId: 'AABBCCDDEEFF'
   });
   const dec = proto.decodeB1Packet(b1, { tempEncoding: 'offset40', tempCal: 0 });
