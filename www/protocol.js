@@ -411,7 +411,7 @@
     const raw = rawByte & 0xFF;
     const base = o.tempEncoding === 'int8'
       ? (raw > 127 ? raw - 256 : raw)
-      : (raw - 40);
+      : (raw - 64); // 0x40 (64) = 0°C, 0x41 (65) = 1°C
     const cal = Number.isFinite(Number(o.tempCal)) ? Number(o.tempCal) : 0;
     return +(base + cal).toFixed(1);
   }
