@@ -419,18 +419,51 @@
 
   // ================= NAVIGATION & SHEETS =================
 
-  function setView(name) {
+  function setView(name, fromPopState) {
     state.view = name;
     $('viewHome')?.classList.toggle('active', name === 'home');
     $('viewLed')?.classList.toggle('active', name === 'led');
     $('viewMenu')?.classList.toggle('active', name === 'menu');
+
     window.scrollTo(0, 0);
+    document.documentElement.scrollTop = 0;
+    document.body.scrollTop = 0;
+
+    if (!fromPopState && window.history?.pushState) {
+      if (name !== 'home') window.history.pushState({ kiriView: name }, '');
+    }
+
     if (name === 'led') {
       window.KiriLed?.renderLedUi?.();
       window.KiriLed?.drawColorWheel?.();
     } else if (name === 'menu' && state.menuTab === 'analytics') {
       requestAnimationFrame(() => drawTelemetryChart());
     }
+  }
+
+  function handleBackPress() {
+    const openSheetEl = document.querySelector('.sheet-backdrop.open');
+    if (openSheetEl) {
+      openSheetEl.classList.remove('open');
+      return true;
+    }
+    if (state.view !== 'home') {
+      setView('home', true);
+      return true;
+    }
+    return false;
+  }
+
+  window.addEventListener('popstate', () => {
+    handleBackPress();
+  });
+
+  if (window.Capacitor?.Plugins?.App?.addListener) {
+    window.Capacitor.Plugins.App.addListener('backButton', ({ canGoBack }) => {
+      if (!handleBackPress() && !canGoBack) {
+        window.Capacitor.Plugins.App.exitApp?.();
+      }
+    });
   }
 
   function setMenuTab(tab) {
@@ -629,6 +662,13 @@
       if (state.chartPts.length > MAX_CHART_POINTS) {
         state.chartPts.splice(0, state.chartPts.length - MAX_CHART_POINTS);
       }
+    }
+
+    const dbgEl = $('b1QuickDebug');
+    if (dbgEl && rawPkt && rawPkt.length >= 22) {
+      const hexAll = P.bytesToHex(rawPkt, ' ').toUpperCase();
+      dbgEl.classList.remove('hidden');
+      dbgEl.textContent = `0xB1 [pkt16=${rawPkt[16] & 0xFF} / 0x${(rawPkt[16] & 0xFF).toString(16).toUpperCase().padStart(2, '0')}]: ${hexAll}`;
     }
 
     renderDashboard();
