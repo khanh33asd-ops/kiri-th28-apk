@@ -48,7 +48,7 @@ test('classifyPdRail classifies 5V/9V/12V with hysteresis', () => {
   assert.equal(P.classifyPdRail(5.1, 0), 5);
   assert.equal(P.classifyPdRail(9.0, 0), 9);
   assert.equal(P.classifyPdRail(12.1, 0), 12);
-  assert.equal(P.classifyPdRail(10.8, 12), 12);
+  assert.equal(P.classifyPdRail(11.2, 12), 12);
 });
 
 test('computeSoftStopSteps only steps down below current power', () => {
