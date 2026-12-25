@@ -557,7 +557,8 @@
       position: relative;
       width: 236px;
       height: 236px;
-      touch-action: pan-y;
+      touch-action: none;
+      -webkit-user-select: none;
       user-select: none;
     }
     #colorWheelCanvas {
@@ -576,6 +577,8 @@
       box-shadow: 0 0 0 1.5px rgba(0, 0, 0, 0.35), 0 3px 8px rgba(0, 0, 0, 0.25);
       transform: translate(-50%, -50%);
       pointer-events: none;
+      touch-action: none;
+      will-change: left, top;
       left: 50%;
       top: 50%;
     }
@@ -1102,7 +1105,7 @@
 
         <button type="button" class="row-item" id="rowLedShow">
           <div class="row-left">
-            <span class="row-label" data-i18n="ledShowRow">Phối màu / 10 Show T28</span>
+            <span class="row-label" data-i18n="ledShowRow">Phối màu / 5 Show T28</span>
             <span class="row-note" data-i18n="ledShowNote">Chạy nền liên tục cả khi khóa màn hình</span>
           </div>
           <div class="row-right">
@@ -1312,7 +1315,7 @@
           <div class="row-item">
             <div class="row-left"><span class="row-label" data-i18n="setTempEnc">Định dạng byte nhiệt độ</span></div>
             <select id="setTempEncoding" class="ctrl-select">
-              <option value="offset40">Offset -40 (TH28)</option>
+              <option value="offset40">Offset -64 / 0x40 (TH28)</option>
               <option value="int8">Signed Int8</option>
             </select>
           </div>
@@ -1498,12 +1501,12 @@
     </div>
   </div>
 
-  <!-- ================= BOTTOM SHEET 4: 10 SHOW T28 & PRESETS ================= -->
+  <!-- ================= BOTTOM SHEET 4: 5 SHOW T28 & PRESETS ================= -->
   <div class="sheet-backdrop" id="presetModal">
     <div class="sheet">
       <div class="sheet-handle"></div>
       <div class="sheet-head">
-        <div class="sheet-title" data-i18n="showSheetTitle">Phối màu & 10 Show T28</div>
+        <div class="sheet-title" data-i18n="showSheetTitle">Phối màu & 5 Show T28</div>
         <button type="button" class="icon-btn" id="btnClosePresetModal" aria-label="Close">
           <svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
         </button>
