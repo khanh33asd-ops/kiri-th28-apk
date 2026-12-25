@@ -68,7 +68,7 @@
       ledPageTitle: 'Cài đặt đèn LED',
       ledModeRow: 'Chế độ đèn',
       ledModeNote: 'Vòng cuộn chọn hiệu ứng phần cứng',
-      ledShowRow: 'Phối màu / 10 Show T28',
+      ledShowRow: 'Phối màu / 5 Show T28',
       ledShowNote: 'Chạy nền liên tục cả khi khóa màn hình',
       showNone: 'Chưa chọn',
       ledSpeed: 'Tốc độ (B2)',
@@ -139,7 +139,7 @@
       customLevelLbl: 'Mức tùy chỉnh (0x15)',
       ledWheelTitle: 'Chọn chế độ đèn',
       btnApply: 'Áp dụng',
-      showSheetTitle: 'Phối màu & 10 Show T28',
+      showSheetTitle: 'Phối màu & 5 Show T28',
       showReactive: 'LED sống động theo W/°C (chế độ AI)',
       showNoStrobe: 'Chống nhấp nháy gắt (No-Strobe)',
       showSpeed: 'Tốc độ Show',
@@ -178,7 +178,7 @@
       ledPageTitle: 'LED Settings',
       ledModeRow: 'LED Mode',
       ledModeNote: 'Wheel picker for hardware effects',
-      ledShowRow: 'Color Shows / 10 T28 Shows',
+      ledShowRow: 'Color Shows / 5 T28 Shows',
       ledShowNote: 'Runs continuously in background',
       showNone: 'None',
       ledSpeed: 'Speed (B2)',
@@ -249,7 +249,7 @@
       customLevelLbl: 'Custom Level (0x15)',
       ledWheelTitle: 'Select LED Mode',
       btnApply: 'Apply',
-      showSheetTitle: 'Color Mix & 10 T28 Shows',
+      showSheetTitle: 'Color Mix & 5 T28 Shows',
       showReactive: 'AI Power/Temp Reactive LED',
       showNoStrobe: 'Anti-Strobe Smooth Mode',
       showSpeed: 'Show Speed',
@@ -411,6 +411,7 @@
     }
     drawTelemetryChart();
   }
+
   if (darkMql && darkMql.addEventListener) {
     darkMql.addEventListener('change', () => {
       if (cfg.theme === 'system') applyTheme();
@@ -424,15 +425,12 @@
     $('viewHome')?.classList.toggle('active', name === 'home');
     $('viewLed')?.classList.toggle('active', name === 'led');
     $('viewMenu')?.classList.toggle('active', name === 'menu');
-
     window.scrollTo(0, 0);
     document.documentElement.scrollTop = 0;
     document.body.scrollTop = 0;
-
     if (!fromPopState && window.history?.pushState) {
       if (name !== 'home') window.history.pushState({ kiriView: name }, '');
     }
-
     if (name === 'led') {
       window.KiriLed?.renderLedUi?.();
       window.KiriLed?.drawColorWheel?.();
@@ -735,6 +733,7 @@
     const ring = $('heroRgbRing');
     const glow = $('heroGlow');
     const blades = $('heroFanBlades');
+
     if (ring) {
       ring.setAttribute('stroke', ledOn ? rgbHex : '#334155');
       ring.setAttribute('stroke-opacity', ledOn ? String(Math.max(0.28, state.led.b0 / 100)) : '0.35');
@@ -765,7 +764,6 @@
         tempEl.textContent = Number.isInteger(state.temp) ? String(state.temp) : state.temp.toFixed(1);
         if (state.temp >= cfg.overheatC) tempWrap.classList.add('hot');
         else if (state.temp <= 8) tempWrap.classList.add('cold');
-
         trendEl.classList.remove('up', 'down');
         if (state.tempTrend < 0) {
           trendEl.textContent = '↓';
@@ -801,6 +799,7 @@
     $('cardTurbo')?.classList.toggle('active', isConn && state.pwr && state.mode === 0x13);
     $('cardAi')?.classList.toggle('active', isConn && state.pwr && state.mode === 0x14);
     $('cardAfk')?.classList.toggle('active', state.afkActive);
+
     const subAfk = $('subAfk');
     if (subAfk) subAfk.textContent = state.afkActive ? trKey('subAfkOn') : trKey('subAfk');
 
@@ -866,7 +865,6 @@
   }
 
   let chartScrubIdx = -1;
-
   function drawTelemetryChart() {
     const canvas = $('telemetryChart');
     if (!canvas) return;
@@ -940,7 +938,6 @@
       ctx.fillStyle = '#18D964';
       ctx.textAlign = 'right';
       ctx.fillText(`${tVal}°C`, padL - 5, y + 3);
-
       ctx.fillStyle = '#F97316';
       ctx.textAlign = 'left';
       ctx.fillText(`${wVal}W`, padL + plotW + 5, y + 3);
@@ -1339,11 +1336,9 @@
   // ================= DEMO SIMULATION =================
 
   let demoInterval = null;
-
   function toggleDemo(forceVal) {
     const next = typeof forceVal === 'boolean' ? forceVal : !state.demo;
     if (next === state.demo) return;
-
     if (next) {
       if (state.bleState === 'connected') {
         window.KiriBle?.disconnectBle?.();
@@ -1387,7 +1382,9 @@
       : state.mode === 0x12 ? 24 : 13;
     const nextV = +(12.2 - targetW * 0.008 + (Math.random() - 0.5) * 0.06).toFixed(1);
 
-    const rawTemp = P.clamp(Math.round(nextT + 40), 0, 255);
+    const rawTemp = cfg.tempEncoding === 'int8'
+      ? (Math.round(nextT) & 0xFF)
+      : P.clamp(Math.round(nextT + 64), 0, 255);
     const pl = [0x01, 0x01, 0x00, 0x01, 0x00, state.pwr ? 1 : 0, state.mode, rawTemp, state.level, Math.round(nextV * 10), 0x00, targetW];
     const pkt = P.buildPacket(0xB1, pl.slice(4), { devId: state.activeDevId });
     const decoded = P.decodeB1Packet(pkt, { tempEncoding: cfg.tempEncoding, tempCal: cfg.tempCal });
@@ -1402,7 +1399,6 @@
     $('setOled')?.classList.toggle('on', Boolean(cfg.oled));
     $('setDemoToggle')?.classList.toggle('on', Boolean(state.demo));
     if ($('setOrd')) $('setOrd').value = cfg.ord;
-
     $('setAlertEnabled')?.classList.toggle('on', Boolean(cfg.alertEnabled));
     if ($('setOverheatC')) $('setOverheatC').value = String(cfg.overheatC);
     $('setOverheatCut')?.classList.toggle('on', Boolean(cfg.overheatCut));
@@ -1410,7 +1406,6 @@
     if ($('setLowVolt')) $('setLowVolt').value = String(cfg.lowVolt);
     if ($('setSagWarnV')) $('setSagWarnV').value = String(cfg.sagWarnV);
     $('setLooseCableAlert')?.classList.toggle('on', Boolean(cfg.looseCableAlert));
-
     $('setAutoReconn')?.classList.toggle('on', Boolean(cfg.autoReconn));
     if ($('setTxWriteMode')) $('setTxWriteMode').value = cfg.txWriteMode;
     if ($('setTempEncoding')) $('setTempEncoding').value = cfg.tempEncoding;
@@ -1418,9 +1413,11 @@
     $('setSoftStop')?.classList.toggle('on', Boolean(cfg.softStop));
     $('setPowerReactive')?.classList.toggle('on', Boolean(cfg.powerReactiveOn));
     $('setNoStrobe')?.classList.toggle('on', Boolean(cfg.noStrobe));
-    if ($('showSpeedSlider')) $('showSpeedSlider').value = String(Math.round(cfg.showSpeed * 100));
-    if ($('showSpeedVal')) $('showSpeedVal').textContent = `${cfg.showSpeed.toFixed(1)}x`;
-
+    const safeShowSpeed = Number.isFinite(Number(cfg.showSpeed)) && Number(cfg.showSpeed) > 0
+      ? Number(cfg.showSpeed)
+      : 1.0;
+    if ($('showSpeedSlider')) $('showSpeedSlider').value = String(Math.round(safeShowSpeed * 100));
+    if ($('showSpeedVal')) $('showSpeedVal').textContent = `${safeShowSpeed.toFixed(1)}x`;
     if ($('appVersionText')) $('appVersionText').textContent = `v${APP_VERSION}`;
     if ($('devSvc')) $('devSvc').value = cfg.svc;
     if ($('devWrt')) $('devWrt').value = cfg.wrt;
@@ -1530,6 +1527,7 @@
         closeSheet('perfSheet');
       });
     });
+
     let lvlDebounce = null;
     $('customLevelSlider')?.addEventListener('input', (e) => {
       const v = Number(e.target.value);
@@ -1583,7 +1581,6 @@
       onSettingChange('ord', e.target.value);
       window.KiriLed?.sendLedCommand?.({ silent: true });
     });
-
     $('setAlertEnabled')?.addEventListener('click', () => {
       onSettingChange('alertEnabled', !cfg.alertEnabled);
       syncSettingsInputsFromCfg();
@@ -1596,7 +1593,6 @@
       onSettingChange('looseCableAlert', !cfg.looseCableAlert);
       syncSettingsInputsFromCfg();
     });
-
     $('setOverheatC')?.addEventListener('change', (e) => {
       const v = P.clamp(P.parseLocaleNumber(e.target.value, 38), 25, 70);
       onSettingChange('overheatC', v);
@@ -1623,7 +1619,6 @@
       onSettingChange('tempCal', v);
       e.target.value = String(v);
     });
-
     $('setAutoReconn')?.addEventListener('click', () => {
       onSettingChange('autoReconn', !cfg.autoReconn);
       syncSettingsInputsFromCfg();
@@ -1659,7 +1654,6 @@
       onSettingChange('devMode', false);
       syncSettingsInputsFromCfg();
     });
-
     $('btnSaveDevCfg')?.addEventListener('click', () => {
       onSettingChange('svc', $('devSvc')?.value || DEFAULT_CFG.svc);
       onSettingChange('wrt', $('devWrt')?.value || DEFAULT_CFG.wrt);
@@ -1668,12 +1662,10 @@
       syncSettingsInputsFromCfg();
       showToast(tr('Đã lưu & đồng bộ cấu hình BLE', 'BLE config saved & synced'));
     });
-
     $('btnSendCustomHex')?.addEventListener('click', () => {
       const hex = $('devHexInput')?.value || '';
       window.KiriBle?.sendCustomHex?.(hex);
     });
-
     $('btnLoadCrashLog')?.addEventListener('click', () => window.KiriBle?.loadCrashLog?.());
     $('btnClearCrashLog')?.addEventListener('click', () => window.KiriBle?.clearCrashLog?.());
   }
@@ -1724,4 +1716,3 @@
     window.KiriLed?.initLedUi?.();
     window.KiriBle?.initBleBridge?.();
   });
-})();
