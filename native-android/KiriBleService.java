@@ -380,7 +380,7 @@ public class KiriBleService extends Service {
     public static byte[] parseHex(String hex) {
         if (hex == null) return new byte[0];
         String clean = hex.replaceAll("[^0-9a-fA-F]", "");
-                if (clean.length() < 2 || (clean.length() & 1) != 0) return new byte[0];
+        if (clean.length() < 2 || (clean.length() & 1) != 0) return new byte[0];
         byte[] out = new byte[clean.length() / 2];
         for (int i = 0; i < out.length; i++) {
             out[i] = (byte) Integer.parseInt(clean.substring(i * 2, i * 2 + 2), 16);
@@ -1272,7 +1272,9 @@ public class KiriBleService extends Service {
 
     private double decodeTempC(int rawByte) {
         int raw = rawByte & 0xFF;
-        double base = "int8".equals(cfgTempEncoding) ? (raw > 127 ? raw - 256 : raw) : (raw - 40);
+        double base = "int8".equals(cfgTempEncoding)
+                ? (raw > 127 ? raw - 256 : raw)
+                : (raw - 64); // 0x40 (64) = 0°C, 0x41 (65) = 1°C
         return Math.round((base + cfgTempCal) * 10.0) / 10.0;
     }
 
