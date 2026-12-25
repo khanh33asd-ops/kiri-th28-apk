@@ -1,6 +1,6 @@
 /* =====================================================================
-   KIRI TH28 PRO MAX — led.js (v2.1.0)
-   HSV Color Wheel, Mode Wheel Picker, 10 T28 Shows, AI Reactive LED
+   KIRI TH28 PRO MAX — led.js (v2.2.0)
+   Real-Time HSV Color Wheel, Mode Picker, 5 Smooth Shows, Reactive LED
    ===================================================================== */
 
 (function () {
@@ -12,9 +12,29 @@
     '#EC4899', '#EF4444', '#F97316', '#FACC15', '#FFFFFF'
   ];
 
+  const WHEEL_SEND_INTERVAL_MS = 55;
+  const SLIDER_SEND_INTERVAL_MS = 60;
+
   let wheelDrawn = false;
+  let wheelDragging = false;
+  let dragOriginModeId = 3;
+  let wheelRafId = 0;
+  let pendingCursorPos = null;
+  let lastWheelSendAt = 0;
+  let wheelFlushTimer = null;
+  let pendingWheelSend = null;
+
+  let b2LastSendAt = 0;
+  let b2FlushTimer = null;
+  let b2PendingVal = null;
+
+  let b0LastSendAt = 0;
+  let b0FlushTimer = null;
+  let b0PendingVal = null;
+
   let pickedWheelModeId = 6;
   let lastIdOn = 6;
+  let showSessionToken = 0;
   let jsShowTimer = null;
   let jsShowCompiled = null;
   let lastReactiveAt = 0;
@@ -27,6 +47,11 @@
 
   function $(id) {
     return document.getElementById(id);
+  }
+
+  function safeNumber(val, fallback) {
+    const n = Number(val);
+    return Number.isFinite(n) ? n : fallback;
   }
 
   // ================= CORE LED COMMAND =================
@@ -48,12 +73,12 @@
     state.led.rgb = nextRgb;
     if (nextId > 0) lastIdOn = nextId;
     if (nextB0 > 0) state.led.lastB0On = nextB0;
-    if (!o.fromReactive) state.led.lastInteract = Date.now();
+    if (!o.fromReactive && !o.fromShow) state.led.lastInteract = Date.now();
 
     const pl = P.buildLedPayload(nextB0, nextId, nextB2, nextRgb, cfg.ord);
     if (state.bleState === 'connected' || state.demo) {
       window.KiriBle?.sendPacket?.(0xB7, pl, {
-        tag: 'led',
+        tag: o.tag || 'led',
         coalesce: !o.priority,
         priority: Boolean(o.priority)
       });
@@ -61,14 +86,18 @@
       A.showToast(A.tr('Chưa kết nối sò lạnh', 'Cooler not connected'));
     }
 
-    renderLedUi();
-    A.renderDashboard();
+    if (!o.skipUi) {
+      renderLedUi();
+      A.renderDashboard();
+    }
   }
 
   function onB9Decoded(d) {
     const A = app();
     if (!A || !d || !d.ok) return;
     const { state } = A;
+    // Không cho gói phản hồi 0xB9 cũ làm giật con trỏ khi đang kéo màu hoặc đang chạy Show
+    if (wheelDragging || state.led.showRunning) return;
     if (Date.now() - state.led.lastInteract < 1800) return;
 
     state.led.b0 = d.b0;
@@ -110,6 +139,16 @@
   function drawColorWheel() {
     const canvas = $('colorWheelCanvas');
     if (!canvas) return;
+
+    // Ngăn WebView Android chiếm thao tác vuốt thành cuộn trang khi chạm trên hình tròn
+    canvas.style.touchAction = 'none';
+    canvas.style.borderRadius = '50%';
+    const cursor = $('wheelCursor');
+    if (cursor) {
+      cursor.style.pointerEvents = 'none';
+      cursor.style.touchAction = 'none';
+    }
+
     if (!wheelDrawn) {
       const size = canvas.width;
       const r = size / 2;
@@ -137,7 +176,9 @@
       ctx.putImageData(img, 0, 0);
       wheelDrawn = true;
     }
-    syncWheelCursorFromRgb();
+    if (!wheelDragging) {
+      syncWheelCursorFromRgb();
+    }
   }
 
   function syncWheelCursorFromRgb() {
@@ -155,39 +196,111 @@
     cursor.style.background = P.rgbToHex([r, g, b]);
   }
 
-  let wheelSendTimer = null;
+  function applyCursorDirect(x, y, hex) {
+    pendingCursorPos = { x, y, hex };
+    if (wheelRafId) return;
+    wheelRafId = requestAnimationFrame(() => {
+      wheelRafId = 0;
+      const pos = pendingCursorPos;
+      pendingCursorPos = null;
+      if (!pos) return;
+      const cursor = $('wheelCursor');
+      if (cursor) {
+        cursor.style.left = `${pos.x}px`;
+        cursor.style.top = `${pos.y}px`;
+        cursor.style.background = pos.hex;
+      }
+      if ($('hexColorVal')) $('hexColorVal').textContent = pos.hex;
+      if ($('hexSwatch')) $('hexSwatch').style.background = pos.hex;
+    });
+  }
+
+  function scheduleWheelBleSend(targetId, targetB0, rgb, commitNow) {
+    const now = Date.now();
+    pendingWheelSend = { id: targetId, b0: targetB0, rgb };
+
+    if (commitNow) {
+      clearTimeout(wheelFlushTimer);
+      wheelFlushTimer = null;
+      const payload = pendingWheelSend;
+      pendingWheelSend = null;
+      lastWheelSendAt = now;
+      sendLedCommand({
+        id: payload.id,
+        b0: payload.b0,
+        rgb: payload.rgb,
+        priority: true
+      });
+      return;
+    }
+
+    const elapsed = now - lastWheelSendAt;
+    if (elapsed >= WHEEL_SEND_INTERVAL_MS) {
+      clearTimeout(wheelFlushTimer);
+      wheelFlushTimer = null;
+      const payload = pendingWheelSend;
+      pendingWheelSend = null;
+      lastWheelSendAt = now;
+      sendLedCommand({
+        id: payload.id,
+        b0: payload.b0,
+        rgb: payload.rgb,
+        silent: true,
+        skipUi: true,
+        tag: 'led'
+      });
+    } else if (!wheelFlushTimer) {
+      wheelFlushTimer = setTimeout(() => {
+        wheelFlushTimer = null;
+        if (!pendingWheelSend) return;
+        const payload = pendingWheelSend;
+        pendingWheelSend = null;
+        lastWheelSendAt = Date.now();
+        sendLedCommand({
+          id: payload.id,
+          b0: payload.b0,
+          rgb: payload.rgb,
+          silent: true,
+          skipUi: true,
+          tag: 'led'
+        });
+      }, WHEEL_SEND_INTERVAL_MS - elapsed);
+    }
+  }
+
   function pickWheelColorAt(clientX, clientY, commitNow) {
     const A = app();
     const wrap = $('wheelWrap');
     if (!A || !wrap) return;
     const rect = wrap.getBoundingClientRect();
     const half = rect.width / 2;
+    if (half <= 0) return;
+
     const dx = clientX - rect.left - half;
     const dy = clientY - rect.top - half;
-    const dist = Math.min(half, Math.hypot(dx, dy));
+    const rawDist = Math.hypot(dx, dy);
+    const maxRadius = Math.max(1, half - 4);
+    const cursorDist = Math.min(maxRadius, rawDist);
+    const ux = rawDist > 0.001 ? dx / rawDist : 0;
+    const uy = rawDist > 0.001 ? dy / rawDist : 0;
+
     const hue = (Math.atan2(dy, dx) * 180 / Math.PI + 360) % 360;
-    const sat = P.clamp(dist / half, 0, 1);
+    const sat = P.clamp(rawDist / half, 0, 1);
     const rgb = P.hsvToRgb(hue, sat, 1);
+    const hex = P.rgbToHex(rgb);
 
     A.state.led.rgb = rgb;
-    if (A.state.led.showRunning) stopShow(false);
+    if (A.state.led.showRunning) {
+      stopShow(false);
+    }
 
-    // Nếu mode hiện tại không dùng RGB (hoặc đang tắt), tự chuyển sang Đơn sắc tĩnh (3)
-    const curMode = P.LED_MODES.find(m => m.id === A.state.led.id);
-    const targetId = curMode && curMode.hasRgb ? A.state.led.id : 3;
+    // Lúc đang kéo luôn phát Đơn sắc tĩnh (3) để đèn bám sát ngón tay ngay tức thì
+    const originIsRgb = dragOriginModeId === 3 || dragOriginModeId === 5 || dragOriginModeId === 6;
+    const targetId = commitNow ? (originIsRgb ? dragOriginModeId : 3) : 3;
     const targetB0 = A.state.led.b0 > 0 ? A.state.led.b0 : (A.state.led.lastB0On || 90);
 
-    syncWheelCursorFromRgb();
-    renderHexDisplay();
-
-    clearTimeout(wheelSendTimer);
-    if (commitNow) {
-      sendLedCommand({ id: targetId, b0: targetB0, rgb });
-    } else {
-      wheelSendTimer = setTimeout(() => {
-        sendLedCommand({ id: targetId, b0: targetB0, rgb, silent: true });
-      }, 65);
-    }
+    applyCursorDirect(half + ux * cursorDist, half + uy * cursorDist, hex);
+    scheduleWheelBleSend(targetId, targetB0, rgb, commitNow);
   }
 
   function renderSwatches() {
@@ -208,7 +321,7 @@
         const curMode = P.LED_MODES.find(m => m.id === A.state.led.id);
         const targetId = curMode && curMode.hasRgb ? A.state.led.id : 3;
         const targetB0 = A.state.led.b0 > 0 ? A.state.led.b0 : (A.state.led.lastB0On || 90);
-        sendLedCommand({ id: targetId, b0: targetB0, rgb });
+        sendLedCommand({ id: targetId, b0: targetB0, rgb, priority: true });
       });
       row.appendChild(btn);
     });
@@ -260,7 +373,7 @@
     });
   }
 
-  // ================= 10 SHOW T28 =================
+  // ================= 5 SHOW CHỌN LỌC =================
 
   function renderShowList() {
     const A = app();
@@ -299,44 +412,67 @@
     const show = P.HYBRID_SHOWS.find(s => s.id === showId);
     if (!show) return;
 
-    await stopShow(false);
+    const myToken = ++showSessionToken;
+    stopJsShowLoop();
+
+    // Dừng show native cũ nếu có trước khi nạp show mới
+    const native = window.KiriBle?.getNative?.();
+    if (native && !state.demo && state.led.showRunning) {
+      try {
+        if (typeof native.stopNativeLedShow === 'function') {
+          await native.stopNativeLedShow({ sendHandoff: false });
+        } else if (typeof native.stopLedShow === 'function') {
+          await native.stopLedShow({ sendHandoff: false });
+        }
+      } catch (_) {}
+      if (myToken !== showSessionToken) return;
+    }
 
     const masterB0 = state.led.b0 > 0 ? state.led.b0 : (state.led.lastB0On || 90);
+    const showSpeed = P.clamp(safeNumber(cfg.showSpeed, 1.0) > 0 ? safeNumber(cfg.showSpeed, 1.0) : 1.0, 0.4, 2.5);
     state.led.b0 = masterB0;
     state.led.lastB0On = masterB0;
     state.led.activeShowId = show.id;
     state.led.showRunning = true;
     state.led.showStepIdx = 0;
+    state.led.lastInteract = Date.now();
 
     const compiled = P.compileNativeShowPayload(show, {
       ord: cfg.ord,
-      devId: state.activeDevId,
+      devId: state.activeDevId || state.devId || cfg.devId || '',
       masterB0,
-      speed: cfg.showSpeed,
-      noStrobe: cfg.noStrobe,
+      speed: showSpeed,
+      noStrobe: Boolean(cfg.noStrobe),
       loop: true,
       stepIdx: 0
     });
 
-    const native = window.KiriBle?.getNative?.();
     let startedNative = false;
     if (native && !state.demo) {
-      try {
-        if (typeof native.startNativeLedShow === 'function') {
-          await native.startNativeLedShow({ payloadJson: JSON.stringify(compiled) });
-          startedNative = true;
-        } else if (typeof native.startLedShow === 'function') {
-          await native.startLedShow({ payloadJson: JSON.stringify(compiled) });
-          startedNative = true;
+      const payloadJson = JSON.stringify(compiled);
+      for (const fnName of ['startNativeLedShow', 'startLedShow']) {
+        if (typeof native[fnName] !== 'function') continue;
+        try {
+          const res = await native[fnName]({ payloadJson });
+          if (myToken !== showSessionToken) return;
+          if (res && (res.started === true || res.ok === true)) {
+            startedNative = true;
+            break;
+          }
+          if (res && res.started === false) {
+            A.addLog?.(`Native ${fnName} refused: ${res.reason || 'unknown'}`);
+          }
+        } catch (err) {
+          A.addLog?.(`Native ${fnName} err: ${err?.message || err}`);
         }
-      } catch (err) {
-        A.addLog('Native show err: ' + (err?.message || err));
       }
     }
 
+    if (myToken !== showSessionToken) return;
+
     if (!startedNative) {
       jsShowCompiled = compiled;
-      runJsShowStep(0);
+      runJsShowStep(0, myToken);
     }
 
     renderShowList();
@@ -346,23 +482,39 @@
     A.closeSheet('presetModal');
   }
 
-  function runJsShowStep(idx) {
+  function runJsShowStep(idx, token) {
     const A = app();
-    if (!A || !A.state.led.showRunning || !jsShowCompiled || !jsShowCompiled.steps.length) return;
-    const step = jsShowCompiled.steps[idx % jsShowCompiled.steps.length];
-    A.state.led.showStepIdx = idx % jsShowCompiled.steps.length;
-    if (step.hex) {
-      window.KiriBle?.sendCustomHex?.(step.hex, { silent: true });
+    if (!A || token !== showSessionToken || !A.state.led.showRunning) return;
+    if (!jsShowCompiled || !jsShowCompiled.steps.length) return;
+
+    const total = jsShowCompiled.steps.length;
+    const step = jsShowCompiled.steps[idx % total];
+    A.state.led.showStepIdx = idx % total;
+
+    if (A.state.bleState === 'connected' || A.state.demo) {
+      if (typeof window.KiriBle?.sendPacket === 'function' && Array.isArray(step.rgb)) {
+        const pl = P.buildLedPayload(step.b0, step.led ?? 3, step.b2 ?? 65, step.rgb, A.cfg.ord);
+        window.KiriBle.sendPacket(0xB7, pl, { tag: 'led_show', coalesce: true, priority: false });
+        A.state.led.id = step.led ?? 3;
+        A.state.led.rgb = [...step.rgb];
+        const hex = P.rgbToHex(step.rgb);
+        if ($('hexColorVal')) $('hexColorVal').textContent = hex;
+        if ($('hexSwatch')) $('hexSwatch').style.background = hex;
+      } else if (step.hex && typeof window.KiriBle?.sendCustomHex === 'function') {
+        window.KiriBle.sendCustomHex(step.hex, { silent: true });
+      }
     }
+
     jsShowTimer = setTimeout(() => {
-      runJsShowStep((idx + 1) % jsShowCompiled.steps.length);
-    }, Math.max(120, step.ms || 800));
+      runJsShowStep((idx + 1) % total, token);
+    }, Math.max(120, step.ms || 250));
   }
 
   async function stopShow(sendHandoff) {
     const A = app();
     if (!A) return;
     const { state } = A;
+    showSessionToken++;
     const wasRunning = state.led.showRunning;
     const prevShow = P.HYBRID_SHOWS.find(s => s.id === state.led.activeShowId);
 
@@ -398,7 +550,7 @@
     if (!A || !d || !d.ok) return;
     const { cfg, state } = A;
     if (!cfg.powerReactiveOn || !state.pwr || state.mode !== 0x14) return;
-    if (state.led.showRunning || state.afkActive || state.led.id === 0 || state.led.b0 <= 0) return;
+    if (wheelDragging || state.led.showRunning || state.afkActive || state.led.id === 0 || state.led.b0 <= 0) return;
 
     const now = Date.now();
     if (now - state.led.lastInteract < 4500 || now - lastReactiveAt < 2500) return;
@@ -447,7 +599,82 @@
     if ($('b0Val')) $('b0Val').textContent = `${state.led.b0}%`;
 
     renderHexDisplay();
-    syncWheelCursorFromRgb();
+    if (!wheelDragging) {
+      syncWheelCursorFromRgb();
+    }
+  }
+
+  // ================= SLIDER THROTTLE HELPERS =================
+
+  function sendB2Throttled(v, commitNow) {
+    const A = app();
+    if (!A) return;
+    b2PendingVal = v;
+    const now = Date.now();
+
+    const flush = (priority) => {
+      if (b2PendingVal === null) return;
+      const val = b2PendingVal;
+      b2PendingVal = null;
+      b2LastSendAt = Date.now();
+      if (!A.requireConnected()) return;
+      sendLedCommand({ b2: val, silent: !priority, skipUi: !priority, priority });
+    };
+
+    if (commitNow) {
+      clearTimeout(b2FlushTimer);
+      b2FlushTimer = null;
+      flush(true);
+      return;
+    }
+
+    const elapsed = now - b2LastSendAt;
+    if (elapsed >= SLIDER_SEND_INTERVAL_MS) {
+      clearTimeout(b2FlushTimer);
+      b2FlushTimer = null;
+      flush(false);
+    } else if (!b2FlushTimer) {
+      b2FlushTimer = setTimeout(() => {
+        b2FlushTimer = null;
+        flush(false);
+      }, SLIDER_SEND_INTERVAL_MS - elapsed);
+    }
+  }
+
+  function sendB0Throttled(v, commitNow) {
+    const A = app();
+    if (!A) return;
+    b0PendingVal = v;
+    const now = Date.now();
+
+    const flush = (priority) => {
+      if (b0PendingVal === null) return;
+      const val = b0PendingVal;
+      b0PendingVal = null;
+      b0LastSendAt = Date.now();
+      if (!A.requireConnected()) return;
+      const targetId = val === 0 ? 0 : (A.state.led.id === 0 ? (lastIdOn || 6) : A.state.led.id);
+      sendLedCommand({ id: targetId, b0: val, silent: !priority, skipUi: !priority, priority });
+    };
+
+    if (commitNow) {
+      clearTimeout(b0FlushTimer);
+      b0FlushTimer = null;
+      flush(true);
+      return;
+    }
+
+    const elapsed = now - b0LastSendAt;
+    if (elapsed >= SLIDER_SEND_INTERVAL_MS) {
+      clearTimeout(b0FlushTimer);
+      b0FlushTimer = null;
+      flush(false);
+    } else if (!b0FlushTimer) {
+      b0FlushTimer = setTimeout(() => {
+        b0FlushTimer = null;
+        flush(false);
+      }, SLIDER_SEND_INTERVAL_MS - elapsed);
+    }
   }
 
   // ================= INIT & EVENT BINDING =================
@@ -498,7 +725,7 @@
       A.closeSheet('ledModeSheet');
     });
 
-    // 10 Show T28 Sheet
+    // 5 Show chọn lọc Sheet
     $('rowLedShow')?.addEventListener('click', () => {
       renderShowList();
       A.openSheet('presetModal');
@@ -537,56 +764,85 @@
       }, 140);
     });
 
-    // B2 Speed & B0 Brightness Sliders
-    let b2Debounce = null;
+    // B2 Speed & B0 Brightness Sliders (leading-edge throttle mượt khi kéo)
     $('b2Slider')?.addEventListener('input', (e) => {
       const v = Number(e.target.value);
       if ($('b2Val')) $('b2Val').textContent = `${v}%`;
       A.state.led.b2 = v;
-      clearTimeout(b2Debounce);
-      b2Debounce = setTimeout(() => {
-        if (!A.requireConnected()) return;
-        sendLedCommand({ b2: v, silent: true });
-      }, 65);
+      sendB2Throttled(v, false);
+    });
+    $('b2Slider')?.addEventListener('change', (e) => {
+      const v = Number(e.target.value);
+      if ($('b2Val')) $('b2Val').textContent = `${v}%`;
+      A.state.led.b2 = v;
+      sendB2Throttled(v, true);
     });
 
-    let b0Debounce = null;
     $('b0Slider')?.addEventListener('input', (e) => {
       const v = Number(e.target.value);
       if ($('b0Val')) $('b0Val').textContent = `${v}%`;
       A.state.led.b0 = v;
-      clearTimeout(b0Debounce);
-      b0Debounce = setTimeout(() => {
-        if (!A.requireConnected()) return;
-        const targetId = v === 0 ? 0 : (A.state.led.id === 0 ? (lastIdOn || 6) : A.state.led.id);
-        sendLedCommand({ id: targetId, b0: v, silent: true });
-      }, 65);
+      sendB0Throttled(v, false);
+    });
+    $('b0Slider')?.addEventListener('change', (e) => {
+      const v = Number(e.target.value);
+      if ($('b0Val')) $('b0Val').textContent = `${v}%`;
+      A.state.led.b0 = v;
+      sendB0Throttled(v, true);
     });
 
     // Color Wheel Pointer (chạm ngoài hình tròn -> nhường cho vuốt cuộn trang)
     const wrap = $('wheelWrap');
-    let wheelDragging = false;
     wrap?.addEventListener('pointerdown', (e) => {
       const rect = wrap.getBoundingClientRect();
       const r = rect.width / 2;
       const dist = Math.hypot(e.clientX - rect.left - r, e.clientY - rect.top - r);
       if (dist > r) return;
 
+      e.preventDefault();
       wheelDragging = true;
-      wrap.setPointerCapture?.(e.pointerId);
+      dragOriginModeId = A.state.led.id;
+      try {
+        wrap.setPointerCapture?.(e.pointerId);
+      } catch (_) {}
       pickWheelColorAt(e.clientX, e.clientY, false);
     });
     wrap?.addEventListener('pointermove', (e) => {
       if (!wheelDragging) return;
+      e.preventDefault();
       pickWheelColorAt(e.clientX, e.clientY, false);
     });
+    wrap?.addEventListener('touchmove', (e) => {
+      if (wheelDragging) e.preventDefault();
+    }, { passive: false });
+
     const endWheelDrag = (e) => {
       if (!wheelDragging) return;
       wheelDragging = false;
+      try {
+        if (e?.pointerId !== undefined) wrap?.releasePointerCapture?.(e.pointerId);
+      } catch (_) {}
       pickWheelColorAt(e.clientX, e.clientY, true);
     };
     wrap?.addEventListener('pointerup', endWheelDrag);
     wrap?.addEventListener('pointercancel', endWheelDrag);
+    wrap?.addEventListener('lostpointercapture', () => {
+      if (!wheelDragging) return;
+      wheelDragging = false;
+      if (pendingWheelSend) {
+        const p = pendingWheelSend;
+        pendingWheelSend = null;
+        clearTimeout(wheelFlushTimer);
+        wheelFlushTimer = null;
+        const originIsRgb = dragOriginModeId === 3 || dragOriginModeId === 5 || dragOriginModeId === 6;
+        sendLedCommand({
+          id: originIsRgb ? dragOriginModeId : 3,
+          b0: p.b0,
+          rgb: p.rgb,
+          priority: true
+        });
+      }
+    });
 
     // Dev Mode: Hidden LED Mode Probe (0x08 - 0x1F)
     const sendProbe = (id) => {
