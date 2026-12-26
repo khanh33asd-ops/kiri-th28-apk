@@ -4,9 +4,12 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 
 const protoCode = fs.readFileSync(new URL('../www/protocol.js', import.meta.url), 'utf8');
-const sandbox = { window: {} };
+const sandbox = { console };
+sandbox.window = sandbox;
+sandbox.self = sandbox;
+sandbox.globalThis = sandbox;
 vm.runInNewContext(protoCode, sandbox);
-const P = sandbox.window.KiriProtocol;
+const P = sandbox.KiriProtocol || sandbox.window.KiriProtocol;
 
 test('buildPacket creates valid 22-byte frame with checksum', () => {
   const pkt = P.buildPacket(0xB4, [0x01]);
