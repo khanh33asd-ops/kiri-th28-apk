@@ -1716,3 +1716,4 @@
     window.KiriLed?.initLedUi?.();
     window.KiriBle?.initBleBridge?.();
   });
+})();
