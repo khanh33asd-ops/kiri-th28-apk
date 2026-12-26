@@ -3,13 +3,11 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 
+// Thay đoạn vm.runInNewContext ở đầu tests/protocol.test.mjs bằng đoạn này:
 const protoCode = fs.readFileSync(new URL('../www/protocol.js', import.meta.url), 'utf8');
-const sandbox = { console };
-sandbox.window = sandbox;
-sandbox.self = sandbox;
-sandbox.globalThis = sandbox;
-vm.runInNewContext(protoCode, sandbox);
-const P = sandbox.KiriProtocol || sandbox.window.KiriProtocol;
+const sandbox = {};
+new Function('window', 'self', protoCode)(sandbox, sandbox);
+const P = sandbox.KiriProtocol;
 
 test('buildPacket creates valid 22-byte frame with checksum', () => {
   const pkt = P.buildPacket(0xB4, [0x01]);
