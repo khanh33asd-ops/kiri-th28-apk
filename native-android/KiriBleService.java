@@ -61,6 +61,11 @@ public class KiriBleService extends Service {
     public static final String ACTION_START_SCAN = "com.khanh33asd.kirith28ble.START_SCAN";
     public static final String ACTION_CONNECT = "com.khanh33asd.kirith28ble.CONNECT";
     public static final String ACTION_TIMER_ALARM = "com.khanh33asd.kirith28ble.TIMER_ALARM";
+    public static final String ACTION_TOGGLE_POWER = "com.khanh33asd.kirith28ble.TOGGLE_POWER";
+    public static final String ACTION_CYCLE_MODE = "com.khanh33asd.kirith28ble.CYCLE_MODE";
+
+    private static final int CMD_POWER = 0xB4;
+    private static final int CMD_SET_MODE = 0xB5;
 
     public static final String EXTRA_ADDRESS = "address";
     public static final String EXTRA_NAME = "name";
@@ -287,6 +292,68 @@ public class KiriBleService extends Service {
 
     public static KiriBleService getInstance() {
         return instance;
+    }
+
+    public boolean isPowerOn() {
+        return lastPwr;
+    }
+
+    private int nextCoolerMode(int current) {
+        if (current == 0x11) return 0x12; // L1 -> L2
+        if (current == 0x12) return 0x13; // L2 -> L3
+        if (current == 0x13) return 0x14; // L3 -> AI
+        return 0x11;                      // AI / Custom -> L1
+    }
+
+    private String modeShortLabel(int mode) {
+        if (mode == 0x11) return "L1";
+        if (mode == 0x12) return "L2";
+        if (mode == 0x13) return "L3";
+        if (mode == 0x14) return "AI";
+        if (mode == 0x15) return lastLevel >= 100 ? "Turbo" : ("C" + lastLevel + "%");
+        return "L1";
+    }
+
+    public String getTileSubtitle() {
+        if (!isConnected()) {
+            if ("connecting".equals(bleState) || "reconnecting".equals(bleState)) {
+                return "Đang kết nối...";
+            }
+            return "Chạm để kết nối";
+        }
+        if (lastB1RxAt <= 0) return "Đã kết nối";
+        if (!lastPwr) return String.format(Locale.US, "Tắt · %.1f°C", lastTempC);
+        return String.format(Locale.US, "%s · %.1f°C · %dW", modeShortLabel(lastMode), lastTempC, lastPwrW);
+    }
+
+    private void handleNotifTogglePower() {
+        if (!isConnected()) {
+            if (currentAddr != null && !currentAddr.isEmpty()) {
+                connectInternal(currentAddr, currentName, false);
+            } else {
+                startScanInternal();
+            }
+            updateNotification();
+            return;
+        }
+        int target = lastPwr ? 0x00 : 0x01;
+        enqueueTx(buildCoolerPacket(CMD_POWER, new byte[]{(byte) target}), "notif_pwr", true, true);
+        enqueueTx(buildCoolerPacket(0xB1, null), "notif_poll", true, true);
+        lastPwr = !lastPwr;
+        updateNotification();
+    }
+
+    private void handleNotifCycleMode() {
+        if (!isConnected()) return;
+        int next = nextCoolerMode(lastMode);
+        if (!lastPwr) {
+            enqueueTx(buildCoolerPacket(CMD_POWER, new byte[]{0x01}), "notif_pwr_on", true, true);
+            lastPwr = true;
+        }
+        enqueueTx(buildCoolerPacket(CMD_SET_MODE, new byte[]{(byte) next}), "notif_mode", true, true);
+        enqueueTx(buildCoolerPacket(0xB1, null), "notif_poll", true, true);
+        lastMode = next;
+        updateNotification();
     }
 
     public static void setEventListener(EventListener listener) {
@@ -530,6 +597,12 @@ public class KiriBleService extends Service {
                 } else if (ACTION_TIMER_ALARM.equals(action)) {
                     loadConfig();
                     handleTimerAlarm();
+                } else if (ACTION_TOGGLE_POWER.equals(action)) {
+                    loadConfig();
+                    handleNotifTogglePower();
+                } else if (ACTION_CYCLE_MODE.equals(action)) {
+                    loadConfig();
+                    handleNotifCycleMode();
                 }
             } catch (Throwable t) {
                 recordError(this, "onStartCommand:" + action, t);
@@ -617,11 +690,11 @@ public class KiriBleService extends Service {
 
     private String buildNotifText() {
         if ("connected".equals(bleState)) {
-            String base = currentName.isEmpty() ? currentAddr : currentName;
             if (lastB1RxAt > 0) {
-                return String.format(Locale.US, "%s · %.1f°C · %dW · %.1fV", base, lastTempC, lastPwrW, lastVolt);
+                String st = lastPwr ? ("BẬT · " + modeShortLabel(lastMode)) : "ĐANG TẮT";
+                return String.format(Locale.US, "%s · %.1f°C · %dW · %.1fV", st, lastTempC, lastPwrW, lastVolt);
             }
-            return "Đã kết nối: " + base;
+            return "Đã kết nối: " + (currentName.isEmpty() ? currentAddr : currentName);
         } else if ("connecting".equals(bleState) || "reconnecting".equals(bleState)) {
             return "Đang kết nối: " + (currentName.isEmpty() ? currentAddr : currentName);
         } else if (scanning) {
@@ -631,24 +704,40 @@ public class KiriBleService extends Service {
     }
 
     private Notification buildNotification(String text) {
-        Intent open = new Intent(this, MainActivity.class);
-        open.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
         int piFlags = Build.VERSION.SDK_INT >= Build.VERSION_CODES.M
                 ? PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
                 : PendingIntent.FLAG_UPDATE_CURRENT;
-        PendingIntent pi = PendingIntent.getActivity(this, 0, open, piFlags);
+
+        Intent open = new Intent(this, MainActivity.class);
+        open.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        PendingIntent piOpen = PendingIntent.getActivity(this, 0, open, piFlags);
+
+        Intent pwrIntent = new Intent(this, KiriBleService.class).setAction(ACTION_TOGGLE_POWER);
+        PendingIntent piPwr = PendingIntent.getService(this, 2, pwrIntent, piFlags);
+
+        Intent modeIntent = new Intent(this, KiriBleService.class).setAction(ACTION_CYCLE_MODE);
+        PendingIntent piMode = PendingIntent.getService(this, 3, modeIntent, piFlags);
+
         int icon = getApplicationInfo().icon != 0
                 ? getApplicationInfo().icon
                 : android.R.drawable.stat_sys_data_bluetooth;
 
-        return new NotificationCompat.Builder(this, CHANNEL_ID)
+        NotificationCompat.Builder b = new NotificationCompat.Builder(this, CHANNEL_ID)
                 .setContentTitle("Kiri TH28 Pro Max")
                 .setContentText(text)
                 .setSmallIcon(icon)
                 .setOngoing(true)
                 .setSilent(true)
-                .setContentIntent(pi)
-                .build();
+                .setOnlyAlertOnce(true)
+                .setContentIntent(piOpen);
+
+        if (isConnected()) {
+            String pwrLabel = lastPwr ? "Tắt sò" : "Bật sò";
+            String modeLabel = modeShortLabel(lastMode) + " → " + modeShortLabel(nextCoolerMode(lastMode));
+            b.addAction(0, pwrLabel, piPwr);
+            b.addAction(0, modeLabel, piMode);
+        }
+        return b.build();
     }
 
     private void showAlertNotification(String title, String text) {
@@ -696,6 +785,7 @@ public class KiriBleService extends Service {
         try {
             NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
             if (nm != null) nm.notify(NOTIF_ID, buildNotification(buildNotifText()));
+            KiriQuickTileService.requestRefresh(this);
         } catch (Throwable ignored) {}
     }
 
