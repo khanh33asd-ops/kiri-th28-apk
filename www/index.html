@@ -284,104 +284,101 @@
       to { transform: rotate(360deg); }
     }
 
-    .cooler-round-btns {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 30px;
-      margin-top: -6px;
-      margin-bottom: 10px;
-      position: relative;
-      z-index: 4;
+      /* ================= QUICK MODE STRIP (L1 / L2 / L3) ================= */
+    .mode-strip {
+      width: 100%;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      margin-top: 2px;
     }
 
-    .round-ctrl-wrap {
+    .mode-pill {
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 5px;
-    }
-
-    .round-ctrl-btn {
-      width: 52px;
-      height: 52px;
-      border-radius: 50%;
-      border: 1.5px solid #CBD5E1;
-      background: radial-gradient(circle at 32% 28%, #FFFFFF 0%, #E2E8F0 72%, #CBD5E1 100%);
-      color: #334155;
-      display: inline-flex;
-      align-items: center;
       justify-content: center;
-      box-shadow:
-        0 6px 14px rgba(15, 23, 42, 0.14),
-        inset 0 1px 1px rgba(255, 255, 255, 0.9),
-        inset 0 -2px 4px rgba(15, 23, 42, 0.12);
-      transition: transform 0.12s ease, border-color 0.2s ease, box-shadow 0.2s ease, color 0.2s ease;
+      gap: 2px;
+      padding: 11px 8px;
+      border-radius: 15px;
+      border: 1.5px solid var(--border);
+      background: var(--bg-card);
+      color: var(--text);
+      box-shadow: var(--shadow);
       cursor: pointer;
+      transition: transform 0.12s ease, border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
     }
-
-    html[data-theme="dark"] .round-ctrl-btn {
-      border-color: #3A4454;
-      background: radial-gradient(circle at 32% 28%, #2E3746 0%, #171C24 68%, #10141A 100%);
-      color: #CBD5E1;
-      box-shadow:
-        0 6px 14px rgba(0, 0, 0, 0.45),
-        inset 0 1px 1px rgba(255, 255, 255, 0.14),
-        inset 0 -2px 4px rgba(0, 0, 0, 0.5);
-    }
-
-    .round-ctrl-btn:active {
-      transform: scale(0.92);
-    }
-
-    .round-ctrl-btn svg {
-      width: 21px;
-      height: 21px;
-      fill: none;
-      stroke: currentColor;
-      stroke-width: 2.3;
-      stroke-linecap: round;
-      stroke-linejoin: round;
-    }
-
-    .round-ctrl-btn.is-on {
-      border-color: #18D964;
-      color: #12B854;
-      box-shadow:
-        0 0 16px rgba(24, 217, 100, 0.34),
-        0 6px 14px rgba(15, 23, 42, 0.16);
-    }
-
-    html[data-theme="dark"] .round-ctrl-btn.is-on {
-      color: #22EE70;
-      box-shadow:
-        0 0 16px rgba(34, 238, 112, 0.38),
-        0 6px 14px rgba(0, 0, 0, 0.48),
-        inset 0 1px 1px rgba(255, 255, 255, 0.18);
-    }
-
-    .round-ctrl-btn.mode-btn {
-      font-size: 13px;
+    .mode-pill:active { transform: scale(0.96); }
+    .mode-pill-name {
+      font-size: 15px;
       font-weight: 800;
       letter-spacing: 0.4px;
+      line-height: 1.15;
     }
-
-    .round-ctrl-btn.mode-btn[data-mode="L1"] { border-color: #38BDF8; color: #0284C7; box-shadow: 0 0 12px rgba(56, 189, 248, 0.28), 0 6px 14px rgba(15, 23, 42, 0.12); }
-    .round-ctrl-btn.mode-btn[data-mode="L2"] { border-color: #22C55E; color: #16A34A; box-shadow: 0 0 12px rgba(34, 197, 94, 0.28), 0 6px 14px rgba(15, 23, 42, 0.12); }
-    .round-ctrl-btn.mode-btn[data-mode="L3"] { border-color: #F97316; color: #EA580C; box-shadow: 0 0 14px rgba(249, 115, 22, 0.34), 0 6px 14px rgba(15, 23, 42, 0.12); }
-    .round-ctrl-btn.mode-btn[data-mode="AI"] { border-color: #A855F7; color: #9333EA; box-shadow: 0 0 14px rgba(168, 85, 247, 0.34), 0 6px 14px rgba(15, 23, 42, 0.12); }
-    .round-ctrl-btn.mode-btn[data-mode="TB"] { border-color: #EF4444; color: #DC2626; box-shadow: 0 0 16px rgba(239, 68, 68, 0.4), 0 6px 14px rgba(15, 23, 42, 0.14); }
-
-    html[data-theme="dark"] .round-ctrl-btn.mode-btn[data-mode="L1"] { color: #38BDF8; }
-    html[data-theme="dark"] .round-ctrl-btn.mode-btn[data-mode="L2"] { color: #4ADE80; }
-    html[data-theme="dark"] .round-ctrl-btn.mode-btn[data-mode="L3"] { color: #FB923C; }
-    html[data-theme="dark"] .round-ctrl-btn.mode-btn[data-mode="AI"] { color: #C084FC; }
-    html[data-theme="dark"] .round-ctrl-btn.mode-btn[data-mode="TB"] { color: #F87171; }
-
-    .round-ctrl-lbl {
+    .mode-pill-watt {
       font-size: 11px;
       font-weight: 600;
       color: var(--text-sub);
+    }
+
+    .mode-pill[data-quick-mode="0x11"].active {
+      border-color: #38BDF8;
+      background: rgba(56, 189, 248, 0.13);
+      color: #0284C7;
+      box-shadow: 0 0 14px rgba(56, 189, 248, 0.24);
+    }
+    .mode-pill[data-quick-mode="0x12"].active {
+      border-color: #22C55E;
+      background: rgba(34, 197, 94, 0.14);
+      color: #16A34A;
+      box-shadow: 0 0 14px rgba(34, 197, 94, 0.24);
+    }
+    .mode-pill[data-quick-mode="0x13"].active {
+      border-color: #F97316;
+      background: rgba(249, 115, 22, 0.14);
+      color: #EA580C;
+      box-shadow: 0 0 16px rgba(249, 115, 22, 0.28);
+    }
+    .mode-pill.active .mode-pill-watt { color: currentColor; opacity: 0.88; }
+
+    html[data-theme="dark"] .mode-pill[data-quick-mode="0x11"].active { color: #38BDF8; }
+    html[data-theme="dark"] .mode-pill[data-quick-mode="0x12"].active { color: #4ADE80; }
+    html[data-theme="dark"] .mode-pill[data-quick-mode="0x13"].active { color: #FB923C; }
+
+    .feat-card-wide {
+      grid-column: 1 / -1;
+      min-height: 82px;
+      flex-direction: row;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .feat-card-wide .feat-wide-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+    .feat-card-wide .feat-title { margin-top: 0; }
+
+    .sheet-mode-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .sheet-mode-grid .feat-card {
+      min-height: 88px;
+      padding: 12px;
+      box-shadow: none;
+      background: var(--bg-soft);
+    }
+    .sheet-mode-grid .feat-card.active {
+      background: linear-gradient(180deg, var(--acc-soft) 0%, var(--bg-card) 100%);
+    }
+    .sheet-mode-grid #cardAfk {
+      grid-column: 1 / -1;
+      min-height: 76px;
     }
 
     .hero-badges {
@@ -1072,38 +1069,50 @@
       </div>
 
       <div class="hero-wrap">
-        <div class="cooler-stage" id="heroStage">
+               <div class="cooler-stage" id="heroStage">
           <div class="cooler-shadow"></div>
           <div class="cooler-glow" id="heroGlow"></div>
           <svg class="cooler-svg" viewBox="0 0 240 240" aria-hidden="true">
             <defs>
-              <radialGradient id="thChassisGrad" cx="34%" cy="24%" r="76%">
-                <stop offset="0%" stop-color="#3F4A5C"/>
-                <stop offset="48%" stop-color="#1E242E"/>
-                <stop offset="100%" stop-color="#0E1218"/>
+              <radialGradient id="thOuterSkirt" cx="50%" cy="35%" r="65%">
+                <stop offset="0%" stop-color="#2B3444"/>
+                <stop offset="65%" stop-color="#141922"/>
+                <stop offset="100%" stop-color="#07090D"/>
               </radialGradient>
-              <linearGradient id="thBevelGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stop-color="#768499"/>
-                <stop offset="45%" stop-color="#2D3542"/>
-                <stop offset="100%" stop-color="#11151C"/>
+              <radialGradient id="thChassisGrad" cx="32%" cy="22%" r="78%">
+                <stop offset="0%" stop-color="#536178"/>
+                <stop offset="38%" stop-color="#242C38"/>
+                <stop offset="78%" stop-color="#12161E"/>
+                <stop offset="100%" stop-color="#0A0D12"/>
+              </radialGradient>
+              <linearGradient id="thBevelGrad" x1="10%" y1="0%" x2="90%" y2="100%">
+                <stop offset="0%" stop-color="#94A3B8"/>
+                <stop offset="28%" stop-color="#475569"/>
+                <stop offset="68%" stop-color="#1E2530"/>
+                <stop offset="100%" stop-color="#0C1016"/>
               </linearGradient>
-              <radialGradient id="thChamberGrad" cx="50%" cy="46%" r="54%">
-                <stop offset="0%" stop-color="#080B10"/>
-                <stop offset="76%" stop-color="#0F141D"/>
-                <stop offset="100%" stop-color="#1C2330"/>
+              <radialGradient id="thChamberGrad" cx="50%" cy="42%" r="58%">
+                <stop offset="0%" stop-color="#05070B"/>
+                <stop offset="68%" stop-color="#0B1018"/>
+                <stop offset="100%" stop-color="#1D2636"/>
               </radialGradient>
               <linearGradient id="thBladeGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stop-color="#526074"/>
-                <stop offset="48%" stop-color="#2C3544"/>
-                <stop offset="100%" stop-color="#161B24"/>
+                <stop offset="0%" stop-color="#6B7A90"/>
+                <stop offset="42%" stop-color="#333E4F"/>
+                <stop offset="100%" stop-color="#121720"/>
               </linearGradient>
-              <radialGradient id="thHubGrad" cx="35%" cy="30%" r="72%">
-                <stop offset="0%" stop-color="#475366"/>
-                <stop offset="55%" stop-color="#1B212B"/>
-                <stop offset="100%" stop-color="#0D1117"/>
+              <radialGradient id="thHubGrad" cx="34%" cy="26%" r="76%">
+                <stop offset="0%" stop-color="#64748B"/>
+                <stop offset="46%" stop-color="#232B38"/>
+                <stop offset="100%" stop-color="#0B0F15"/>
               </radialGradient>
-              <filter id="thLedBlur" x="-30%" y="-30%" width="160%" height="160%">
-                <feGaussianBlur stdDeviation="5.5" result="blur"/>
+              <linearGradient id="thGlassGlint" x1="15%" y1="0%" x2="70%" y2="100%">
+                <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.16"/>
+                <stop offset="45%" stop-color="#FFFFFF" stop-opacity="0.02"/>
+                <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+              </linearGradient>
+              <filter id="thLedBlur" x="-35%" y="-35%" width="170%" height="170%">
+                <feGaussianBlur stdDeviation="5.2" result="blur"/>
                 <feMerge>
                   <feMergeNode in="blur"/>
                   <feMergeNode in="SourceGraphic"/>
@@ -1111,7 +1120,68 @@
               </filter>
             </defs>
 
-            <circle cx="120" cy="123" r="105" fill="#090C11" opacity="0.72"/>
+            <!-- Đế nổi 3D -->
+            <circle cx="120" cy="126" r="106" fill="url(#thOuterSkirt)" opacity="0.92"/>
+            <circle cx="120" cy="120" r="105" fill="url(#thChassisGrad)" stroke="url(#thBevelGrad)" stroke-width="4.5"/>
+            <circle cx="120" cy="120" r="99" fill="none" stroke="rgba(255,255,255,0.11)" stroke-width="1"/>
+
+            <!-- Khe tản nhiệt CNC quanh viền -->
+            <g stroke="#080B10" stroke-width="3.6" stroke-linecap="round" opacity="0.92">
+              <line x1="120" y1="20" x2="120" y2="31"/><line x1="145.9" y1="23.4" x2="143" y2="34"/>
+              <line x1="170" y1="33.4" x2="164.5" y2="42.9"/><line x1="190.7" y1="49.3" x2="182.9" y2="57.1"/>
+              <line x1="206.6" y1="70" x2="197.1" y2="75.5"/><line x1="216.6" y1="94.1" x2="206" y2="97"/>
+              <line x1="220" y1="120" x2="209" y2="120"/><line x1="216.6" y1="145.9" x2="206" y2="143"/>
+              <line x1="206.6" y1="170" x2="197.1" y2="164.5"/><line x1="190.7" y1="190.7" x2="182.9" y2="182.9"/>
+              <line x1="170" y1="206.6" x2="164.5" y2="197.1"/><line x1="145.9" y1="216.6" x2="143" y2="206"/>
+              <line x1="120" y1="220" x2="120" y2="209"/><line x1="94.1" y1="216.6" x2="97" y2="206"/>
+              <line x1="70" y1="206.6" x2="75.5" y2="197.1"/><line x1="49.3" y1="190.7" x2="57.1" y2="182.9"/>
+              <line x1="33.4" y1="170" x2="42.9" y2="164.5"/><line x1="23.4" y1="145.9" x2="34" y2="143"/>
+              <line x1="20" y1="120" x2="31" y2="120"/><line x1="23.4" y1="94.1" x2="34" y2="97"/>
+              <line x1="33.4" y1="70" x2="42.9" y2="75.5"/><line x1="49.3" y1="49.3" x2="57.1" y2="57.1"/>
+              <line x1="70" y1="33.4" x2="75.5" y2="42.9"/><line x1="94.1" y1="23.4" x2="97" y2="34"/>
+            </g>
+
+            <!-- Rãnh LED RGB -->
+            <circle cx="120" cy="120" r="85.5" fill="none" stroke="#0C1118" stroke-width="11"/>
+            <circle id="heroRgbRing" cx="120" cy="120" r="84" fill="none" stroke="#18D964" stroke-width="6.8" stroke-opacity="0.92" filter="url(#thLedBlur)"/>
+            <circle id="heroRgbRingCore" cx="120" cy="120" r="84" fill="none" stroke="#FFFFFF" stroke-width="1.4" stroke-opacity="0.52"/>
+
+            <!-- Buồng quạt + 4 thanh giằng -->
+            <circle cx="120" cy="120" r="78" fill="url(#thChamberGrad)" stroke="#2A3443" stroke-width="2"/>
+            <circle cx="120" cy="120" r="68" fill="none" stroke="rgba(255,255,255,0.045)" stroke-width="1"/>
+            <g stroke="#18202D" stroke-width="4" stroke-linecap="round" opacity="0.72">
+              <line x1="120" y1="120" x2="120" y2="44"/>
+              <line x1="120" y1="120" x2="196" y2="120"/>
+              <line x1="120" y1="120" x2="120" y2="196"/>
+              <line x1="120" y1="120" x2="44" y2="120"/>
+            </g>
+
+            <!-- 9 cánh quạt cong khí động học -->
+            <g id="heroFanBlades" class="fan-blades">
+              <path d="M120 120 C110 92, 113 60, 132 47 C144 54, 140 88, 120 120 Z" fill="url(#thBladeGrad)" stroke="#090D13" stroke-width="0.9"/>
+              <path d="M120 120 C110 92, 113 60, 132 47 C144 54, 140 88, 120 120 Z" fill="url(#thBladeGrad)" stroke="#090D13" stroke-width="0.9" transform="rotate(40 120 120)"/>
+              <path d="M120 120 C110 92, 113 60, 132 47 C144 54, 140 88, 120 120 Z" fill="url(#thBladeGrad)" stroke="#090D13" stroke-width="0.9" transform="rotate(80 120 120)"/>
+              <path d="M120 120 C110 92, 113 60, 132 47 C144 54, 140 88, 120 120 Z" fill="url(#thBladeGrad)" stroke="#090D13" stroke-width="0.9" transform="rotate(120 120 120)"/>
+              <path d="M120 120 C110 92, 113 60, 132 47 C144 54, 140 88, 120 120 Z" fill="url(#thBladeGrad)" stroke="#090D13" stroke-width="0.9" transform="rotate(160 120 120)"/>
+              <path d="M120 120 C110 92, 113 60, 132 47 C144 54, 140 88, 120 120 Z" fill="url(#thBladeGrad)" stroke="#090D13" stroke-width="0.9" transform="rotate(200 120 120)"/>
+              <path d="M120 120 C110 92, 113 60, 132 47 C144 54, 140 88, 120 120 Z" fill="url(#thBladeGrad)" stroke="#090D13" stroke-width="0.9" transform="rotate(240 120 120)"/>
+              <path d="M120 120 C110 92, 113 60, 132 47 C144 54, 140 88, 120 120 Z" fill="url(#thBladeGrad)" stroke="#090D13" stroke-width="0.9" transform="rotate(280 120 120)"/>
+              <path d="M120 120 C110 92, 113 60, 132 47 C144 54, 140 88, 120 120 Z" fill="url(#thBladeGrad)" stroke="#090D13" stroke-width="0.9" transform="rotate(320 120 120)"/>
+            </g>
+
+            <!-- Nắp tâm phay xước -->
+            <circle cx="120" cy="120" r="27" fill="rgba(0,0,0,0.52)"/>
+            <circle cx="120" cy="120" r="24.5" fill="url(#thHubGrad)" stroke="#55657D" stroke-width="2"/>
+            <circle cx="120" cy="120" r="19.5" fill="none" stroke="rgba(255,255,255,0.12)" stroke-width="0.9"/>
+            <text x="120" y="121" text-anchor="middle" fill="#E2E8F0" font-size="10.5" font-weight="800" letter-spacing="1.2">TH28</text>
+            <text x="120" y="131" text-anchor="middle" fill="#38BDF8" font-size="5.6" font-weight="700" letter-spacing="1.6">PRO</text>
+
+            <!-- Bóng phản chiếu mặt kính -->
+            <path d="M40 94 A86 86 0 0 1 196 86 A110 70 0 0 0 40 94 Z" fill="url(#thGlassGlint)"/>
+          </svg>
+        </div>
+
+        <circle cx="120" cy="123" r="105" fill="#090C11" opacity="0.72"/>
             <circle cx="120" cy="120" r="104" fill="url(#thChassisGrad)" stroke="url(#thBevelGrad)" stroke-width="4"/>
             <circle cx="120" cy="120" r="97" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="1"/>
 
@@ -1154,68 +1224,35 @@
           </svg>
         </div>
 
-        <div class="cooler-round-btns">
-          <div class="round-ctrl-wrap">
-            <button type="button" class="round-ctrl-btn" id="heroQuickPwrBtn" aria-label="Bật hoặc tắt sò lạnh">
-              <svg viewBox="0 0 24 24"><path d="M12 3v9"/><path d="M18.36 6.64a9 9 0 1 1-12.73 0"/></svg>
-            </button>
-            <span class="round-ctrl-lbl" id="heroQuickPwrLbl">Nguồn</span>
-          </div>
-          <div class="round-ctrl-wrap">
-            <button type="button" class="round-ctrl-btn mode-btn" id="heroQuickModeBtn" data-mode="L1" aria-label="Đổi chế độ L1, L2, L3, AI">L1</button>
-            <span class="round-ctrl-lbl" id="heroQuickModeLbl">Chế độ</span>
-          </div>
-        </div>
-
-        <div class="hero-badges">
-          <button type="button" class="status-pill" id="heroConnPill">
-            <span class="status-dot"></span>
-            <span id="heroConnText" data-i18n="bleDisconnected">Chưa kết nối</span>
-          </button>
-          <button type="button" class="status-pill timer-pill hidden" id="heroTimerPill">
-            <span id="heroTimerText">00:00</span>
-          </button>
-        </div>
-      </div>
-
-      <div class="telemetry-bar">
-        <div class="t-col">
-          <div class="t-val" id="valTempWrap">
-            <span id="valTemp">--</span><span class="t-unit">°C</span><span class="t-trend" id="tempTrend"></span>
-          </div>
-          <div class="t-lbl" data-i18n="lblTemp">Nhiệt độ</div>
-        </div>
-
-        <button type="button" class="t-col clickable" id="btnColVolt">
-          <div class="t-val"><span id="valVolt">--</span><span class="t-unit">V</span></div>
-          <div class="t-lbl" id="valPdRail">PD --</div>
+              <div class="mode-strip" role="group" aria-label="Chế độ nhanh L1 L2 L3">
+        <button type="button" class="mode-pill" id="modeBtnL1" data-quick-mode="0x11">
+          <span class="mode-pill-name">L1</span>
+          <span class="mode-pill-watt">~16W</span>
         </button>
-
-        <button type="button" class="t-col clickable" id="btnColPower">
-          <div class="t-val"><span id="valPower">--</span><span class="t-unit">W</span></div>
-          <div class="t-lbl" data-i18n="lblPower">Công suất</div>
+        <button type="button" class="mode-pill" id="modeBtnL2" data-quick-mode="0x12">
+          <span class="mode-pill-name">L2</span>
+          <span class="mode-pill-watt">~24W</span>
         </button>
-
-        <div class="t-col">
-          <button type="button" class="pwr-switch" id="pwrToggleBtn" aria-label="Power"></button>
-          <div class="t-lbl" id="valPwrState" data-i18n="pwrOff">Đang tắt</div>
-        </div>
+        <button type="button" class="mode-pill" id="modeBtnL3" data-quick-mode="0x13">
+          <span class="mode-pill-name">L3</span>
+          <span class="mode-pill-watt">34W</span>
+        </button>
       </div>
 
       <div class="grid-2x3">
-        <div class="feat-card" id="cardPerf" role="button" tabindex="0">
-          <div class="feat-top">
+        <div class="feat-card feat-card-wide" id="cardPerf" role="button" tabindex="0">
+          <div class="feat-wide-left">
             <span class="feat-ico">
               <svg viewBox="0 0 24 24"><path d="M12 2v4m0 12v4M4.93 4.93l2.83 2.83m8.48 8.48l2.83 2.83M2 12h4m12 0h4M4.93 19.07l2.83-2.83m8.48-8.48l2.83-2.83"/></svg>
             </span>
-            <button type="button" class="feat-arrow" id="btnPerfDetail" aria-label="Custom level">
-              <svg viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg>
-            </button>
+            <div>
+              <div class="feat-title" data-i18n="cardPerf">Chế độ hiệu năng</div>
+              <div class="feat-sub" id="subPerf">L1 · ~16W</div>
+            </div>
           </div>
-          <div>
-            <div class="feat-title" data-i18n="cardPerf">Chế độ hiệu năng</div>
-            <div class="feat-sub" id="subPerf">L1 · 35%</div>
-          </div>
+          <button type="button" class="feat-arrow" id="btnPerfDetail" aria-label="Custom level">
+            <svg viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg>
+          </button>
         </div>
 
         <button type="button" class="feat-card" id="cardLed">
@@ -1231,47 +1268,8 @@
             <div class="feat-title" data-i18n="cardLed">Đèn LED</div>
             <div class="feat-sub">
               <span class="swatch-mini" id="cardLedSwatch" style="background:#18D964"></span>
-              <span id="subLed">Chuyển sắc êm</span>
+              <span id="subLed">Đơn sắc tĩnh</span>
             </div>
-          </div>
-        </button>
-
-        <button type="button" class="feat-card" id="cardTurbo">
-          <div class="feat-top">
-            <span class="feat-ico">
-              <svg viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
-            </span>
-            <span class="feat-dot"></span>
-          </div>
-          <div>
-            <div class="feat-title" data-i18n="cardTurbo">Turbo</div>
-            <div class="feat-sub" data-i18n="subTurbo">Cực đại · 37W</div>
-          </div>
-        </button>
-
-        <button type="button" class="feat-card" id="cardAi">
-          <div class="feat-top">
-            <span class="feat-ico">
-              <svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4"/><circle cx="9.5" cy="10" r="1.2"/><circle cx="14.5" cy="10" r="1.2"/><path d="M9 15c1.5 1.2 4.5 1.2 6 0"/></svg>
-            </span>
-            <span class="feat-dot"></span>
-          </div>
-          <div>
-            <div class="feat-title" data-i18n="cardAi">AI thông minh</div>
-            <div class="feat-sub" id="subAi" data-i18n="subAi">Tự điều tiết + LED</div>
-          </div>
-        </button>
-
-        <button type="button" class="feat-card" id="cardAfk">
-          <div class="feat-top">
-            <span class="feat-ico">
-              <svg viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
-            </span>
-            <span class="feat-dot"></span>
-          </div>
-          <div>
-            <div class="feat-title" data-i18n="cardAfk">Game / AFK</div>
-            <div class="feat-sub" id="subAfk" data-i18n="subAfk">Tắt LED · Bảo vệ nền</div>
           </div>
         </button>
 
@@ -1290,6 +1288,7 @@
           </div>
         </button>
       </div>
+
 
       <!-- Dòng xem nhanh HEX gói 0xB1 để đối chiếu nhiệt độ 4–5°C -->
       <div class="b1-quick-debug hidden" id="b1QuickDebug">0xB1 HEX: --</div>
@@ -1682,10 +1681,49 @@
         </button>
       </div>
       <div class="chip-group" style="margin-bottom:14px;">
-        <button type="button" class="chip" data-mode-pick="0x11">L1 · Êm</button>
-        <button type="button" class="chip" data-mode-pick="0x12">L2 · Cân bằng</button>
+        <button type="button" class="chip" data-mode-pick="0x11">L1 · ~16W</button>
+        <button type="button" class="chip" data-mode-pick="0x12">L2 · ~24W</button>
         <button type="button" class="chip" data-mode-pick="0x13">L3 · 34W</button>
-        <button type="button" class="chip" data-mode-pick="0x14">AI</button>
+      </div>
+      <div class="sheet-mode-grid">
+        <button type="button" class="feat-card" id="cardTurbo">
+          <div class="feat-top">
+            <span class="feat-ico">
+              <svg viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+            </span>
+            <span class="feat-dot"></span>
+          </div>
+          <div>
+            <div class="feat-title" data-i18n="cardTurbo">Turbo</div>
+            <div class="feat-sub" data-i18n="subTurbo">Cực đại · 37W</div>
+          </div>
+        </button>
+
+        <button type="button" class="feat-card" id="cardAi">
+          <div class="feat-top">
+            <span class="feat-ico">
+              <svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4"/><circle cx="9.5" cy="10" r="1.2"/><circle cx="14.5" cy="10" r="1.2"/><path d="M9 15c1.5 1.2 4.5 1.2 6 0"/></svg>
+            </span>
+            <span class="feat-dot"></span>
+          </div>
+          <div>
+            <div class="feat-title" data-i18n="cardAi">AI thông minh</div>
+            <div class="feat-sub" id="subAi" data-i18n="subAi">Tự điều tiết + LED</div>
+          </div>
+        </button>
+
+        <button type="button" class="feat-card" id="cardAfk">
+          <div class="feat-top">
+            <span class="feat-ico">
+              <svg viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+            </span>
+            <span class="feat-dot"></span>
+          </div>
+          <div>
+            <div class="feat-title" data-i18n="cardAfk">Game / AFK</div>
+            <div class="feat-sub" id="subAfk" data-i18n="subAfk">Tắt LED · Bảo vệ nền</div>
+          </div>
+        </button>
       </div>
       <div class="slider-block" style="border-bottom:none;">
         <div class="slider-head">
