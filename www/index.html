@@ -188,49 +188,200 @@
       color: var(--text);
     }
 
-    /* ================= HERO COOLER (PIVA STYLE) ================= */
+    /* ================= HERO COOLER 3D (TH28 STYLE) ================= */
     .hero-wrap {
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      padding: 6px 0 4px;
+      padding: 8px 0 6px;
       position: relative;
     }
 
     .cooler-stage {
       position: relative;
-      width: 204px;
-      height: 204px;
+      width: 236px;
+      height: 236px;
       display: flex;
       align-items: center;
       justify-content: center;
+      perspective: 700px;
     }
 
     .cooler-glow {
       position: absolute;
-      inset: 14px;
+      inset: 8px;
       border-radius: 50%;
-      background: radial-gradient(circle, rgba(24, 217, 100, 0.28) 0%, rgba(24, 217, 100, 0) 70%);
-      opacity: 0.35;
-      transition: opacity 0.3s ease, background 0.3s ease;
+      background: radial-gradient(circle, rgba(24, 217, 100, 0.42) 0%, rgba(24, 217, 100, 0.14) 48%, rgba(24, 217, 100, 0) 74%);
+      opacity: 0.45;
+      filter: blur(11px);
+      transition: opacity 0.3s ease, background 0.3s ease, transform 0.3s ease;
       pointer-events: none;
+      z-index: 1;
+    }
+
+    .cooler-shadow {
+      position: absolute;
+      bottom: 14px;
+      width: 158px;
+      height: 26px;
+      border-radius: 50%;
+      background: radial-gradient(ellipse, rgba(15, 23, 42, 0.38) 0%, rgba(15, 23, 42, 0) 72%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    html[data-theme="dark"] .cooler-shadow {
+      background: radial-gradient(ellipse, rgba(0, 0, 0, 0.65) 0%, rgba(0, 0, 0, 0) 72%);
+    }
+
+    .cooler-stage.is-freezing .cooler-glow {
+      background: radial-gradient(circle, rgba(56, 189, 248, 0.56) 0%, rgba(14, 165, 233, 0.2) 50%, rgba(14, 165, 233, 0) 76%) !important;
+      opacity: 0.88 !important;
+      animation: frostBreath 2.8s ease-in-out infinite;
+    }
+
+    .cooler-stage.is-hot .cooler-glow {
+      background: radial-gradient(circle, rgba(249, 115, 22, 0.58) 0%, rgba(239, 68, 68, 0.24) 52%, rgba(239, 68, 68, 0) 76%) !important;
+      opacity: 0.94 !important;
+      animation: heatPulse 1.3s ease-in-out infinite;
+    }
+
+    @keyframes frostBreath {
+      0%, 100% { transform: scale(0.97); opacity: 0.72; }
+      50% { transform: scale(1.06); opacity: 0.96; }
+    }
+
+    @keyframes heatPulse {
+      0%, 100% { transform: scale(0.98); opacity: 0.76; }
+      50% { transform: scale(1.07); opacity: 1; }
     }
 
     .cooler-svg {
-      width: 184px;
-      height: 184px;
+      width: 214px;
+      height: 214px;
       position: relative;
       z-index: 2;
+      transform: rotateX(8deg);
+      filter: drop-shadow(0 16px 24px rgba(15, 23, 42, 0.28));
+      transition: transform 0.35s ease;
     }
 
-    .fan-blades { transform-origin: 100px 100px; }
+    html[data-theme="dark"] .cooler-svg {
+      filter: drop-shadow(0 18px 28px rgba(0, 0, 0, 0.58));
+    }
+
+    .cooler-stage.is-running .cooler-svg {
+      transform: rotateX(6deg) translateY(-1px);
+    }
+
+    .fan-blades { transform-origin: 120px 120px; }
     .fan-blades.spinning {
       animation: spinFan var(--fan-dur, 2.2s) linear infinite;
     }
     @keyframes spinFan {
       from { transform: rotate(0deg); }
       to { transform: rotate(360deg); }
+    }
+
+    .cooler-round-btns {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 30px;
+      margin-top: -6px;
+      margin-bottom: 10px;
+      position: relative;
+      z-index: 4;
+    }
+
+    .round-ctrl-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .round-ctrl-btn {
+      width: 52px;
+      height: 52px;
+      border-radius: 50%;
+      border: 1.5px solid #CBD5E1;
+      background: radial-gradient(circle at 32% 28%, #FFFFFF 0%, #E2E8F0 72%, #CBD5E1 100%);
+      color: #334155;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow:
+        0 6px 14px rgba(15, 23, 42, 0.14),
+        inset 0 1px 1px rgba(255, 255, 255, 0.9),
+        inset 0 -2px 4px rgba(15, 23, 42, 0.12);
+      transition: transform 0.12s ease, border-color 0.2s ease, box-shadow 0.2s ease, color 0.2s ease;
+      cursor: pointer;
+    }
+
+    html[data-theme="dark"] .round-ctrl-btn {
+      border-color: #3A4454;
+      background: radial-gradient(circle at 32% 28%, #2E3746 0%, #171C24 68%, #10141A 100%);
+      color: #CBD5E1;
+      box-shadow:
+        0 6px 14px rgba(0, 0, 0, 0.45),
+        inset 0 1px 1px rgba(255, 255, 255, 0.14),
+        inset 0 -2px 4px rgba(0, 0, 0, 0.5);
+    }
+
+    .round-ctrl-btn:active {
+      transform: scale(0.92);
+    }
+
+    .round-ctrl-btn svg {
+      width: 21px;
+      height: 21px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 2.3;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .round-ctrl-btn.is-on {
+      border-color: #18D964;
+      color: #12B854;
+      box-shadow:
+        0 0 16px rgba(24, 217, 100, 0.34),
+        0 6px 14px rgba(15, 23, 42, 0.16);
+    }
+
+    html[data-theme="dark"] .round-ctrl-btn.is-on {
+      color: #22EE70;
+      box-shadow:
+        0 0 16px rgba(34, 238, 112, 0.38),
+        0 6px 14px rgba(0, 0, 0, 0.48),
+        inset 0 1px 1px rgba(255, 255, 255, 0.18);
+    }
+
+    .round-ctrl-btn.mode-btn {
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 0.4px;
+    }
+
+    .round-ctrl-btn.mode-btn[data-mode="L1"] { border-color: #38BDF8; color: #0284C7; box-shadow: 0 0 12px rgba(56, 189, 248, 0.28), 0 6px 14px rgba(15, 23, 42, 0.12); }
+    .round-ctrl-btn.mode-btn[data-mode="L2"] { border-color: #22C55E; color: #16A34A; box-shadow: 0 0 12px rgba(34, 197, 94, 0.28), 0 6px 14px rgba(15, 23, 42, 0.12); }
+    .round-ctrl-btn.mode-btn[data-mode="L3"] { border-color: #F97316; color: #EA580C; box-shadow: 0 0 14px rgba(249, 115, 22, 0.34), 0 6px 14px rgba(15, 23, 42, 0.12); }
+    .round-ctrl-btn.mode-btn[data-mode="AI"] { border-color: #A855F7; color: #9333EA; box-shadow: 0 0 14px rgba(168, 85, 247, 0.34), 0 6px 14px rgba(15, 23, 42, 0.12); }
+    .round-ctrl-btn.mode-btn[data-mode="TB"] { border-color: #EF4444; color: #DC2626; box-shadow: 0 0 16px rgba(239, 68, 68, 0.4), 0 6px 14px rgba(15, 23, 42, 0.14); }
+
+    html[data-theme="dark"] .round-ctrl-btn.mode-btn[data-mode="L1"] { color: #38BDF8; }
+    html[data-theme="dark"] .round-ctrl-btn.mode-btn[data-mode="L2"] { color: #4ADE80; }
+    html[data-theme="dark"] .round-ctrl-btn.mode-btn[data-mode="L3"] { color: #FB923C; }
+    html[data-theme="dark"] .round-ctrl-btn.mode-btn[data-mode="AI"] { color: #C084FC; }
+    html[data-theme="dark"] .round-ctrl-btn.mode-btn[data-mode="TB"] { color: #F87171; }
+
+    .round-ctrl-lbl {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-sub);
     }
 
     .hero-badges {
@@ -922,33 +1073,98 @@
 
       <div class="hero-wrap">
         <div class="cooler-stage" id="heroStage">
+          <div class="cooler-shadow"></div>
           <div class="cooler-glow" id="heroGlow"></div>
-          <svg class="cooler-svg" viewBox="0 0 200 200" aria-hidden="true">
+          <svg class="cooler-svg" viewBox="0 0 240 240" aria-hidden="true">
             <defs>
-              <radialGradient id="bodyGrad" cx="35%" cy="30%" r="75%">
-                <stop offset="0%" stop-color="#333B48"/>
-                <stop offset="100%" stop-color="#14181F"/>
+              <radialGradient id="thChassisGrad" cx="34%" cy="24%" r="76%">
+                <stop offset="0%" stop-color="#3F4A5C"/>
+                <stop offset="48%" stop-color="#1E242E"/>
+                <stop offset="100%" stop-color="#0E1218"/>
               </radialGradient>
-              <linearGradient id="rimGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stop-color="#525D6E"/>
-                <stop offset="100%" stop-color="#1D222B"/>
+              <linearGradient id="thBevelGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#768499"/>
+                <stop offset="45%" stop-color="#2D3542"/>
+                <stop offset="100%" stop-color="#11151C"/>
               </linearGradient>
+              <radialGradient id="thChamberGrad" cx="50%" cy="46%" r="54%">
+                <stop offset="0%" stop-color="#080B10"/>
+                <stop offset="76%" stop-color="#0F141D"/>
+                <stop offset="100%" stop-color="#1C2330"/>
+              </radialGradient>
+              <linearGradient id="thBladeGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#526074"/>
+                <stop offset="48%" stop-color="#2C3544"/>
+                <stop offset="100%" stop-color="#161B24"/>
+              </linearGradient>
+              <radialGradient id="thHubGrad" cx="35%" cy="30%" r="72%">
+                <stop offset="0%" stop-color="#475366"/>
+                <stop offset="55%" stop-color="#1B212B"/>
+                <stop offset="100%" stop-color="#0D1117"/>
+              </radialGradient>
+              <filter id="thLedBlur" x="-30%" y="-30%" width="160%" height="160%">
+                <feGaussianBlur stdDeviation="5.5" result="blur"/>
+                <feMerge>
+                  <feMergeNode in="blur"/>
+                  <feMergeNode in="SourceGraphic"/>
+                </feMerge>
+              </filter>
             </defs>
-            <circle cx="100" cy="100" r="86" fill="url(#bodyGrad)" stroke="url(#rimGrad)" stroke-width="5"/>
-            <circle id="heroRgbRing" cx="100" cy="100" r="74" fill="none" stroke="#18D964" stroke-width="5" stroke-opacity="0.85"/>
-            <circle cx="100" cy="100" r="64" fill="#0F1319" stroke="#28303D" stroke-width="2"/>
-            <g id="heroFanBlades" class="fan-blades">
-              <path d="M100 100 C92 78, 98 52, 114 44 C122 54, 115 80, 100 100 Z" fill="#2A3340"/>
-              <path d="M100 100 C92 78, 98 52, 114 44 C122 54, 115 80, 100 100 Z" fill="#2A3340" transform="rotate(51.4 100 100)"/>
-              <path d="M100 100 C92 78, 98 52, 114 44 C122 54, 115 80, 100 100 Z" fill="#2A3340" transform="rotate(102.8 100 100)"/>
-              <path d="M100 100 C92 78, 98 52, 114 44 C122 54, 115 80, 100 100 Z" fill="#2A3340" transform="rotate(154.2 100 100)"/>
-              <path d="M100 100 C92 78, 98 52, 114 44 C122 54, 115 80, 100 100 Z" fill="#2A3340" transform="rotate(205.6 100 100)"/>
-              <path d="M100 100 C92 78, 98 52, 114 44 C122 54, 115 80, 100 100 Z" fill="#2A3340" transform="rotate(257 100 100)"/>
-              <path d="M100 100 C92 78, 98 52, 114 44 C122 54, 115 80, 100 100 Z" fill="#2A3340" transform="rotate(308.4 100 100)"/>
+
+            <circle cx="120" cy="123" r="105" fill="#090C11" opacity="0.72"/>
+            <circle cx="120" cy="120" r="104" fill="url(#thChassisGrad)" stroke="url(#thBevelGrad)" stroke-width="4"/>
+            <circle cx="120" cy="120" r="97" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="1"/>
+
+            <g stroke="#0A0E14" stroke-width="4.5" stroke-linecap="round" opacity="0.88">
+              <line x1="120" y1="22" x2="120" y2="33"/>
+              <line x1="169" y1="35" x2="163" y2="45"/>
+              <line x1="205" y1="71" x2="195" y2="77"/>
+              <line x1="218" y1="120" x2="207" y2="120"/>
+              <line x1="205" y1="169" x2="195" y2="163"/>
+              <line x1="169" y1="205" x2="163" y2="195"/>
+              <line x1="120" y1="218" x2="120" y2="207"/>
+              <line x1="71" y1="205" x2="77" y2="195"/>
+              <line x1="35" y1="169" x2="45" y2="163"/>
+              <line x1="22" y1="120" x2="33" y2="120"/>
+              <line x1="35" y1="71" x2="45" y2="77"/>
+              <line x1="71" y1="35" x2="77" y2="45"/>
             </g>
-            <circle cx="100" cy="100" r="22" fill="#181D25" stroke="#3B4556" stroke-width="2.5"/>
-            <text x="100" y="104" text-anchor="middle" fill="#E2E8F0" font-size="11" font-weight="800" letter-spacing="0.8">TH28</text>
+
+            <circle cx="120" cy="120" r="85" fill="none" stroke="#10151C" stroke-width="10"/>
+            <circle id="heroRgbRing" cx="120" cy="120" r="84" fill="none" stroke="#18D964" stroke-width="6.5" stroke-opacity="0.92" filter="url(#thLedBlur)"/>
+            <circle id="heroRgbRingCore" cx="120" cy="120" r="84" fill="none" stroke="#FFFFFF" stroke-width="1.4" stroke-opacity="0.5"/>
+
+            <circle cx="120" cy="120" r="78" fill="url(#thChamberGrad)" stroke="#2A3443" stroke-width="2"/>
+            <circle cx="120" cy="120" r="71" fill="none" stroke="rgba(255,255,255,0.04)" stroke-width="1"/>
+
+            <g id="heroFanBlades" class="fan-blades">
+              <path d="M120 120 C108 92, 112 58, 134 48 C148 56, 142 90, 120 120 Z" fill="url(#thBladeGrad)" stroke="#0B0E14" stroke-width="0.9"/>
+              <path d="M120 120 C108 92, 112 58, 134 48 C148 56, 142 90, 120 120 Z" fill="url(#thBladeGrad)" stroke="#0B0E14" stroke-width="0.9" transform="rotate(51.43 120 120)"/>
+              <path d="M120 120 C108 92, 112 58, 134 48 C148 56, 142 90, 120 120 Z" fill="url(#thBladeGrad)" stroke="#0B0E14" stroke-width="0.9" transform="rotate(102.86 120 120)"/>
+              <path d="M120 120 C108 92, 112 58, 134 48 C148 56, 142 90, 120 120 Z" fill="url(#thBladeGrad)" stroke="#0B0E14" stroke-width="0.9" transform="rotate(154.29 120 120)"/>
+              <path d="M120 120 C108 92, 112 58, 134 48 C148 56, 142 90, 120 120 Z" fill="url(#thBladeGrad)" stroke="#0B0E14" stroke-width="0.9" transform="rotate(205.71 120 120)"/>
+              <path d="M120 120 C108 92, 112 58, 134 48 C148 56, 142 90, 120 120 Z" fill="url(#thBladeGrad)" stroke="#0B0E14" stroke-width="0.9" transform="rotate(257.14 120 120)"/>
+              <path d="M120 120 C108 92, 112 58, 134 48 C148 56, 142 90, 120 120 Z" fill="url(#thBladeGrad)" stroke="#0B0E14" stroke-width="0.9" transform="rotate(308.57 120 120)"/>
+            </g>
+
+            <circle cx="120" cy="120" r="26" fill="rgba(0,0,0,0.45)"/>
+            <circle cx="120" cy="120" r="24" fill="url(#thHubGrad)" stroke="#4C5A70" stroke-width="2"/>
+            <circle cx="120" cy="120" r="19" fill="none" stroke="rgba(255,255,255,0.1)" stroke-width="0.9"/>
+            <text x="120" y="124" text-anchor="middle" fill="#CBD5E1" font-size="10.5" font-weight="800" letter-spacing="1.2">TH28</text>
           </svg>
+        </div>
+
+        <div class="cooler-round-btns">
+          <div class="round-ctrl-wrap">
+            <button type="button" class="round-ctrl-btn" id="heroQuickPwrBtn" aria-label="Bật hoặc tắt sò lạnh">
+              <svg viewBox="0 0 24 24"><path d="M12 3v9"/><path d="M18.36 6.64a9 9 0 1 1-12.73 0"/></svg>
+            </button>
+            <span class="round-ctrl-lbl" id="heroQuickPwrLbl">Nguồn</span>
+          </div>
+          <div class="round-ctrl-wrap">
+            <button type="button" class="round-ctrl-btn mode-btn" id="heroQuickModeBtn" data-mode="L1" aria-label="Đổi chế độ L1, L2, L3, AI">L1</button>
+            <span class="round-ctrl-lbl" id="heroQuickModeLbl">Chế độ</span>
+          </div>
         </div>
 
         <div class="hero-badges">
@@ -1590,3 +1806,4 @@
   <script src="led.js"></script>
 </body>
 </html>
+<!-- Kiri TH28 Pro Max -->
