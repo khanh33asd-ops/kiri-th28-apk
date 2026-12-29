@@ -1,12 +1,12 @@
 /* =====================================================================
-   KIRI TH28 PRO MAX — core.js (v2.1.0)
+   KIRI TH28 PRO MAX — core.js (v2.1.1)
    State, i18n, Theme, Dashboard UI, Safety, Charger Analyzer, Chart, CSV
    ===================================================================== */
 
 (function () {
   'use strict';
 
-  const APP_VERSION = '2.1.0';
+  const APP_VERSION = '2.1.1';
   const STORAGE_KEY = 'kiri_th28_cfg_v21';
   const REPO_API_LATEST = 'https://api.github.com/repos/khanh33asd/kiri-th28-ble/releases/latest';
   const MAX_CHART_POINTS = 1800;
@@ -57,7 +57,7 @@
       cardPerf: 'Chế độ hiệu năng',
       cardLed: 'Đèn LED',
       cardTurbo: 'Turbo',
-      subTurbo: 'Cực đại · 100%',
+      subTurbo: 'Cực đại · 37W',
       cardAi: 'AI thông minh',
       subAi: 'Tự điều tiết + LED',
       cardAfk: 'Game / AFK',
@@ -167,7 +167,7 @@
       cardPerf: 'Cooling Mode',
       cardLed: 'LED Lighting',
       cardTurbo: 'Turbo',
-      subTurbo: 'Maximum · 100%',
+      subTurbo: 'Maximum · 37W',
       cardAi: 'Smart AI',
       subAi: 'Auto cooling + LED',
       cardAfk: 'Game / AFK',
@@ -631,7 +631,6 @@
     const newRail = P.classifyPdRail(d.volt, prevRail);
     if (newRail > 0) {
       if (prevRail > 0 && newRail !== prevRail) {
-        // Khi đổi củ/nấc PD thực sự, reset peak/min V cho nấc mới
         ch.peakV = d.volt;
         ch.minV = d.volt;
       }
@@ -662,11 +661,16 @@
       }
     }
 
+    // Chỉ hiện dòng debug 0xB1 khi bật Developer Mode
     const dbgEl = $('b1QuickDebug');
-    if (dbgEl && rawPkt && rawPkt.length >= 22) {
-      const hexAll = P.bytesToHex(rawPkt, ' ').toUpperCase();
-      dbgEl.classList.remove('hidden');
-      dbgEl.textContent = `0xB1 [pkt16=${rawPkt[16] & 0xFF} / 0x${(rawPkt[16] & 0xFF).toString(16).toUpperCase().padStart(2, '0')}]: ${hexAll}`;
+    if (dbgEl) {
+      if (cfg.devMode && rawPkt && rawPkt.length >= 22) {
+        const hexAll = P.bytesToHex(rawPkt, ' ').toUpperCase();
+        dbgEl.classList.remove('hidden');
+        dbgEl.textContent = `0xB1 [pkt16=${rawPkt[16] & 0xFF} / 0x${(rawPkt[16] & 0xFF).toString(16).toUpperCase().padStart(2, '0')}]: ${hexAll}`;
+      } else {
+        dbgEl.classList.add('hidden');
+      }
     }
 
     renderDashboard();
@@ -681,11 +685,16 @@
 
   // ================= DASHBOARD RENDER =================
 
+  function isTurboActive() {
+    return state.mode === 0x15 && state.level >= 100;
+  }
+
   function getPerfLabel() {
     if (state.mode === 0x11) return 'L1 · 35%';
     if (state.mode === 0x12) return 'L2 · 65%';
-    if (state.mode === 0x13) return 'L3 · 100%';
+    if (state.mode === 0x13) return 'L3 · 34W';
     if (state.mode === 0x14) return 'AI · Auto';
+    if (isTurboActive()) return 'Turbo · 37W';
     if (state.mode === 0x15) return `${tr('Tùy chỉnh', 'Custom')} · ${state.level}%`;
     return `0x${state.mode.toString(16).toUpperCase()}`;
   }
@@ -695,7 +704,7 @@
     if (state.mode === 0x15) return P.clamp(state.level, 0, 100);
     if (state.mode === 0x11) return 35;
     if (state.mode === 0x12) return 65;
-    if (state.mode === 0x13) return 100;
+    if (state.mode === 0x13) return 90;
     return 60;
   }
 
@@ -793,10 +802,19 @@
     if (sw) sw.classList.toggle('on', isConn && state.pwr);
     if (pwrLbl) pwrLbl.textContent = (isConn && state.pwr) ? trKey('pwrOn') : trKey('pwrOff');
 
-    // 2x3 Feature Cards
+    // 2x3 Feature Cards (tách riêng L3 và Turbo)
+    const turboOn = isTurboActive();
     $('subPerf').textContent = getPerfLabel();
-    $('cardPerf')?.classList.toggle('active', isConn && state.pwr && (state.mode === 0x11 || state.mode === 0x12 || state.mode === 0x15));
-    $('cardTurbo')?.classList.toggle('active', isConn && state.pwr && state.mode === 0x13);
+    $('cardPerf')?.classList.toggle(
+      'active',
+      isConn && state.pwr && (
+        state.mode === 0x11 ||
+        state.mode === 0x12 ||
+        state.mode === 0x13 ||
+        (state.mode === 0x15 && !turboOn)
+      )
+    );
+    $('cardTurbo')?.classList.toggle('active', isConn && state.pwr && turboOn);
     $('cardAi')?.classList.toggle('active', isConn && state.pwr && state.mode === 0x14);
     $('cardAfk')?.classList.toggle('active', state.afkActive);
 
@@ -903,7 +921,6 @@
       return;
     }
 
-    // Tính dải nhiệt độ gọn không đè nhãn
     let minT = Infinity;
     let maxT = -Infinity;
     let maxW = 10;
@@ -921,7 +938,6 @@
     }
     maxW = Math.ceil(Math.max(20, maxW + 4) / 10) * 10;
 
-    // Lưới ngang + Nhãn trục trái (°C) và phải (W) — 4 mức đều không đè nhau
     const rows = 3;
     ctx.font = '600 10px -apple-system, BlinkMacSystemFont, sans-serif';
     for (let i = 0; i <= rows; i++) {
@@ -948,7 +964,6 @@
     const yTemp = (t) => padT + ((maxT - t) / (maxT - minT)) * plotH;
     const yPow = (w) => padT + ((maxW - w) / maxW) * plotH;
 
-    // Đường công suất (cam)
     ctx.strokeStyle = '#F97316';
     ctx.lineWidth = 2;
     ctx.beginPath();
@@ -960,7 +975,6 @@
     });
     ctx.stroke();
 
-    // Đường nhiệt độ (xanh lá neon)
     ctx.strokeStyle = '#18D964';
     ctx.lineWidth = 2.4;
     ctx.beginPath();
@@ -972,7 +986,6 @@
     });
     ctx.stroke();
 
-    // Scrub crosshair
     if (chartScrubIdx >= 0 && chartScrubIdx < n) {
       const pt = pts[chartScrubIdx];
       const cx = xAt(chartScrubIdx);
@@ -1113,7 +1126,6 @@
   }
 
   function startSoftStop() {
-    // Tránh chạy chồng Soft Stop nếu Native đã nhận xử lý hẹn giờ
     if (state.timer.nativeHandling || state.timer.softStopping) return;
     clearJsSoftStop();
     state.timer.softStopping = true;
@@ -1191,7 +1203,6 @@
         clearInterval(timerTickInterval);
         timerTickInterval = null;
         renderTimerUi();
-        // Nếu Native đang quản lý báo thức, đợi Native (chỉ chạy JS fallback trong Demo hoặc web thuần)
         const hasNative = Boolean(window.KiriBle?.getNative?.()) && !state.demo;
         if (!hasNative && !state.timer.nativeHandling) {
           startSoftStop();
@@ -1270,7 +1281,12 @@
     window.KiriBle?.sendPacket?.(0xB6, [lvl], { tag: 'lvl', coalesce: true });
     state.mode = 0x15;
     state.level = lvl;
+    if (state.afkActive) {
+      state.afkActive = false;
+      window.KiriBle?.syncConfigToNative?.();
+    }
     renderDashboard();
+    window.KiriBle?.pollSoon?.('b1');
   }
 
   function cyclePerfMode() {
@@ -1282,7 +1298,6 @@
   async function toggleAfkMode() {
     if (!requireConnected()) return;
     if (!state.afkActive) {
-      // Lưu lastB0On trước khi gán b0 = 0
       if (state.led.b0 > 0) state.led.lastB0On = state.led.b0;
       state.afkSnapshot = {
         mode: state.mode,
@@ -1368,17 +1383,20 @@
 
   function emitDemoFrame() {
     if (!state.demo) return;
+    const turboOn = isTurboActive();
     const targetTemp = !state.pwr ? 27.0
-      : state.mode === 0x13 ? 4.0
+      : turboOn ? 2.0
+      : state.mode === 0x13 ? 4.5
       : state.mode === 0x14 ? 11.0
       : state.mode === 0x15 ? (26 - state.level * 0.22)
       : state.mode === 0x12 ? 12.0 : 18.0;
     const curT = state.temp === null ? 24.0 : state.temp;
     const nextT = +(curT + (targetTemp - curT) * 0.18 + (Math.random() - 0.5) * 0.3).toFixed(1);
     const targetW = !state.pwr ? 0
-      : state.mode === 0x13 ? 35
+      : turboOn ? 37
+      : state.mode === 0x13 ? 34
       : state.mode === 0x14 ? Math.round(14 + Math.random() * 10)
-      : state.mode === 0x15 ? Math.round(state.level * 0.35)
+      : state.mode === 0x15 ? Math.round(state.level * 0.37)
       : state.mode === 0x12 ? 24 : 13;
     const nextV = +(12.2 - targetW * 0.008 + (Math.random() - 0.5) * 0.06).toFixed(1);
 
@@ -1424,6 +1442,7 @@
     if ($('devNtf')) $('devNtf').value = cfg.ntf;
     if ($('devIdInput')) $('devIdInput').value = state.activeDevId || cfg.devId;
     $('devPanel')?.classList.toggle('hidden', !cfg.devMode);
+    if (!cfg.devMode) $('b1QuickDebug')?.classList.add('hidden');
   }
 
   function onSettingChange(key, value) {
@@ -1509,7 +1528,7 @@
       openSheet('perfSheet');
     });
     $('cardLed')?.addEventListener('click', () => setView('led'));
-    $('cardTurbo')?.addEventListener('click', () => setCoolingMode(0x13));
+    $('cardTurbo')?.addEventListener('click', () => setCustomCoolingLevel(100));
     $('cardAi')?.addEventListener('click', () => setCoolingMode(0x14));
     $('cardAfk')?.addEventListener('click', toggleAfkMode);
     $('cardTimer')?.addEventListener('click', () => {
