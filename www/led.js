@@ -1,5 +1,5 @@
 /* =====================================================================
-   KIRI TH28 PRO MAX — led.js (v2.2.1)
+   KIRI TH28 PRO MAX — led.js (v2.2.2)
    Real-Time HSV Color Wheel, Mode Picker, 5 Smooth Shows, Reactive LED
    ===================================================================== */
 
@@ -17,7 +17,7 @@
 
   let wheelDrawn = false;
   let wheelDragging = false;
-  let dragOriginModeId = 3;
+  let dragOriginModeId = 6;
   let wheelRafId = 0;
   let pendingCursorPos = null;
   let lastWheelSendAt = 0;
@@ -343,9 +343,9 @@
       stopShow(false);
     }
 
-    // Lúc đang kéo luôn phát Đơn sắc tĩnh (3) để đèn bám sát ngón tay ngay tức thì
+    // Lúc đang kéo luôn phát Đơn sắc tĩnh (6) để đèn bám sát ngón tay ngay tức thì
     const originIsRgb = dragOriginModeId === 3 || dragOriginModeId === 5 || dragOriginModeId === 6;
-    const targetId = commitNow ? (originIsRgb ? dragOriginModeId : 3) : 3;
+    const targetId = commitNow ? (originIsRgb ? dragOriginModeId : 6) : 6;
     const targetB0 = A.state.led.b0 > 0 ? A.state.led.b0 : (A.state.led.lastB0On || 90);
 
     applyCursorDirect(half + ux * cursorDist, half + uy * cursorDist, hex);
@@ -368,7 +368,7 @@
         const rgb = P.hexToRgb(hex);
         if (A.state.led.showRunning) stopShow(false);
         const curMode = P.LED_MODES.find(m => m.id === A.state.led.id);
-        const targetId = curMode && curMode.hasRgb ? A.state.led.id : 3;
+        const targetId = curMode && curMode.hasRgb ? A.state.led.id : 6;
         const targetB0 = A.state.led.b0 > 0 ? A.state.led.b0 : (A.state.led.lastB0On || 90);
         sendLedCommand({ id: targetId, b0: targetB0, rgb, priority: true });
       });
@@ -542,9 +542,9 @@
 
     if (A.state.bleState === 'connected' || A.state.demo) {
       if (typeof window.KiriBle?.sendPacket === 'function' && Array.isArray(step.rgb)) {
-        const pl = P.buildLedPayload(step.b0, step.led ?? 3, step.b2 ?? 65, step.rgb, A.cfg.ord);
+        const pl = P.buildLedPayload(step.b0, step.led ?? 6, step.b2 ?? 65, step.rgb, A.cfg.ord);
         window.KiriBle.sendPacket(0xB7, pl, { tag: 'led_show', coalesce: true, priority: false });
-        A.state.led.id = step.led ?? 3;
+        A.state.led.id = step.led ?? 6;
         A.state.led.rgb = [...step.rgb];
         const hex = P.rgbToHex(step.rgb);
         if ($('hexColorVal')) $('hexColorVal').textContent = hex;
@@ -892,7 +892,7 @@
         wheelFlushTimer = null;
         const originIsRgb = dragOriginModeId === 3 || dragOriginModeId === 5 || dragOriginModeId === 6;
         sendLedCommand({
-          id: originIsRgb ? dragOriginModeId : 3,
+          id: originIsRgb ? dragOriginModeId : 6,
           b0: p.b0,
           rgb: p.rgb,
           priority: true
