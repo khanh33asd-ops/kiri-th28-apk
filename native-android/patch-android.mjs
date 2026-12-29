@@ -12,7 +12,8 @@ const REQUIRED_JAVA = [
   'MainActivity.java',
   'TimerAlarmReceiver.java',
   'KiriNativePlugin.java',
-  'KiriBleService.java'
+  'KiriBleService.java',
+  'KiriQuickTileService.java'
 ];
 
 function walkJavaFiles(dirPath, out = []) {
@@ -105,7 +106,8 @@ function applyNativePatch(runNumber) {
     '<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />',
     '<uses-permission android:name="android.permission.WAKE_LOCK" />',
     '<uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />',
-    '<uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />'
+    '<uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />',
+    '<uses-permission android:name="android.permission.VIBRATE" />'
   ];
 
   const permToAdd = permissions.filter(line => {
@@ -128,6 +130,13 @@ function applyNativePatch(runNumber) {
     manifest = manifest.replace(
       '</application>',
       '    <receiver android:name=".TimerAlarmReceiver" android:exported="false" />\n    </application>'
+    );
+  }
+
+  if (!manifest.includes('android:name=".KiriQuickTileService"')) {
+    manifest = manifest.replace(
+      '</application>',
+      '    <service android:name=".KiriQuickTileService" android:label="Kiri TH28" android:icon="@android:drawable/stat_sys_data_bluetooth" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE" android:exported="true">\n      <intent-filter>\n        <action android:name="android.service.quicksettings.action.QS_TILE" />\n      </intent-filter>\n    </service>\n    </application>'
     );
   }
 
@@ -173,6 +182,7 @@ function verifyMergedManifest(variant) {
   const requiredTokens = [
     'KiriBleService',
     'TimerAlarmReceiver',
+    'KiriQuickTileService',
     'android.permission.BLUETOOTH_SCAN',
     'android.permission.BLUETOOTH_CONNECT',
     'android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE',
@@ -180,6 +190,7 @@ function verifyMergedManifest(variant) {
     'android.permission.SCHEDULE_EXACT_ALARM',
     'android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS',
     'android.permission.WAKE_LOCK',
+    'android.permission.VIBRATE',
     'foregroundServiceType="connectedDevice"'
   ];
   const missing = requiredTokens.filter(tok => !xml.includes(tok));
@@ -198,3 +209,4 @@ if (verifyIdx !== -1) {
   const runNum = runIdx !== -1 ? args[runIdx + 1] : process.env.RUN_NUM || '1';
   applyNativePatch(runNum);
 }
+// Kiri TH28 Pro Max
