@@ -165,6 +165,7 @@
   async function toggleLedMaster() {
     const A = app();
     if (!A || !A.requireConnected()) return;
+    A.haptic?.('medium');
     const { state } = A;
     const isOn = (state.led.id !== 0 && state.led.b0 > 0) || state.led.showRunning;
 
@@ -188,6 +189,7 @@
     const canvas = $('colorWheelCanvas');
     if (!canvas) return;
 
+    // Ngăn WebView Android chiếm thao tác vuốt thành cuộn trang khi chạm trên hình tròn
     canvas.style.touchAction = 'none';
     canvas.style.borderRadius = '50%';
     const cursor = $('wheelCursor');
@@ -341,6 +343,7 @@
       stopShow(false);
     }
 
+    // Lúc đang kéo luôn phát Đơn sắc tĩnh (3) để đèn bám sát ngón tay ngay tức thì
     const originIsRgb = dragOriginModeId === 3 || dragOriginModeId === 5 || dragOriginModeId === 6;
     const targetId = commitNow ? (originIsRgb ? dragOriginModeId : 3) : 3;
     const targetB0 = A.state.led.b0 > 0 ? A.state.led.b0 : (A.state.led.lastB0On || 90);
@@ -499,7 +502,6 @@
       for (const fnName of ['startLedShow', 'startNativeLedShow']) {
         if (typeof native[fnName] !== 'function') continue;
         try {
-          // Truyền đúng khóa "payload" cho KiriNativePlugin.java (kèm payloadJson để tương thích ngược)
           const res = await native[fnName]({ payload: payloadJson, payloadJson });
           if (myToken !== showSessionToken) return;
           if (res && (res.started === true || res.ok === true)) {
@@ -604,6 +606,7 @@
     if (now - state.led.lastInteract < 4500 || now - lastReactiveAt < 2500) return;
     lastReactiveAt = now;
 
+    // Ánh xạ nhiệt độ -> màu: lạnh sâu xanh băng -> mát xanh lá -> nóng cam/đỏ
     let rgb = [24, 217, 100];
     if (d.temp <= 5) rgb = [0, 215, 255];
     else if (d.temp <= 15) rgb = [24, 217, 100];
@@ -735,8 +738,10 @@
     drawColorWheel();
     renderLedUi();
 
+    // Master Toggle
     $('ledMasterToggle')?.addEventListener('click', toggleLedMaster);
 
+    // LED Mode Wheel Sheet
     $('rowLedMode')?.addEventListener('click', () => {
       renderLedWheelPicker();
       A.openSheet('ledModeSheet');
@@ -752,13 +757,18 @@
       clearTimeout(wheelScrollDebounce);
       wheelScrollDebounce = setTimeout(() => {
         const idx = P.clamp(Math.round(wheelList.scrollTop / 44), 0, P.LED_MODES.length - 1);
-        pickedWheelModeId = P.LED_MODES[idx]?.id ?? 6;
+        const nextId = P.LED_MODES[idx]?.id ?? 6;
+        if (nextId !== pickedWheelModeId) {
+          pickedWheelModeId = nextId;
+          A.haptic?.('light');
+        }
         highlightWheelSelection(pickedWheelModeId);
       }, 60);
     });
 
     $('btnConfirmLedWheel')?.addEventListener('click', async () => {
       if (!A.requireConnected()) return;
+      A.haptic?.('light');
       await stopShow(false);
       if (pickedWheelModeId === 0) {
         if (A.state.led.b0 > 0) A.state.led.lastB0On = A.state.led.b0;
@@ -770,6 +780,7 @@
       A.closeSheet('ledModeSheet');
     });
 
+    // 5 Show chọn lọc Sheet
     $('rowLedShow')?.addEventListener('click', () => {
       renderShowList();
       A.openSheet('presetModal');
@@ -779,6 +790,7 @@
       if (e.target.id === 'presetModal') A.closeSheet('presetModal');
     });
     $('btnStopShow')?.addEventListener('click', async () => {
+      A.haptic?.('light');
       await stopShow(true);
       A.showToast(A.tr('Đã dừng Show đèn', 'LED Show stopped'));
       A.closeSheet('presetModal');
@@ -808,6 +820,7 @@
       }, 140);
     });
 
+    // B2 Speed & B0 Brightness Sliders (leading-edge throttle mượt khi kéo)
     $('b2Slider')?.addEventListener('input', (e) => {
       const v = Number(e.target.value);
       if ($('b2Val')) $('b2Val').textContent = `${v}%`;
@@ -834,6 +847,7 @@
       sendB0Throttled(v, true);
     });
 
+    // Color Wheel Pointer (chạm ngoài hình tròn -> nhường cho vuốt cuộn trang)
     const wrap = $('wheelWrap');
     wrap?.addEventListener('pointerdown', (e) => {
       const rect = wrap.getBoundingClientRect();
@@ -886,6 +900,7 @@
       }
     });
 
+    // Dev Mode: Hidden LED Mode Probe (0x08 - 0x1F)
     const sendProbe = (id) => {
       probeModeId = P.clamp(id, 0x08, 0x1F);
       const hexLabel = `0x${probeModeId.toString(16).toUpperCase().padStart(2, '0')}`;
@@ -929,3 +944,4 @@
     stopShow
   };
 })();
+// Kiri TH28 Pro Max
