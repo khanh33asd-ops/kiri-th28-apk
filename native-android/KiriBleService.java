@@ -785,7 +785,9 @@ public class KiriBleService extends Service {
         try {
             NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
             if (nm != null) nm.notify(NOTIF_ID, buildNotification(buildNotifText()));
-            KiriQuickTileService.requestRefresh(this);
+            // Tạm bỏ lời gọi dưới vì repo chưa có file KiriQuickTileService.java
+            // (khi đã thêm KiriQuickTileService.java + khai báo AndroidManifest.xml thì bỏ comment lại)
+            // KiriQuickTileService.requestRefresh(this);
         } catch (Throwable ignored) {}
     }
 
