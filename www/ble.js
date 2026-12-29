@@ -1,6 +1,6 @@
 /* =====================================================================
-   KIRI TH28 PRO MAX — ble.js (v2.1.0)
-   Single-Owner Native BLE Bridge, Scan Sheet, RX Parser & BG Permissions
+   KIRI TH28 PRO MAX — ble.js (v2.2.0)
+   Single-Owner Native BLE Bridge, Scan Sheet, RX Parser, Anti-Sleep & BG Permissions
    (Uses trKey() exclusively — never shadows core.js tr())
    ===================================================================== */
 
@@ -25,6 +25,7 @@
     const native = getNative();
     if (!native || typeof native.syncConfig !== 'function') return;
     try {
+      const afkLevel = Number(state.afkLevel || 0);
       await native.syncConfig({
         svc: cfg.svc,
         wrt: cfg.wrt,
@@ -42,7 +43,8 @@
         freezeC: Number(cfg.freezeC) || -5,
         lowVolt: Number(cfg.lowVolt) || 4.5,
         looseCableAlert: cfg.looseCableAlert,
-        afkActive: state.afkActive
+        afkLevel,
+        afkActive: afkLevel > 0
       });
     } catch (err) {
       addLog('syncConfig err: ' + (err?.message || err));
@@ -162,6 +164,48 @@
     }
   }
 
+  // ================= ANTI-SLEEP NATIVE BRIDGE =================
+
+  async function setAntiSleepEnabled(enabled) {
+    const native = getNative();
+    if (!native || typeof native.setAntiSleepEnabled !== 'function') return;
+    try {
+      await native.setAntiSleepEnabled({ enabled: Boolean(enabled) });
+    } catch (err) {
+      addLog('setAntiSleepEnabled err: ' + (err?.message || err));
+    }
+  }
+
+  async function antiSleepSnooze() {
+    const native = getNative();
+    if (!native || typeof native.antiSleepSnooze !== 'function') return;
+    try {
+      await native.antiSleepSnooze();
+    } catch (err) {
+      addLog('antiSleepSnooze err: ' + (err?.message || err));
+    }
+  }
+
+  async function antiSleepResume() {
+    const native = getNative();
+    if (!native || typeof native.antiSleepResume !== 'function') return;
+    try {
+      await native.antiSleepResume();
+    } catch (err) {
+      addLog('antiSleepResume err: ' + (err?.message || err));
+    }
+  }
+
+  async function antiSleepConfirm() {
+    const native = getNative();
+    if (!native || typeof native.antiSleepConfirm !== 'function') return;
+    try {
+      await native.antiSleepConfirm();
+    } catch (err) {
+      addLog('antiSleepConfirm err: ' + (err?.message || err));
+    }
+  }
+
   // ================= RX PACKET HANDLING =================
 
   function handleRxHex(hex) {
@@ -216,8 +260,10 @@
     state.temp = null;
     state.prevTemp = null;
     state.tempTrend = 0;
+    state.afkLevel = 0;
     state.afkActive = false;
     state.afkSnapshot = null;
+    state.antiSleep = { enabled: true, state: 'IDLE', targetMs: 0, prevMode: 0x11 };
     state.led.showRunning = false;
 
     App.resetSafetyStreaks();
@@ -573,6 +619,16 @@
         addLog('NATIVE SAFETY: ' + ev.msg);
       }
     });
+    native.addListener('antiSleepEvent', (ev) => {
+      App.onNativeAntiSleepEvent?.(ev);
+    });
+    native.addListener('afkEvent', (ev) => {
+      const lvl = Number(ev?.level || 0);
+      state.afkLevel = lvl;
+      state.afkActive = lvl > 0;
+      if (lvl === 0) state.afkSnapshot = null;
+      App.renderDashboard();
+    });
     native.addListener('nativeLog', (ev) => {
       if (ev?.msg) addLog('[Native] ' + ev.msg);
     });
@@ -588,6 +644,14 @@
         state.led.showRunning = Boolean(snap.showRunning);
         if (snap.showId) state.led.activeShowId = snap.showId;
         state.led.showStepIdx = Number(snap.showStepIdx || 0);
+        state.afkLevel = Number(snap.afkLevel || 0);
+        state.afkActive = state.afkLevel > 0;
+
+        App.onNativeAntiSleepEvent?.({
+          enabled: snap.antiSleepEnabled !== false,
+          state: snap.antiSleepState || 'IDLE',
+          targetMs: Number(snap.antiSleepTargetMs || 0)
+        });
 
         if (snap.lastSafetyAlert?.msg) {
           App.showSafetyBanner(snap.lastSafetyAlert.msg, snap.lastSafetyAlert.autoShutoff ? 'danger' : 'warn');
@@ -634,6 +698,10 @@
     cleanupOnDisconnect,
     sendPacket,
     sendCustomHex,
+    setAntiSleepEnabled,
+    antiSleepSnooze,
+    antiSleepResume,
+    antiSleepConfirm,
     pollSoon,
     refreshBgPermissionsUi,
     requestBatteryOpt,
