@@ -241,6 +241,9 @@ public class KiriNativePlugin extends Plugin implements KiriBleService.EventList
     public void startLedShow(PluginCall call) {
         String payload = call.getString("payload", "");
         if (payload == null || payload.isEmpty()) {
+            payload = call.getString("payloadJson", "");
+        }
+        if (payload == null || payload.isEmpty()) {
             call.resolve(new JSObject().put("started", false).put("reason", "empty_payload").put("count", 0));
             return;
         }
@@ -267,7 +270,10 @@ public class KiriNativePlugin extends Plugin implements KiriBleService.EventList
             JSONObject snap = svc.snapshotState();
             stepIdx = snap.optInt("showStepIdx", 0);
             showId = snap.optString("showId", "");
-            svc.postStopShow(Boolean.TRUE.equals(call.getBoolean("handoff", false)));
+            boolean handoff = Boolean.TRUE.equals(
+                    call.getBoolean("handoff", call.getBoolean("sendHandoff", false))
+            );
+            svc.postStopShow(handoff);
         }
         call.resolve(new JSObject().put("stepIdx", stepIdx).put("id", showId));
     }
