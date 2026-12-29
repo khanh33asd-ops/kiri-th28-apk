@@ -5,6 +5,7 @@ import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.Bundle;
 
+import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.NonNull;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
@@ -28,6 +29,45 @@ public class MainActivity extends BridgeActivity {
         installCrashHandler();
         registerPlugin(KiriNativePlugin.class);
         super.onCreate(savedInstanceState);
+        setupBackNavigation();
+    }
+
+    private void setupBackNavigation() {
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                if (getBridge() == null || getBridge().getWebView() == null) {
+                    setEnabled(false);
+                    getOnBackPressedDispatcher().onBackPressed();
+                    setEnabled(true);
+                    return;
+                }
+                final String js = "(function(){"
+                        + "try{"
+                        + "if(window.KiriApp&&typeof window.KiriApp.handleBackPress==='function'){"
+                        + "return !!window.KiriApp.handleBackPress();"
+                        + "}"
+                        + "var s=document.querySelector('.sheet-backdrop.open');"
+                        + "if(s){s.classList.remove('open');return true;}"
+                        + "var home=document.getElementById('viewHome');"
+                        + "if(home&&!home.classList.contains('active')){"
+                        + "if(window.KiriApp&&typeof window.KiriApp.setView==='function'){window.KiriApp.setView('home',true);}"
+                        + "return true;"
+                        + "}"
+                        + "}catch(e){}"
+                        + "return false;"
+                        + "})()";
+                getBridge().getWebView().evaluateJavascript(js, value -> {
+                    if (!"true".equals(value)) {
+                        runOnUiThread(() -> {
+                            setEnabled(false);
+                            getOnBackPressedDispatcher().onBackPressed();
+                            setEnabled(true);
+                        });
+                    }
+                });
+            }
+        });
     }
 
     private void installCrashHandler() {
