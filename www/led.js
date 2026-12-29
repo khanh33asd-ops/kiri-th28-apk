@@ -1,5 +1,5 @@
 /* =====================================================================
-   KIRI TH28 PRO MAX — led.js (v2.2.0)
+   KIRI TH28 PRO MAX — led.js (v2.2.1)
    Real-Time HSV Color Wheel, Mode Picker, 5 Smooth Shows, Reactive LED
    ===================================================================== */
 
@@ -112,6 +112,54 @@
     A.renderDashboard();
   }
 
+  function handleB9(pkt) {
+    const A = app();
+    if (!A || !pkt) return;
+    if (pkt.ok !== undefined) {
+      onB9Decoded(pkt);
+      return;
+    }
+    if (typeof P?.decodeB9Packet === 'function') {
+      const d = P.decodeB9Packet(pkt, { ord: A.cfg.ord });
+      if (d && d.ok) onB9Decoded(d);
+    }
+  }
+
+  function onNativeShowState(ev) {
+    const A = app();
+    if (!A || !ev) return;
+    const { state } = A;
+    const running = Boolean(ev.running);
+    const id = typeof ev.id === 'string' ? ev.id : (typeof ev.showId === 'string' ? ev.showId : '');
+    const stepIdx = Number.isFinite(Number(ev.stepIdx))
+      ? Number(ev.stepIdx)
+      : Number(ev.showStepIdx || 0);
+
+    state.led.showRunning = running;
+    state.led.activeShowId = running ? (id || state.led.activeShowId) : '';
+    state.led.showStepIdx = stepIdx;
+    if (running) {
+      stopJsShowLoop();
+    }
+    if (Array.isArray(ev.rgb) && ev.rgb.length >= 3) {
+      state.led.rgb = [...ev.rgb];
+    }
+    renderShowList();
+    renderLedUi();
+    A.renderDashboard();
+  }
+
+  function onBleDisconnected() {
+    const A = app();
+    showSessionToken++;
+    stopJsShowLoop();
+    if (!A) return;
+    A.state.led.showRunning = false;
+    A.state.led.activeShowId = '';
+    renderShowList();
+    renderLedUi();
+  }
+
   // ================= MASTER TOGGLE =================
 
   async function toggleLedMaster() {
@@ -140,7 +188,6 @@
     const canvas = $('colorWheelCanvas');
     if (!canvas) return;
 
-    // Ngăn WebView Android chiếm thao tác vuốt thành cuộn trang khi chạm trên hình tròn
     canvas.style.touchAction = 'none';
     canvas.style.borderRadius = '50%';
     const cursor = $('wheelCursor');
@@ -294,7 +341,6 @@
       stopShow(false);
     }
 
-    // Lúc đang kéo luôn phát Đơn sắc tĩnh (3) để đèn bám sát ngón tay ngay tức thì
     const originIsRgb = dragOriginModeId === 3 || dragOriginModeId === 5 || dragOriginModeId === 6;
     const targetId = commitNow ? (originIsRgb ? dragOriginModeId : 3) : 3;
     const targetB0 = A.state.led.b0 > 0 ? A.state.led.b0 : (A.state.led.lastB0On || 90);
@@ -419,10 +465,10 @@
     const native = window.KiriBle?.getNative?.();
     if (native && !state.demo && state.led.showRunning) {
       try {
-        if (typeof native.stopNativeLedShow === 'function') {
-          await native.stopNativeLedShow({ sendHandoff: false });
-        } else if (typeof native.stopLedShow === 'function') {
-          await native.stopLedShow({ sendHandoff: false });
+        if (typeof native.stopLedShow === 'function') {
+          await native.stopLedShow({ handoff: false, sendHandoff: false });
+        } else if (typeof native.stopNativeLedShow === 'function') {
+          await native.stopNativeLedShow({ handoff: false, sendHandoff: false });
         }
       } catch (_) {}
       if (myToken !== showSessionToken) return;
@@ -450,10 +496,11 @@
     let startedNative = false;
     if (native && !state.demo) {
       const payloadJson = JSON.stringify(compiled);
-      for (const fnName of ['startNativeLedShow', 'startLedShow']) {
+      for (const fnName of ['startLedShow', 'startNativeLedShow']) {
         if (typeof native[fnName] !== 'function') continue;
         try {
-          const res = await native[fnName]({ payloadJson });
+          // Truyền đúng khóa "payload" cho KiriNativePlugin.java (kèm payloadJson để tương thích ngược)
+          const res = await native[fnName]({ payload: payloadJson, payloadJson });
           if (myToken !== showSessionToken) return;
           if (res && (res.started === true || res.ok === true)) {
             startedNative = true;
@@ -525,10 +572,11 @@
     const native = window.KiriBle?.getNative?.();
     if (native && !state.demo) {
       try {
-        if (typeof native.stopNativeLedShow === 'function') {
-          await native.stopNativeLedShow({ sendHandoff: Boolean(sendHandoff) });
-        } else if (typeof native.stopLedShow === 'function') {
-          await native.stopLedShow({ sendHandoff: Boolean(sendHandoff) });
+        const doHandoff = Boolean(sendHandoff);
+        if (typeof native.stopLedShow === 'function') {
+          await native.stopLedShow({ handoff: doHandoff, sendHandoff: doHandoff });
+        } else if (typeof native.stopNativeLedShow === 'function') {
+          await native.stopNativeLedShow({ handoff: doHandoff, sendHandoff: doHandoff });
         }
       } catch (_) {}
     }
@@ -556,7 +604,6 @@
     if (now - state.led.lastInteract < 4500 || now - lastReactiveAt < 2500) return;
     lastReactiveAt = now;
 
-    // Ánh xạ nhiệt độ -> màu: lạnh sâu xanh băng -> mát xanh lá -> nóng cam/đỏ
     let rgb = [24, 217, 100];
     if (d.temp <= 5) rgb = [0, 215, 255];
     else if (d.temp <= 15) rgb = [24, 217, 100];
@@ -688,10 +735,8 @@
     drawColorWheel();
     renderLedUi();
 
-    // Master Toggle
     $('ledMasterToggle')?.addEventListener('click', toggleLedMaster);
 
-    // LED Mode Wheel Sheet
     $('rowLedMode')?.addEventListener('click', () => {
       renderLedWheelPicker();
       A.openSheet('ledModeSheet');
@@ -725,7 +770,6 @@
       A.closeSheet('ledModeSheet');
     });
 
-    // 5 Show chọn lọc Sheet
     $('rowLedShow')?.addEventListener('click', () => {
       renderShowList();
       A.openSheet('presetModal');
@@ -764,7 +808,6 @@
       }, 140);
     });
 
-    // B2 Speed & B0 Brightness Sliders (leading-edge throttle mượt khi kéo)
     $('b2Slider')?.addEventListener('input', (e) => {
       const v = Number(e.target.value);
       if ($('b2Val')) $('b2Val').textContent = `${v}%`;
@@ -791,7 +834,6 @@
       sendB0Throttled(v, true);
     });
 
-    // Color Wheel Pointer (chạm ngoài hình tròn -> nhường cho vuốt cuộn trang)
     const wrap = $('wheelWrap');
     wrap?.addEventListener('pointerdown', (e) => {
       const rect = wrap.getBoundingClientRect();
@@ -844,7 +886,6 @@
       }
     });
 
-    // Dev Mode: Hidden LED Mode Probe (0x08 - 0x1F)
     const sendProbe = (id) => {
       probeModeId = P.clamp(id, 0x08, 0x1F);
       const hexLabel = `0x${probeModeId.toString(16).toUpperCase().padStart(2, '0')}`;
@@ -880,6 +921,9 @@
     drawColorWheel,
     sendLedCommand,
     onB9Decoded,
+    handleB9,
+    onNativeShowState,
+    onBleDisconnected,
     onTelemetryUpdate,
     startShow,
     stopShow
