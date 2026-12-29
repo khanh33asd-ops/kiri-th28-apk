@@ -10,6 +10,8 @@
   const STORAGE_KEY = 'kiri_th28_cfg_v21';
   const REPO_API_LATEST = 'https://api.github.com/repos/khanh33asd/kiri-th28-ble/releases/latest';
   const MAX_CHART_POINTS = 1800;
+  const MODE_WATTS = { 0x11: '~16W', 0x12: '~24W', 0x13: '34W', turbo: '37W' };
+  const MODE_DEMO_WATTS = { 0x11: 16, 0x12: 24, 0x13: 34, turbo: 37 };
 
   const P = window.KiriProtocol;
 
@@ -690,11 +692,12 @@
   }
 
   function getPerfLabel() {
-    if (state.mode === 0x11) return 'L1 · 35%';
-    if (state.mode === 0x12) return 'L2 · 65%';
-    if (state.mode === 0x13) return 'L3 · 34W';
+    if (state.afkActive) return `AFK · ${MODE_WATTS[0x11]}`;
+    if (state.mode === 0x11) return `L1 · ${MODE_WATTS[0x11]}`;
+    if (state.mode === 0x12) return `L2 · ${MODE_WATTS[0x12]}`;
+    if (state.mode === 0x13) return `L3 · ${MODE_WATTS[0x13]}`;
     if (state.mode === 0x14) return 'AI · Auto';
-    if (isTurboActive()) return 'Turbo · 37W';
+    if (isTurboActive()) return `Turbo · ${MODE_WATTS.turbo}`;
     if (state.mode === 0x15) return `${tr('Tùy chỉnh', 'Custom')} · ${state.level}%`;
     return `0x${state.mode.toString(16).toUpperCase()}`;
   }
@@ -736,7 +739,7 @@
       }
     }
 
-    // Hero 3D RGB, Thermal Aura, Fan & 2 Round Buttons
+    // Hero 3D RGB, Thermal Aura & Fan
     const rgbHex = P.rgbToHex(state.led.rgb);
     const ledOn = isConn && state.pwr && state.led.id !== 0 && state.led.b0 > 0;
     const stage = $('heroStage');
@@ -773,21 +776,14 @@
       }
     }
 
-    const qPwr = $('heroQuickPwrBtn');
-    const qPwrLbl = $('heroQuickPwrLbl');
-    if (qPwr) qPwr.classList.toggle('is-on', isConn && state.pwr);
-    if (qPwrLbl) qPwrLbl.textContent = (isConn && state.pwr) ? trKey('pwrOn') : tr('Nguồn', 'Power');
-
-    const qMode = $('heroQuickModeBtn');
-    if (qMode) {
-      const lbl = state.mode === 0x11 ? 'L1'
-        : state.mode === 0x12 ? 'L2'
-        : state.mode === 0x13 ? 'L3'
-        : state.mode === 0x14 ? 'AI'
-        : (state.level >= 100 ? 'TB' : 'C');
-      qMode.textContent = lbl;
-      qMode.setAttribute('data-mode', lbl);
-    }
+    document.querySelectorAll('[data-quick-mode]').forEach((btn) => {
+      const m = parseInt(btn.getAttribute('data-quick-mode'), 16);
+      btn.classList.toggle('active', isConn && state.pwr && state.mode === m);
+    });
+    document.querySelectorAll('[data-mode-pick]').forEach((btn) => {
+      const m = parseInt(btn.getAttribute('data-mode-pick'), 16);
+      btn.classList.toggle('active', isConn && state.pwr && state.mode === m);
+    });
 
     // 4-Column Flat Telemetry
     const tempWrap = $('valTempWrap');
@@ -828,18 +824,10 @@
     if (sw) sw.classList.toggle('on', isConn && state.pwr);
     if (pwrLbl) pwrLbl.textContent = (isConn && state.pwr) ? trKey('pwrOn') : trKey('pwrOff');
 
-    // 2x3 Feature Cards
+    // Feature Cards & Performance Sheet Modes
     const turboOn = isTurboActive();
-    $('subPerf').textContent = getPerfLabel();
-    $('cardPerf')?.classList.toggle(
-      'active',
-      isConn && state.pwr && (
-        state.mode === 0x11 ||
-        state.mode === 0x12 ||
-        state.mode === 0x13 ||
-        (state.mode === 0x15 && !turboOn)
-      )
-    );
+    if ($('subPerf')) $('subPerf').textContent = getPerfLabel();
+    $('cardPerf')?.classList.toggle('active', isConn && state.pwr);
     $('cardTurbo')?.classList.toggle('active', isConn && state.pwr && turboOn);
     $('cardAi')?.classList.toggle('active', isConn && state.pwr && state.mode === 0x14);
     $('cardAfk')?.classList.toggle('active', state.afkActive);
@@ -1292,14 +1280,6 @@
     } catch (_) {}
   }
 
-  function cycleCoolerMode4() {
-    if (!requireConnected()) return;
-    const next = state.mode === 0x11
-      ? 0x12
-      : (state.mode === 0x12 ? 0x13 : (state.mode === 0x13 ? 0x14 : 0x11));
-    setCoolingMode(next);
-  }
-
   function togglePower() {
     if (!requireConnected()) return;
     const next = state.pwr ? 0 : 1;
@@ -1319,6 +1299,7 @@
     state.mode = modeByte;
     if (state.afkActive && modeByte !== 0x11) {
       state.afkActive = false;
+      state.afkSnapshot = null;
       window.KiriBle?.syncConfigToNative?.();
     }
     renderDashboard();
@@ -1335,13 +1316,12 @@
     window.KiriBle?.sendPacket?.(0xB6, [lvl], { tag: 'lvl', coalesce: true });
     state.mode = 0x15;
     state.level = lvl;
+    if (state.afkActive) {
+      state.afkActive = false;
+      state.afkSnapshot = null;
+      window.KiriBle?.syncConfigToNative?.();
+    }
     renderDashboard();
-  }
-
-  function cyclePerfMode() {
-    if (!requireConnected()) return;
-    const next = state.mode === 0x11 ? 0x12 : (state.mode === 0x12 ? 0x13 : 0x11);
-    setCoolingMode(next);
   }
 
   async function toggleAfkMode() {
@@ -1443,11 +1423,11 @@
     const curT = state.temp === null ? 24.0 : state.temp;
     const nextT = +(curT + (targetTemp - curT) * 0.18 + (Math.random() - 0.5) * 0.3).toFixed(1);
     const targetW = !state.pwr ? 0
-      : turboOn ? 37
-      : state.mode === 0x13 ? 34
+      : turboOn ? MODE_DEMO_WATTS.turbo
+      : state.mode === 0x13 ? MODE_DEMO_WATTS[0x13]
       : state.mode === 0x14 ? Math.round(14 + Math.random() * 10)
       : state.mode === 0x15 ? Math.round(state.level * 0.37)
-      : state.mode === 0x12 ? 24 : 13;
+      : state.mode === 0x12 ? MODE_DEMO_WATTS[0x12] : MODE_DEMO_WATTS[0x11];
     const nextV = +(12.2 - targetW * 0.008 + (Math.random() - 0.5) * 0.06).toFixed(1);
 
     const rawTemp = cfg.tempEncoding === 'int8'
@@ -1564,41 +1544,54 @@
     // 4-Col Bar
     $('btnColVolt')?.addEventListener('click', () => { setView('menu'); setMenuTab('analytics'); });
     $('btnColPower')?.addEventListener('click', () => { setView('menu'); setMenuTab('analytics'); });
-    $('heroQuickPwrBtn')?.addEventListener('click', () => {
-      haptic('medium');
-      togglePower();
-    });
-    $('heroQuickModeBtn')?.addEventListener('click', () => {
-      haptic('light');
-      cycleCoolerMode4();
-    });
     $('pwrToggleBtn')?.addEventListener('click', () => {
       haptic('medium');
       togglePower();
     });
 
-    // 2x3 Grid
-    $('cardPerf')?.addEventListener('click', (e) => {
-      if (e.target.closest('#btnPerfDetail')) return;
-      haptic('light');
-      cyclePerfMode();
+    // Quick Mode Strip (L1 / L2 / L3)
+    document.querySelectorAll('[data-quick-mode]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const m = parseInt(btn.getAttribute('data-quick-mode'), 16);
+        haptic('light');
+        setCoolingMode(m);
+      });
+    });
+
+    const openPerfSheet = () => {
+      if ($('customLevelSlider')) $('customLevelSlider').value = String(state.level);
+      if ($('customLevelVal')) $('customLevelVal').textContent = `${state.level}%`;
+      renderDashboard();
+      openSheet('perfSheet');
+    };
+
+    // Feature Grid
+    $('cardPerf')?.addEventListener('click', openPerfSheet);
+    $('cardPerf')?.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        openPerfSheet();
+      }
     });
     $('btnPerfDetail')?.addEventListener('click', (e) => {
       e.stopPropagation();
-      if ($('customLevelSlider')) $('customLevelSlider').value = String(state.level);
-      if ($('customLevelVal')) $('customLevelVal').textContent = `${state.level}%`;
-      openSheet('perfSheet');
+      openPerfSheet();
     });
     $('cardLed')?.addEventListener('click', () => setView('led'));
     $('cardTurbo')?.addEventListener('click', () => {
       haptic('heavy');
       setCustomCoolingLevel(100);
+      closeSheet('perfSheet');
     });
     $('cardAi')?.addEventListener('click', () => {
       haptic('light');
       setCoolingMode(0x14);
+      closeSheet('perfSheet');
     });
-    $('cardAfk')?.addEventListener('click', toggleAfkMode);
+    $('cardAfk')?.addEventListener('click', () => {
+      toggleAfkMode();
+      closeSheet('perfSheet');
+    });
     $('cardTimer')?.addEventListener('click', () => {
       window.KiriBle?.refreshBgPermissionsUi?.();
       openSheet('timerSheet');
@@ -1610,6 +1603,7 @@
     document.querySelectorAll('[data-mode-pick]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const m = parseInt(btn.getAttribute('data-mode-pick'), 16);
+        haptic('light');
         setCoolingMode(m);
         closeSheet('perfSheet');
       });
@@ -1793,7 +1787,8 @@
     ensureTimerTick,
     requireConnected,
     haptic,
-    toggleDemo
+    toggleDemo,
+    handleBackPress
   };
 
   document.addEventListener('DOMContentLoaded', () => {
