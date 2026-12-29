@@ -631,6 +631,7 @@
     const newRail = P.classifyPdRail(d.volt, prevRail);
     if (newRail > 0) {
       if (prevRail > 0 && newRail !== prevRail) {
+        // Khi đổi củ/nấc PD thực sự, reset peak/min V cho nấc mới
         ch.peakV = d.volt;
         ch.minV = d.volt;
       }
@@ -661,7 +662,6 @@
       }
     }
 
-    // Chỉ hiện dòng debug 0xB1 khi bật Developer Mode
     const dbgEl = $('b1QuickDebug');
     if (dbgEl) {
       if (cfg.devMode && rawPkt && rawPkt.length >= 22) {
@@ -736,21 +736,31 @@
       }
     }
 
-    // Hero RGB & Fan
+    // Hero 3D RGB, Thermal Aura, Fan & 2 Round Buttons
     const rgbHex = P.rgbToHex(state.led.rgb);
     const ledOn = isConn && state.pwr && state.led.id !== 0 && state.led.b0 > 0;
+    const stage = $('heroStage');
     const ring = $('heroRgbRing');
+    const ringCore = $('heroRgbRingCore');
     const glow = $('heroGlow');
     const blades = $('heroFanBlades');
 
+    if (stage) {
+      stage.classList.toggle('is-running', isConn && state.pwr);
+      stage.classList.toggle('is-freezing', isConn && state.pwr && state.temp !== null && state.temp <= 5);
+      stage.classList.toggle('is-hot', isConn && state.temp !== null && state.temp >= 35);
+    }
     if (ring) {
       ring.setAttribute('stroke', ledOn ? rgbHex : '#334155');
       ring.setAttribute('stroke-opacity', ledOn ? String(Math.max(0.28, state.led.b0 / 100)) : '0.35');
     }
+    if (ringCore) {
+      ringCore.setAttribute('stroke-opacity', ledOn ? String(Math.max(0.18, (state.led.b0 / 100) * 0.55)) : '0.08');
+    }
     if (glow) {
       const [r, g, b] = state.led.rgb;
-      glow.style.background = `radial-gradient(circle, rgba(${r},${g},${b},0.34) 0%, rgba(${r},${g},${b},0) 70%)`;
-      glow.style.opacity = ledOn ? String(Math.max(0.2, state.led.b0 / 100)) : '0.08';
+      glow.style.background = `radial-gradient(circle, rgba(${r},${g},${b},0.46) 0%, rgba(${r},${g},${b},0.16) 48%, rgba(${r},${g},${b},0) 74%)`;
+      glow.style.opacity = ledOn ? String(Math.max(0.26, state.led.b0 / 100)) : '0.08';
     }
     if (blades) {
       if (isConn && state.pwr) {
@@ -761,6 +771,22 @@
       } else {
         blades.classList.remove('spinning');
       }
+    }
+
+    const qPwr = $('heroQuickPwrBtn');
+    const qPwrLbl = $('heroQuickPwrLbl');
+    if (qPwr) qPwr.classList.toggle('is-on', isConn && state.pwr);
+    if (qPwrLbl) qPwrLbl.textContent = (isConn && state.pwr) ? trKey('pwrOn') : tr('Nguồn', 'Power');
+
+    const qMode = $('heroQuickModeBtn');
+    if (qMode) {
+      const lbl = state.mode === 0x11 ? 'L1'
+        : state.mode === 0x12 ? 'L2'
+        : state.mode === 0x13 ? 'L3'
+        : state.mode === 0x14 ? 'AI'
+        : (state.level >= 100 ? 'TB' : 'C');
+      qMode.textContent = lbl;
+      qMode.setAttribute('data-mode', lbl);
     }
 
     // 4-Column Flat Telemetry
@@ -802,7 +828,7 @@
     if (sw) sw.classList.toggle('on', isConn && state.pwr);
     if (pwrLbl) pwrLbl.textContent = (isConn && state.pwr) ? trKey('pwrOn') : trKey('pwrOff');
 
-    // 2x3 Feature Cards (tách riêng L3 và Turbo)
+    // 2x3 Feature Cards
     const turboOn = isTurboActive();
     $('subPerf').textContent = getPerfLabel();
     $('cardPerf')?.classList.toggle(
@@ -921,6 +947,7 @@
       return;
     }
 
+    // Tính dải nhiệt độ gọn không đè nhãn
     let minT = Infinity;
     let maxT = -Infinity;
     let maxW = 10;
@@ -938,6 +965,7 @@
     }
     maxW = Math.ceil(Math.max(20, maxW + 4) / 10) * 10;
 
+    // Lưới ngang + Nhãn trục trái (°C) và phải (W) — 4 mức đều không đè nhau
     const rows = 3;
     ctx.font = '600 10px -apple-system, BlinkMacSystemFont, sans-serif';
     for (let i = 0; i <= rows; i++) {
@@ -964,6 +992,7 @@
     const yTemp = (t) => padT + ((maxT - t) / (maxT - minT)) * plotH;
     const yPow = (w) => padT + ((maxW - w) / maxW) * plotH;
 
+    // Đường công suất (cam)
     ctx.strokeStyle = '#F97316';
     ctx.lineWidth = 2;
     ctx.beginPath();
@@ -975,6 +1004,7 @@
     });
     ctx.stroke();
 
+    // Đường nhiệt độ (xanh lá neon)
     ctx.strokeStyle = '#18D964';
     ctx.lineWidth = 2.4;
     ctx.beginPath();
@@ -986,6 +1016,7 @@
     });
     ctx.stroke();
 
+    // Scrub crosshair
     if (chartScrubIdx >= 0 && chartScrubIdx < n) {
       const pt = pts[chartScrubIdx];
       const cx = xAt(chartScrubIdx);
@@ -1126,6 +1157,7 @@
   }
 
   function startSoftStop() {
+    // Tránh chạy chồng Soft Stop nếu Native đã nhận xử lý hẹn giờ
     if (state.timer.nativeHandling || state.timer.softStopping) return;
     clearJsSoftStop();
     state.timer.softStopping = true;
@@ -1203,6 +1235,7 @@
         clearInterval(timerTickInterval);
         timerTickInterval = null;
         renderTimerUi();
+        // Nếu Native đang quản lý báo thức, đợi Native (chỉ chạy JS fallback trong Demo hoặc web thuần)
         const hasNative = Boolean(window.KiriBle?.getNative?.()) && !state.demo;
         if (!hasNative && !state.timer.nativeHandling) {
           startSoftStop();
@@ -1246,6 +1279,27 @@
     return false;
   }
 
+  function haptic(style = 'light') {
+    try {
+      const n = window.KiriBle?.getNative?.();
+      if (n && typeof n.haptic === 'function') {
+        n.haptic({ style });
+        return;
+      }
+      if (navigator.vibrate) {
+        navigator.vibrate(style === 'heavy' ? 35 : style === 'medium' ? 22 : 12);
+      }
+    } catch (_) {}
+  }
+
+  function cycleCoolerMode4() {
+    if (!requireConnected()) return;
+    const next = state.mode === 0x11
+      ? 0x12
+      : (state.mode === 0x12 ? 0x13 : (state.mode === 0x13 ? 0x14 : 0x11));
+    setCoolingMode(next);
+  }
+
   function togglePower() {
     if (!requireConnected()) return;
     const next = state.pwr ? 0 : 1;
@@ -1281,12 +1335,7 @@
     window.KiriBle?.sendPacket?.(0xB6, [lvl], { tag: 'lvl', coalesce: true });
     state.mode = 0x15;
     state.level = lvl;
-    if (state.afkActive) {
-      state.afkActive = false;
-      window.KiriBle?.syncConfigToNative?.();
-    }
     renderDashboard();
-    window.KiriBle?.pollSoon?.('b1');
   }
 
   function cyclePerfMode() {
@@ -1298,6 +1347,7 @@
   async function toggleAfkMode() {
     if (!requireConnected()) return;
     if (!state.afkActive) {
+      // Lưu lastB0On trước khi gán b0 = 0
       if (state.led.b0 > 0) state.led.lastB0On = state.led.b0;
       state.afkSnapshot = {
         mode: state.mode,
@@ -1514,11 +1564,23 @@
     // 4-Col Bar
     $('btnColVolt')?.addEventListener('click', () => { setView('menu'); setMenuTab('analytics'); });
     $('btnColPower')?.addEventListener('click', () => { setView('menu'); setMenuTab('analytics'); });
-    $('pwrToggleBtn')?.addEventListener('click', togglePower);
+    $('heroQuickPwrBtn')?.addEventListener('click', () => {
+      haptic('medium');
+      togglePower();
+    });
+    $('heroQuickModeBtn')?.addEventListener('click', () => {
+      haptic('light');
+      cycleCoolerMode4();
+    });
+    $('pwrToggleBtn')?.addEventListener('click', () => {
+      haptic('medium');
+      togglePower();
+    });
 
     // 2x3 Grid
     $('cardPerf')?.addEventListener('click', (e) => {
       if (e.target.closest('#btnPerfDetail')) return;
+      haptic('light');
       cyclePerfMode();
     });
     $('btnPerfDetail')?.addEventListener('click', (e) => {
@@ -1528,8 +1590,14 @@
       openSheet('perfSheet');
     });
     $('cardLed')?.addEventListener('click', () => setView('led'));
-    $('cardTurbo')?.addEventListener('click', () => setCustomCoolingLevel(100));
-    $('cardAi')?.addEventListener('click', () => setCoolingMode(0x14));
+    $('cardTurbo')?.addEventListener('click', () => {
+      haptic('heavy');
+      setCustomCoolingLevel(100);
+    });
+    $('cardAi')?.addEventListener('click', () => {
+      haptic('light');
+      setCoolingMode(0x14);
+    });
     $('cardAfk')?.addEventListener('click', toggleAfkMode);
     $('cardTimer')?.addEventListener('click', () => {
       window.KiriBle?.refreshBgPermissionsUi?.();
@@ -1724,6 +1792,7 @@
     clearJsSoftStop,
     ensureTimerTick,
     requireConnected,
+    haptic,
     toggleDemo
   };
 
@@ -1736,3 +1805,4 @@
     window.KiriBle?.initBleBridge?.();
   });
 })();
+// Kiri TH28 Pro Max
