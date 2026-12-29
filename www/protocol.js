@@ -1,5 +1,5 @@
 /* =====================================================================
-   KIRI TH28 PRO MAX — protocol.js (v2.2.0)
+   KIRI TH28 PRO MAX — protocol.js (v2.2.2)
    Shared Protocol, Smooth HSV LED Show Compiler, PD & Version Utilities
    Works in Capacitor WebView (<script>) AND Node.js (tests/protocol.test.mjs)
    ===================================================================== */
@@ -22,15 +22,15 @@
   const LED_MODES = [
     { id: 0, vi: 'Tắt đèn', en: 'LED Off', hasRgb: false, hasSpeed: false },
     { id: 1, vi: 'Cầu vồng xoay', en: 'Rainbow Spin', hasRgb: false, hasSpeed: true },
-    { id: 2, vi: 'Đuổi màu động', en: 'Dynamic Chase', hasRgb: false, hasSpeed: true },
-    { id: 3, vi: 'Đơn sắc tĩnh', en: 'Solid Color', hasRgb: true, hasSpeed: false },
-    { id: 4, vi: 'Sóng đa sắc', en: 'Spectrum Wave', hasRgb: false, hasSpeed: true },
+    { id: 2, vi: 'Cánh bướm', en: 'Butterfly', hasRgb: false, hasSpeed: true },
+    { id: 3, vi: 'Nhịp thở 1 màu (xoay)', en: 'Single Breath (Spin)', hasRgb: true, hasSpeed: true },
+    { id: 4, vi: 'Chuyển sắc êm', en: 'Smooth Glow', hasRgb: false, hasSpeed: true },
     { id: 5, vi: 'Nhịp thở 1 màu', en: 'Single Breath', hasRgb: true, hasSpeed: true },
-    { id: 6, vi: 'Chuyển sắc êm', en: 'Smooth Glow', hasRgb: true, hasSpeed: true },
-    { id: 7, vi: 'Bảy màu luân phiên', en: '7-Color Cycle', hasRgb: false, hasSpeed: true }
+    { id: 6, vi: 'Đơn sắc tĩnh', en: 'Solid Color', hasRgb: true, hasSpeed: false }
   ];
 
   // Đúng 5 Show phối màu chọn lọc, nội suy HSV mượt (t28_dual_clash = 7.5s)
+  // Dùng led: 6 (Đơn sắc tĩnh trên phần cứng TH28) để không bị xoay/thở khi chuyển màu
   const HYBRID_SHOWS = [
     {
       id: 't28_aurora_wave',
@@ -40,10 +40,10 @@
       descEn: 'Silky emerald, cyan & violet aurora · 8.0s',
       accent: '#00E5A0',
       steps: [
-        { led: 3, b0: 95, b2: 60, rgb: [16, 235, 130], ms: 2000, fade: 1 },
-        { led: 3, b0: 95, b2: 60, rgb: [0, 200, 255], ms: 2000, fade: 1 },
-        { led: 3, b0: 90, b2: 60, rgb: [110, 80, 255], ms: 2000, fade: 1 },
-        { led: 3, b0: 95, b2: 60, rgb: [40, 240, 180], ms: 2000, fade: 1 }
+        { led: 6, b0: 95, b2: 60, rgb: [16, 235, 130], ms: 2000, fade: 1 },
+        { led: 6, b0: 95, b2: 60, rgb: [0, 200, 255], ms: 2000, fade: 1 },
+        { led: 6, b0: 90, b2: 60, rgb: [110, 80, 255], ms: 2000, fade: 1 },
+        { led: 6, b0: 95, b2: 60, rgb: [40, 240, 180], ms: 2000, fade: 1 }
       ],
       handoff: { led: 6, b0: 90, b2: 60, rgb: [16, 235, 130] }
     },
@@ -55,12 +55,12 @@
       descEn: 'Smooth fiery red & ice cyan flow · 7.5s',
       accent: '#FF3B30',
       steps: [
-        { led: 3, b0: 100, b2: 75, rgb: [255, 40, 40], ms: 1250, fade: 1 },
-        { led: 3, b0: 100, b2: 75, rgb: [255, 95, 0], ms: 1250, fade: 1 },
-        { led: 3, b0: 100, b2: 75, rgb: [255, 25, 110], ms: 1250, fade: 1 },
-        { led: 3, b0: 100, b2: 75, rgb: [0, 160, 255], ms: 1250, fade: 1 },
-        { led: 3, b0: 100, b2: 75, rgb: [0, 240, 255], ms: 1250, fade: 1 },
-        { led: 3, b0: 100, b2: 75, rgb: [24, 245, 176], ms: 1250, fade: 1 }
+        { led: 6, b0: 100, b2: 75, rgb: [255, 40, 40], ms: 1250, fade: 1 },
+        { led: 6, b0: 100, b2: 75, rgb: [255, 95, 0], ms: 1250, fade: 1 },
+        { led: 6, b0: 100, b2: 75, rgb: [255, 25, 110], ms: 1250, fade: 1 },
+        { led: 6, b0: 100, b2: 75, rgb: [0, 160, 255], ms: 1250, fade: 1 },
+        { led: 6, b0: 100, b2: 75, rgb: [0, 240, 255], ms: 1250, fade: 1 },
+        { led: 6, b0: 100, b2: 75, rgb: [24, 245, 176], ms: 1250, fade: 1 }
       ],
       handoff: { led: 5, b0: 90, b2: 70, rgb: [0, 225, 255] }
     },
@@ -72,10 +72,10 @@
       descEn: 'Warm coral, amber & sunset magenta · 8.0s',
       accent: '#FF8A00',
       steps: [
-        { led: 3, b0: 95, b2: 55, rgb: [255, 85, 34], ms: 2000, fade: 1 },
-        { led: 3, b0: 100, b2: 55, rgb: [255, 180, 30], ms: 2000, fade: 1 },
-        { led: 3, b0: 95, b2: 55, rgb: [255, 56, 120], ms: 2000, fade: 1 },
-        { led: 3, b0: 90, b2: 55, rgb: [184, 40, 230], ms: 2000, fade: 1 }
+        { led: 6, b0: 95, b2: 55, rgb: [255, 85, 34], ms: 2000, fade: 1 },
+        { led: 6, b0: 100, b2: 55, rgb: [255, 180, 30], ms: 2000, fade: 1 },
+        { led: 6, b0: 95, b2: 55, rgb: [255, 56, 120], ms: 2000, fade: 1 },
+        { led: 6, b0: 90, b2: 55, rgb: [184, 40, 230], ms: 2000, fade: 1 }
       ],
       handoff: { led: 6, b0: 90, b2: 55, rgb: [255, 110, 20] }
     },
@@ -87,10 +87,10 @@
       descEn: 'Neon green & cyber violet breath · 6.0s',
       accent: '#18D964',
       steps: [
-        { led: 3, b0: 100, b2: 70, rgb: [24, 255, 100], ms: 1500, fade: 1 },
-        { led: 3, b0: 78, b2: 70, rgb: [0, 240, 210], ms: 1500, fade: 1 },
-        { led: 3, b0: 100, b2: 70, rgb: [155, 45, 255], ms: 1500, fade: 1 },
-        { led: 3, b0: 78, b2: 70, rgb: [0, 210, 140], ms: 1500, fade: 1 }
+        { led: 6, b0: 100, b2: 70, rgb: [24, 255, 100], ms: 1500, fade: 1 },
+        { led: 6, b0: 78, b2: 70, rgb: [0, 240, 210], ms: 1500, fade: 1 },
+        { led: 6, b0: 100, b2: 70, rgb: [155, 45, 255], ms: 1500, fade: 1 },
+        { led: 6, b0: 78, b2: 70, rgb: [0, 210, 140], ms: 1500, fade: 1 }
       ],
       handoff: { led: 6, b0: 90, b2: 65, rgb: [24, 217, 100] }
     },
@@ -102,10 +102,10 @@
       descEn: 'Glacier white & deep frost blue · 7.2s',
       accent: '#4CE0FF',
       steps: [
-        { led: 3, b0: 95, b2: 55, rgb: [215, 248, 255], ms: 1800, fade: 1 },
-        { led: 3, b0: 95, b2: 55, rgb: [60, 215, 255], ms: 1800, fade: 1 },
-        { led: 3, b0: 90, b2: 55, rgb: [20, 124, 255], ms: 1800, fade: 1 },
-        { led: 3, b0: 95, b2: 55, rgb: [108, 238, 255], ms: 1800, fade: 1 }
+        { led: 6, b0: 95, b2: 55, rgb: [215, 248, 255], ms: 1800, fade: 1 },
+        { led: 6, b0: 95, b2: 55, rgb: [60, 215, 255], ms: 1800, fade: 1 },
+        { led: 6, b0: 90, b2: 55, rgb: [20, 124, 255], ms: 1800, fade: 1 },
+        { led: 6, b0: 95, b2: 55, rgb: [108, 238, 255], ms: 1800, fade: 1 }
       ],
       handoff: { led: 5, b0: 85, b2: 55, rgb: [60, 215, 255] }
     }
@@ -449,7 +449,7 @@
     for (let i = 0; i < srcSteps.length; i++) {
       const cur = srcSteps[i];
       const prev = i > 0 ? srcSteps[i - 1] : srcSteps[srcSteps.length - 1];
-      const ledId = clamp(cur.led ?? 3, 0, 255);
+      const ledId = clamp(cur.led ?? 6, 0, 255);
       const effB0 = clamp(Math.round((cur.b0 ?? 100) * (masterB0 / 100)), 0, 100);
       const effB2 = clamp(Math.round(cur.b2 ?? 65), 0, 100);
       const rawMs = Math.max(minFrameMs, Math.round(Number(cur.ms || cur.dur || 1000) / speed));
@@ -458,7 +458,7 @@
       const wantFade = Number(cur.fade || 0) > 0;
       const canFade = wantFade
         && RGB_LED_IDS.has(ledId)
-        && prev && RGB_LED_IDS.has(clamp(prev.led ?? 3, 0, 255))
+        && prev && RGB_LED_IDS.has(clamp(prev.led ?? 6, 0, 255))
         && Array.isArray(cur.rgb) && Array.isArray(prev.rgb);
 
       const prevB0 = clamp(Math.round((prev?.b0 ?? 100) * (masterB0 / 100)), 0, 100);
