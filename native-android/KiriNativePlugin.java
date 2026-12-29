@@ -9,6 +9,9 @@ import android.content.SharedPreferences;
 import android.net.Uri;
 import android.os.Build;
 import android.os.PowerManager;
+import android.os.VibrationEffect;
+import android.os.Vibrator;
+import android.os.VibratorManager;
 import android.provider.Settings;
 
 import androidx.activity.result.ActivityResult;
@@ -519,4 +522,37 @@ public class KiriNativePlugin extends Plugin implements KiriBleService.EventList
         KiriBleService.clearCrashLog(getContext());
         call.resolve();
     }
+
+    @PluginMethod
+    public void haptic(PluginCall call) {
+        String style = call.getString("style", "light");
+        long ms = 12L;
+        int amp = 110;
+        if ("medium".equals(style)) {
+            ms = 22L;
+            amp = 180;
+        } else if ("heavy".equals(style)) {
+            ms = 35L;
+            amp = 255;
+        }
+        try {
+            Context ctx = getContext();
+            Vibrator v = null;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                VibratorManager vm = (VibratorManager) ctx.getSystemService(Context.VIBRATOR_MANAGER_SERVICE);
+                if (vm != null) v = vm.getDefaultVibrator();
+            } else {
+                v = (Vibrator) ctx.getSystemService(Context.VIBRATOR_SERVICE);
+            }
+            if (v != null && v.hasVibrator()) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    v.vibrate(VibrationEffect.createOneShot(ms, amp));
+                } else {
+                    v.vibrate(ms);
+                }
+            }
+        } catch (Throwable ignored) {}
+        call.resolve();
+    }
 }
+// Kiri TH28 Pro Max
