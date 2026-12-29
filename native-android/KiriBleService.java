@@ -145,6 +145,7 @@ public class KiriBleService extends Service {
     // Sleep timer state
     private boolean pendingTimerShutoff = false;
     private int timerVerifyRetries = 0;
+    private long timerEndAtMs = 0L;
     private final List<Integer> pendingSoftStopSteps = new ArrayList<>();
 
     // TX/RX
@@ -287,6 +288,34 @@ public class KiriBleService extends Service {
             mainHandler.postDelayed(this, 1600L);
         }
     };
+    private final Runnable notifTimerTickRunnable = new Runnable() {
+        @Override
+        public void run() {
+            if (pendingTimerShutoff) {
+                updateNotification();
+                return;
+            }
+            long rem = timerEndAtMs - System.currentTimeMillis();
+            updateNotification();
+            if (timerEndAtMs > 0L && rem > 0L) {
+                long nextDelay = rem % 1000L;
+                if (nextDelay < 50L) nextDelay = 1000L;
+                mainHandler.postDelayed(this, nextDelay);
+            } else {
+                timerEndAtMs = 0L;
+            }
+        }
+    };
+
+    private void syncNotifTimerTick() {
+        mainHandler.removeCallbacks(notifTimerTickRunnable);
+        long rem = timerEndAtMs - System.currentTimeMillis();
+        if (!pendingTimerShutoff && timerEndAtMs > 0L && rem > 0L) {
+            long nextDelay = rem % 1000L;
+            if (nextDelay < 50L) nextDelay = 1000L;
+            mainHandler.postDelayed(notifTimerTickRunnable, nextDelay);
+        }
+    }
 
     // ================= STATIC HELPERS =================
 
@@ -480,7 +509,10 @@ public class KiriBleService extends Service {
     }
 
     public void postReloadConfig() {
-        mainHandler.post(this::loadConfig);
+        mainHandler.post(() -> {
+            loadConfig();
+            updateNotification();
+        });
     }
 
     public void postStartScan() {
@@ -519,7 +551,12 @@ public class KiriBleService extends Service {
     }
 
     public void postCancelPendingTimerShutoff() {
-        mainHandler.post(() -> finishTimerShutoff(false));
+        mainHandler.post(() -> {
+            timerEndAtMs = getSharedPreferences(PREF_CFG, Context.MODE_PRIVATE).getLong("timer_end_at", 0L);
+            syncNotifTimerTick();
+            finishTimerShutoff(false);
+            updateNotification();
+        });
     }
 
     public JSONObject startShowFromPlugin(String payloadJson) throws Exception {
@@ -664,6 +701,8 @@ public class KiriBleService extends Service {
         cfgLooseCableAlert = sp.getBoolean("looseCableAlert", true);
         cfgAfkActive = sp.getBoolean("afkActive", false);
         lastSafetyAlertJson = sp.getString("last_safety_alert", "");
+        timerEndAtMs = sp.getLong("timer_end_at", 0L);
+        syncNotifTimerTick();
         if (currentAddr.isEmpty()) {
             currentAddr = sp.getString("last_addr", "");
             currentName = sp.getString("last_name", "");
@@ -688,19 +727,38 @@ public class KiriBleService extends Service {
         }
     }
 
+    private String formatCountdown(long remMs) {
+        long sec = Math.max(0L, (remMs + 999L) / 1000L);
+        long h = sec / 3600L;
+        long m = (sec % 3600L) / 60L;
+        long s = sec % 60L;
+        if (h > 0) return String.format(Locale.US, "%d:%02d:%02d", h, m, s);
+        return String.format(Locale.US, "%02d:%02d", m, s);
+    }
+
+    private String getNotifTimerSuffix() {
+        if (pendingTimerShutoff) return " · Đang tắt...";
+        long rem = timerEndAtMs - System.currentTimeMillis();
+        if (timerEndAtMs > 0L && rem > 0L) {
+            return " · Tắt sau " + formatCountdown(rem);
+        }
+        return "";
+    }
+
     private String buildNotifText() {
+        String timerSuffix = getNotifTimerSuffix();
         if ("connected".equals(bleState)) {
             if (lastB1RxAt > 0) {
                 String st = lastPwr ? ("BẬT · " + modeShortLabel(lastMode)) : "ĐANG TẮT";
-                return String.format(Locale.US, "%s · %.1f°C · %dW · %.1fV", st, lastTempC, lastPwrW, lastVolt);
+                return String.format(Locale.US, "%s · %.1f°C · %dW%s", st, lastTempC, lastPwrW, timerSuffix);
             }
-            return "Đã kết nối: " + (currentName.isEmpty() ? currentAddr : currentName);
+            return "Đã kết nối: " + (currentName.isEmpty() ? currentAddr : currentName) + timerSuffix;
         } else if ("connecting".equals(bleState) || "reconnecting".equals(bleState)) {
-            return "Đang kết nối: " + (currentName.isEmpty() ? currentAddr : currentName);
+            return "Đang kết nối: " + (currentName.isEmpty() ? currentAddr : currentName) + timerSuffix;
         } else if (scanning) {
-            return "Đang quét sò lạnh BLE...";
+            return "Đang quét sò lạnh BLE..." + timerSuffix;
         }
-        return "Kiri TH28 BLE sẵn sàng";
+        return "Kiri TH28 BLE sẵn sàng" + timerSuffix;
     }
 
     private Notification buildNotification(String text) {
@@ -785,9 +843,7 @@ public class KiriBleService extends Service {
         try {
             NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
             if (nm != null) nm.notify(NOTIF_ID, buildNotification(buildNotifText()));
-            // Tạm bỏ lời gọi dưới vì repo chưa có file KiriQuickTileService.java
-            // (khi đã thêm KiriQuickTileService.java + khai báo AndroidManifest.xml thì bỏ comment lại)
-            // KiriQuickTileService.requestRefresh(this);
+            KiriQuickTileService.requestRefresh(this);
         } catch (Throwable ignored) {}
     }
 
@@ -1562,6 +1618,8 @@ public class KiriBleService extends Service {
         pendingTimerShutoff = true;
         timerVerifyRetries = 0;
         pendingSoftStopSteps.clear();
+        syncNotifTimerTick();
+        updateNotification();
         markTimerFiredFlag(this, true, false);
         try {
             emitEvent("timerEvent", new JSONObject().put("type", "fired").put("nativeHandled", true));
@@ -1619,13 +1677,17 @@ public class KiriBleService extends Service {
         timerVerifyRetries = 0;
 
         if (confirmed) {
+            timerEndAtMs = 0L;
+            syncNotifTimerTick();
             markTimerFiredFlag(this, true, true);
             try {
                 emitEvent("timerEvent", new JSONObject().put("type", "confirmed"));
             } catch (Throwable ignored) {}
             showAlertNotification("Hẹn giờ ngủ Kiri TH28", "Đã tắt sò lạnh và xác nhận thành công.");
+            updateNotification();
         } else if (wasPending) {
             emitLog("Timer shutoff ended without B1 confirmation");
+            updateNotification();
         }
         releaseTimerWakeLock();
     }
