@@ -600,7 +600,7 @@
     if (!A || !d || !d.ok) return;
     const { cfg, state } = A;
     if (!cfg.powerReactiveOn || !state.pwr || state.mode !== 0x14) return;
-    if (wheelDragging || state.led.showRunning || state.afkActive || state.led.id === 0 || state.led.b0 <= 0) return;
+    if (wheelDragging || state.led.showRunning || state.afkActive || (state.afkLevel || 0) > 0 || state.led.id === 0 || state.led.b0 <= 0) return;
 
     const now = Date.now();
     if (now - state.led.lastInteract < 4500 || now - lastReactiveAt < 2500) return;
