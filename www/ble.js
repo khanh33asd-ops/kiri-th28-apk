@@ -43,6 +43,7 @@
         freezeC: Number(cfg.freezeC) || -5,
         lowVolt: Number(cfg.lowVolt) || 4.5,
         looseCableAlert: cfg.looseCableAlert,
+        antiSleepEnabled: cfg.antiSleepEnabled !== false,
         afkLevel,
         afkActive: afkLevel > 0
       });
@@ -155,7 +156,7 @@
         priority: Boolean(o.priority)
       });
       addLog('TX custom: ' + P.bytesToHex(bytes, ' ').toUpperCase());
-      showToast(tr('Đã gửi gói HEX', 'Custom HEX sent'));
+      if (!o.silent) showToast(tr('Đã gửi gói HEX', 'Custom HEX sent'));
       return true;
     } catch (err) {
       state.stats.err++;
@@ -263,7 +264,7 @@
     state.afkLevel = 0;
     state.afkActive = false;
     state.afkSnapshot = null;
-    state.antiSleep = { enabled: true, state: 'IDLE', targetMs: 0, prevMode: 0x11 };
+    state.antiSleep = { enabled: cfg.antiSleepEnabled !== false, state: 'IDLE', targetMs: 0, prevMode: 0x11 };
     state.led.showRunning = false;
 
     App.resetSafetyStreaks();
@@ -275,6 +276,7 @@
     if (tempWrap) tempWrap.classList.remove('hot', 'cold');
 
     updateBleSheetControls();
+    App.renderAntiSleepUi?.();
     App.renderDashboard();
   }
 
@@ -644,13 +646,14 @@
         state.led.showRunning = Boolean(snap.showRunning);
         if (snap.showId) state.led.activeShowId = snap.showId;
         state.led.showStepIdx = Number(snap.showStepIdx || 0);
-        state.afkLevel = Number(snap.afkLevel || 0);
+        state.afkLevel = Number(snap.afkLevel || (snap.afkActive ? 1 : 0));
         state.afkActive = state.afkLevel > 0;
 
         App.onNativeAntiSleepEvent?.({
           enabled: snap.antiSleepEnabled !== false,
           state: snap.antiSleepState || 'IDLE',
-          targetMs: Number(snap.antiSleepTargetMs || 0)
+          targetMs: Number(snap.antiSleepTargetMs || 0),
+          prevMode: Number(snap.antiSleepPrevMode || 0x11)
         });
 
         if (snap.lastSafetyAlert?.msg) {
