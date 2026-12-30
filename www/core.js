@@ -1,12 +1,12 @@
 /* =====================================================================
-   KIRI TH28 PRO MAX — core.js (v2.1.1)
+   KIRI TH28 PRO MAX — core.js (v2.2.0)
    State, i18n, Theme, Dashboard UI, Safety, Charger Analyzer, Chart, CSV
    ===================================================================== */
 
 (function () {
   'use strict';
 
-  const APP_VERSION = '2.1.1';
+  const APP_VERSION = '2.2.0';
   const STORAGE_KEY = 'kiri_th28_cfg_v21';
   const REPO_API_LATEST = 'https://api.github.com/repos/khanh33asd/kiri-th28-ble/releases/latest';
   const MAX_CHART_POINTS = 1800;
@@ -36,6 +36,7 @@
     sagWarnV: 0.6,
     looseCableAlert: true,
     softStop: true,
+    antiSleepEnabled: true,
     powerReactiveOn: true,
     noStrobe: true,
     showSpeed: 1.0,
@@ -62,9 +63,16 @@
       subTurbo: 'Cực đại · 37W',
       cardAi: 'AI thông minh',
       subAi: 'Tự điều tiết + LED',
-      cardAfk: 'Game / AFK',
+      cardAfk: 'Game / AFK (2 cấp)',
       subAfk: 'Tắt LED · Bảo vệ nền',
-      subAfkOn: 'Đang bật · Êm + Bảo vệ',
+      subAfkOn: 'Cấp 1 · Tắt LED + Bảo vệ',
+      subAfkL1: 'Cấp 1 (Game) · Tắt LED + Bảo vệ',
+      subAfkL2: 'Cấp 2 (AFK Sâu) · L1 + Chống ngủ quên',
+      setAntiSleep: 'Chống ngủ quên (Anti-Sleep)',
+      setAntiSleepNote: 'Nhắc sau 90p · Tự hạ L1 sau 5p · Tự tắt sau 10p',
+      btnSnooze: 'Vẫn dùng (+60p)',
+      btnResume: 'Khôi phục',
+      btnShutoffNow: 'Tắt ngay',
       cardTimer: 'Hẹn giờ tắt',
       timerOff: 'Chưa đặt',
       ledPageTitle: 'Cài đặt đèn LED',
@@ -172,9 +180,16 @@
       subTurbo: 'Maximum · 37W',
       cardAi: 'Smart AI',
       subAi: 'Auto cooling + LED',
-      cardAfk: 'Game / AFK',
+      cardAfk: 'Game / AFK (2-Level)',
       subAfk: 'LED off · BG guard',
-      subAfkOn: 'Active · Quiet + Guard',
+      subAfkOn: 'Lvl 1 · LED off + Guard',
+      subAfkL1: 'Lvl 1 (Game) · LED off + Guard',
+      subAfkL2: 'Lvl 2 (Deep AFK) · L1 + Anti-Sleep',
+      setAntiSleep: 'Anti-Sleep Protection',
+      setAntiSleepNote: 'Warn 90m · Step to L1 (+5m) · Auto OFF (+10m)',
+      btnSnooze: 'Keep ON (+60m)',
+      btnResume: 'Resume',
+      btnShutoffNow: 'Turn OFF',
       cardTimer: 'Sleep Timer',
       timerOff: 'Not set',
       ledPageTitle: 'LED Settings',
@@ -305,8 +320,15 @@
     pwrW: 0,
     lastB1At: 0,
     lastB1Raw: null,
+    afkLevel: 0,
     afkActive: false,
     afkSnapshot: null,
+    antiSleep: {
+      enabled: cfg.antiSleepEnabled !== false,
+      state: 'IDLE',
+      targetMs: 0,
+      prevMode: 0x11
+    },
     led: {
       b0: 90,
       lastB0On: 90,
@@ -589,7 +611,7 @@
     }
 
     // Lớp 4: Lỏng cáp / công suất <= 2W (bỏ qua chế độ AI 0x14 để không báo giả)
-    if ((cfg.looseCableAlert || state.afkActive) && state.mode !== 0x14 && state.pwrW <= 2) {
+    if ((cfg.looseCableAlert || state.afkActive || state.afkLevel > 0) && state.mode !== 0x14 && state.pwrW <= 2) {
       state.alerts.looseStreak++;
       if (state.alerts.looseStreak >= 4 && now - state.alerts.lastAt > 20000) {
         state.alerts.looseStreak = 0;
@@ -692,7 +714,7 @@
   }
 
   function getPerfLabel() {
-    if (state.afkActive) return `AFK · ${MODE_WATTS[0x11]}`;
+    if (state.afkLevel === 2) return `AFK L2 · ${MODE_WATTS[0x11]}`;
     if (state.mode === 0x11) return `L1 · ${MODE_WATTS[0x11]}`;
     if (state.mode === 0x12) return `L2 · ${MODE_WATTS[0x12]}`;
     if (state.mode === 0x13) return `L3 · ${MODE_WATTS[0x13]}`;
@@ -830,10 +852,14 @@
     $('cardPerf')?.classList.toggle('active', isConn && state.pwr);
     $('cardTurbo')?.classList.toggle('active', isConn && state.pwr && turboOn);
     $('cardAi')?.classList.toggle('active', isConn && state.pwr && state.mode === 0x14);
-    $('cardAfk')?.classList.toggle('active', state.afkActive);
+    $('cardAfk')?.classList.toggle('active', state.afkLevel > 0 || state.afkActive);
 
     const subAfk = $('subAfk');
-    if (subAfk) subAfk.textContent = state.afkActive ? trKey('subAfkOn') : trKey('subAfk');
+    if (subAfk) {
+      if (state.afkLevel === 2) subAfk.textContent = trKey('subAfkL2');
+      else if (state.afkLevel === 1 || state.afkActive) subAfk.textContent = trKey('subAfkL1');
+      else subAfk.textContent = trKey('subAfk');
+    }
 
     const ledCardSwatch = $('cardLedSwatch');
     const subLed = $('subLed');
@@ -1297,9 +1323,9 @@
     }
     window.KiriBle?.sendPacket?.(0xB5, [modeByte], { tag: 'mode' });
     state.mode = modeByte;
-    if (state.afkActive && modeByte !== 0x11) {
-      state.afkActive = false;
-      state.afkSnapshot = null;
+    if (state.afkLevel === 2 && modeByte !== 0x11) {
+      state.afkLevel = 1;
+      state.afkActive = true;
       window.KiriBle?.syncConfigToNative?.();
     }
     renderDashboard();
@@ -1316,9 +1342,9 @@
     window.KiriBle?.sendPacket?.(0xB6, [lvl], { tag: 'lvl', coalesce: true });
     state.mode = 0x15;
     state.level = lvl;
-    if (state.afkActive) {
-      state.afkActive = false;
-      state.afkSnapshot = null;
+    if (state.afkLevel === 2) {
+      state.afkLevel = 1;
+      state.afkActive = true;
       window.KiriBle?.syncConfigToNative?.();
     }
     renderDashboard();
@@ -1326,8 +1352,10 @@
 
   async function toggleAfkMode() {
     if (!requireConnected()) return;
-    if (!state.afkActive) {
-      // Lưu lastB0On trước khi gán b0 = 0
+    const curLvl = Number(state.afkLevel || (state.afkActive ? 1 : 0));
+
+    if (curLvl === 0) {
+      // Cấp 1 (Game / Êm): Tắt LED + dừng Show + bảo vệ lỏng cáp nền, giữ nguyên mức làm mát hiện tại
       if (state.led.b0 > 0) state.led.lastB0On = state.led.b0;
       state.afkSnapshot = {
         mode: state.mode,
@@ -1337,8 +1365,10 @@
         b2: state.led.b2,
         rgb: [...state.led.rgb],
         alertEnabled: cfg.alertEnabled,
-        looseCableAlert: cfg.looseCableAlert
+        looseCableAlert: cfg.looseCableAlert,
+        antiSleepEnabled: cfg.antiSleepEnabled
       };
+      state.afkLevel = 1;
       state.afkActive = true;
       cfg.alertEnabled = true;
       cfg.looseCableAlert = true;
@@ -1348,16 +1378,37 @@
       await window.KiriLed?.stopShow?.(false);
       state.led.b0 = 0;
       window.KiriLed?.sendLedCommand?.({ id: 0, b0: 0, b2: state.led.b2, rgb: state.led.rgb, silent: true });
-      setCoolingMode(0x11);
       window.KiriBle?.syncConfigToNative?.();
-      showToast(tr('Đã bật Game / AFK (tắt LED · êm · bảo vệ nền)', 'Game / AFK enabled'));
+      showToast(tr('AFK Cấp 1 (Game): Tắt LED · Giữ mức mát · Bảo vệ nền', 'AFK Level 1 (Game): LED off + BG guard'), 2600);
+    } else if (curLvl === 1) {
+      // Cấp 2 (AFK Sâu / Qua đêm): Tắt LED + ép hạ về L1 (0x11) + bảo vệ 4 lớp + bật Anti-Sleep
+      state.afkLevel = 2;
+      state.afkActive = true;
+      cfg.alertEnabled = true;
+      cfg.looseCableAlert = true;
+      cfg.antiSleepEnabled = true;
+      state.antiSleep.enabled = true;
+      saveCfg();
+      syncSettingsInputsFromCfg();
+
+      setCoolingMode(0x11);
+      window.KiriBle?.setAntiSleepEnabled?.(true);
+      window.KiriBle?.syncConfigToNative?.();
+      showToast(tr('AFK Cấp 2 (Sâu): Ép L1 · Tắt LED · Bật Chống ngủ quên', 'AFK Level 2 (Deep): L1 + Anti-Sleep ON'), 2800);
     } else {
+      // Tắt AFK -> khôi phục snapshot
       const snap = state.afkSnapshot;
+      state.afkLevel = 0;
       state.afkActive = false;
       state.afkSnapshot = null;
       if (snap) {
         cfg.alertEnabled = snap.alertEnabled;
         cfg.looseCableAlert = snap.looseCableAlert;
+        if (snap.antiSleepEnabled !== undefined) {
+          cfg.antiSleepEnabled = snap.antiSleepEnabled;
+          state.antiSleep.enabled = snap.antiSleepEnabled;
+          window.KiriBle?.setAntiSleepEnabled?.(snap.antiSleepEnabled);
+        }
         saveCfg();
         syncSettingsInputsFromCfg();
         const restoreB0 = snap.b0 > 0 ? snap.b0 : (state.led.lastB0On || 90);
@@ -1376,6 +1427,81 @@
       showToast(tr('Đã tắt chế độ Game / AFK', 'Game / AFK disabled'));
     }
     renderDashboard();
+  }
+
+  // ================= ANTI-SLEEP UI =================
+
+  let antiSleepTickTimer = null;
+
+  function formatMmSs(ms) {
+    const sec = Math.max(0, Math.ceil(ms / 1000));
+    const m = Math.floor(sec / 60);
+    const s = sec % 60;
+    return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+  }
+
+  function renderAntiSleepUi() {
+    const banner = $('antiSleepBanner');
+    const txt = $('antiSleepBannerText');
+    const btnSnooze = $('btnAntiSleepSnooze');
+    const btnResume = $('btnAntiSleepResume');
+    const st = state.antiSleep?.state || 'IDLE';
+    const remMs = Math.max(0, (state.antiSleep?.targetMs || 0) - Date.now());
+
+    if (banner && txt) {
+      if (st === 'WARN_PENDING') {
+        banner.classList.remove('hidden');
+        banner.classList.add('warn');
+        txt.textContent = tr(
+          `Chống ngủ quên: Sò chạy 90p · Hạ L1 sau ${formatMmSs(remMs)}`,
+          `Anti-Sleep: 90m active · Step to L1 in ${formatMmSs(remMs)}`
+        );
+        btnSnooze?.classList.remove('hidden');
+        btnResume?.classList.add('hidden');
+      } else if (st === 'STEPPED_DOWN') {
+        banner.classList.remove('hidden');
+        banner.classList.remove('warn');
+        txt.textContent = tr(
+          `Chống ngủ quên: Đã hạ L1 · Tự tắt sau ${formatMmSs(remMs)}`,
+          `Anti-Sleep: Stepped to L1 · Auto OFF in ${formatMmSs(remMs)}`
+        );
+        btnSnooze?.classList.add('hidden');
+        btnResume?.classList.remove('hidden');
+      } else {
+        banner.classList.add('hidden');
+      }
+    }
+
+    if (st === 'WARN_PENDING' || st === 'STEPPED_DOWN') {
+      if (!antiSleepTickTimer) {
+        antiSleepTickTimer = setInterval(() => {
+          const cur = state.antiSleep?.state || 'IDLE';
+          if (cur !== 'WARN_PENDING' && cur !== 'STEPPED_DOWN') {
+            clearInterval(antiSleepTickTimer);
+            antiSleepTickTimer = null;
+            return;
+          }
+          renderAntiSleepUi();
+        }, 1000);
+      }
+    } else if (antiSleepTickTimer) {
+      clearInterval(antiSleepTickTimer);
+      antiSleepTickTimer = null;
+    }
+  }
+
+  function onNativeAntiSleepEvent(ev) {
+    if (!ev) return;
+    if (ev.enabled !== undefined) {
+      state.antiSleep.enabled = Boolean(ev.enabled);
+      cfg.antiSleepEnabled = state.antiSleep.enabled;
+      saveCfg();
+      syncSettingsInputsFromCfg();
+    }
+    if (ev.state) state.antiSleep.state = ev.state;
+    if (ev.targetMs !== undefined) state.antiSleep.targetMs = Number(ev.targetMs || 0);
+    if (ev.prevMode !== undefined) state.antiSleep.prevMode = Number(ev.prevMode || 0x11);
+    renderAntiSleepUi();
   }
 
   // ================= DEMO SIMULATION =================
@@ -1459,6 +1585,8 @@
     if ($('setTempEncoding')) $('setTempEncoding').value = cfg.tempEncoding;
     if ($('setTempCal')) $('setTempCal').value = String(cfg.tempCal);
     $('setSoftStop')?.classList.toggle('on', Boolean(cfg.softStop));
+    $('setAntiSleepEnabled')?.classList.toggle('on', cfg.antiSleepEnabled !== false);
+    $('setAntiSleepTimer')?.classList.toggle('on', cfg.antiSleepEnabled !== false);
     $('setPowerReactive')?.classList.toggle('on', Boolean(cfg.powerReactiveOn));
     $('setNoStrobe')?.classList.toggle('on', Boolean(cfg.noStrobe));
     const safeShowSpeed = Number.isFinite(Number(cfg.showSpeed)) && Number(cfg.showSpeed) > 0
@@ -1631,6 +1759,33 @@
       onSettingChange('softStop', !cfg.softStop);
       syncSettingsInputsFromCfg();
     });
+    const toggleAntiSleepCfg = () => {
+      const next = !(cfg.antiSleepEnabled !== false);
+      onSettingChange('antiSleepEnabled', next);
+      state.antiSleep.enabled = next;
+      syncSettingsInputsFromCfg();
+      window.KiriBle?.setAntiSleepEnabled?.(next);
+      showToast(next
+        ? tr('Đã bật Chống ngủ quên (90p)', 'Anti-Sleep enabled (90m)')
+        : tr('Đã tắt Chống ngủ quên', 'Anti-Sleep disabled'));
+    };
+    $('setAntiSleepEnabled')?.addEventListener('click', toggleAntiSleepCfg);
+    $('setAntiSleepTimer')?.addEventListener('click', toggleAntiSleepCfg);
+    $('btnAntiSleepSnooze')?.addEventListener('click', () => {
+      haptic('light');
+      window.KiriBle?.antiSleepSnooze?.();
+      showToast(tr('Đã gia hạn thêm 60 phút', 'Snoozed for +60 minutes'));
+    });
+    $('btnAntiSleepResume')?.addEventListener('click', () => {
+      haptic('medium');
+      window.KiriBle?.antiSleepResume?.();
+      showToast(tr('Đã khôi phục chế độ làm mát trước đó', 'Previous cooling mode restored'));
+    });
+    $('btnAntiSleepConfirm')?.addEventListener('click', () => {
+      haptic('heavy');
+      window.KiriBle?.antiSleepConfirm?.();
+      showToast(tr('Đang tắt sò an toàn...', 'Turning cooler OFF safely...'));
+    });
     $('timerBatBadge')?.addEventListener('click', () => window.KiriBle?.requestBatteryOpt?.());
     $('timerAlarmBadge')?.addEventListener('click', () => window.KiriBle?.openExactAlarmSettings?.());
 
@@ -1775,6 +1930,9 @@
     renderAnalytics,
     drawTelemetryChart,
     renderTimerUi,
+    renderAntiSleepUi,
+    onNativeAntiSleepEvent,
+    toggleAfkMode,
     renderDevTelemetry,
     syncSettingsInputsFromCfg,
     onSettingChange,
