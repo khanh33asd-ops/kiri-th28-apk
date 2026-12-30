@@ -2,6 +2,7 @@ package com.khanh33asd.kirith28ble;
 
 import android.Manifest;
 import android.annotation.SuppressLint;
+import android.app.AlarmManager;
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
@@ -63,6 +64,12 @@ public class KiriBleService extends Service {
     public static final String ACTION_TIMER_ALARM = "com.khanh33asd.kirith28ble.TIMER_ALARM";
     public static final String ACTION_TOGGLE_POWER = "com.khanh33asd.kirith28ble.TOGGLE_POWER";
     public static final String ACTION_CYCLE_MODE = "com.khanh33asd.kirith28ble.CYCLE_MODE";
+    public static final String ACTION_ANTI_SLEEP_WARN = "com.khanh33asd.kirith28ble.ANTI_SLEEP_WARN";
+    public static final String ACTION_ANTI_SLEEP_STEPDOWN = "com.khanh33asd.kirith28ble.ANTI_SLEEP_STEPDOWN";
+    public static final String ACTION_ANTI_SLEEP_SHUTOFF = "com.khanh33asd.kirith28ble.ANTI_SLEEP_SHUTOFF";
+    public static final String ACTION_ANTI_SLEEP_SNOOZE = "com.khanh33asd.kirith28ble.ANTI_SLEEP_SNOOZE";
+    public static final String ACTION_ANTI_SLEEP_RESUME = "com.khanh33asd.kirith28ble.ANTI_SLEEP_RESUME";
+    public static final String ACTION_ANTI_SLEEP_CONFIRM = "com.khanh33asd.kirith28ble.ANTI_SLEEP_CONFIRM";
 
     private static final int CMD_POWER = 0xB4;
     private static final int CMD_SET_MODE = 0xB5;
@@ -74,6 +81,12 @@ public class KiriBleService extends Service {
     private static final String ALERT_CHANNEL_ID = "kiri_ble_alert_channel";
     private static final int NOTIF_ID = 2801;
     private static final int ALERT_NOTIF_ID = 2802;
+    private static final int ANTI_SLEEP_NOTIF_ID = 2803;
+    private static final int ANTI_SLEEP_ALARM_REQ_CODE = 7002;
+    private static final long ANTI_SLEEP_MONITOR_MS = 90L * 60L * 1000L;
+    private static final long ANTI_SLEEP_SNOOZE_MS = 60L * 60L * 1000L;
+    private static final long ANTI_SLEEP_WARN_MS = 5L * 60L * 1000L;
+    private static final long ANTI_SLEEP_STEPDOWN_MS = 10L * 60L * 1000L;
 
     private static final int MAX_RECONNECT_ATTEMPTS = 6;
     private static final long SCAN_TIMEOUT_MS = 15000L;
@@ -113,7 +126,15 @@ public class KiriBleService extends Service {
     private float cfgFreezeC = -5.0f;
     private float cfgLowVolt = 4.5f;
     private boolean cfgLooseCableAlert = true;
+    private int cfgAfkLevel = 0;
     private boolean cfgAfkActive = false;
+
+    // Anti-Sleep state machine: IDLE -> MONITORING -> WARN_PENDING -> STEPPED_DOWN -> SHUTOFF
+    private boolean antiSleepEnabled = true;
+    private String antiSleepState = "IDLE";
+    private long antiSleepTargetMs = 0L;
+    private int antiSleepPrevMode = 0x11;
+    private int antiSleepPrevLevel = 35;
 
     // Connection & telemetry state
     private volatile String bleState = "disconnected";
@@ -559,6 +580,37 @@ public class KiriBleService extends Service {
         });
     }
 
+    public void postAntiSleepAction(String action) {
+        mainHandler.post(() -> handleAntiSleepAction(action));
+    }
+
+    public void postSetAntiSleepEnabled(boolean enabled) {
+        mainHandler.post(() -> {
+            antiSleepEnabled = enabled;
+            getSharedPreferences(PREF_CFG, Context.MODE_PRIVATE)
+                    .edit().putBoolean("antiSleepEnabled", enabled).apply();
+            if (!enabled) {
+                resetAntiSleepState();
+            } else if (isConnected() && lastPwr && "IDLE".equals(antiSleepState)) {
+                startAntiSleepMonitoring(ANTI_SLEEP_MONITOR_MS);
+            } else {
+                emitAntiSleepEvent();
+            }
+        });
+    }
+
+    public void postAntiSleepSnooze() {
+        mainHandler.post(() -> handleAntiSleepAction(ACTION_ANTI_SLEEP_SNOOZE));
+    }
+
+    public void postAntiSleepResume() {
+        mainHandler.post(() -> handleAntiSleepAction(ACTION_ANTI_SLEEP_RESUME));
+    }
+
+    public void postAntiSleepConfirm() {
+        mainHandler.post(() -> handleAntiSleepAction(ACTION_ANTI_SLEEP_CONFIRM));
+    }
+
     public JSONObject startShowFromPlugin(String payloadJson) throws Exception {
         JSONObject res = new JSONObject();
         JSONObject obj = new JSONObject(payloadJson);
@@ -640,6 +692,9 @@ public class KiriBleService extends Service {
                 } else if (ACTION_CYCLE_MODE.equals(action)) {
                     loadConfig();
                     handleNotifCycleMode();
+                } else if (isAntiSleepAction(action)) {
+                    loadConfig();
+                    handleAntiSleepAction(action);
                 }
             } catch (Throwable t) {
                 recordError(this, "onStartCommand:" + action, t);
@@ -654,6 +709,7 @@ public class KiriBleService extends Service {
         stopScanInternal("");
         stopShowInternal(false);
         finishTimerShutoff(false);
+        resetAntiSleepState();
         mainHandler.removeCallbacksAndMessages(null);
         closeGattInternal(true);
         if (instance == this) instance = null;
@@ -670,6 +726,12 @@ public class KiriBleService extends Service {
             o.put("showRunning", showRunning);
             o.put("showId", showId);
             o.put("showStepIdx", showStepIdx);
+            o.put("afkLevel", cfgAfkLevel);
+            o.put("afkActive", cfgAfkLevel > 0 || cfgAfkActive);
+            o.put("antiSleepEnabled", antiSleepEnabled);
+            o.put("antiSleepState", antiSleepState);
+            o.put("antiSleepTargetMs", antiSleepTargetMs);
+            o.put("antiSleepPrevMode", antiSleepPrevMode);
             o.put("hasBlePerm", hasScanPermission(this) && hasConnectPermission(this));
             if (lastSafetyAlertJson != null && !lastSafetyAlertJson.isEmpty()) {
                 o.put("lastSafetyAlert", new JSONObject(lastSafetyAlertJson));
@@ -699,7 +761,16 @@ public class KiriBleService extends Service {
         cfgFreezeC = sp.getFloat("freezeC", -5.0f);
         cfgLowVolt = sp.getFloat("lowVolt", 4.5f);
         cfgLooseCableAlert = sp.getBoolean("looseCableAlert", true);
-        cfgAfkActive = sp.getBoolean("afkActive", false);
+        int prevAfkLvl = cfgAfkLevel;
+        cfgAfkLevel = sp.getInt("afkLevel", sp.getBoolean("afkActive", false) ? 1 : 0);
+        cfgAfkActive = cfgAfkLevel > 0 || sp.getBoolean("afkActive", false);
+        antiSleepEnabled = sp.getBoolean("antiSleepEnabled", true);
+        if (!antiSleepEnabled && !"IDLE".equals(antiSleepState)) {
+            resetAntiSleepState();
+        }
+        if (prevAfkLvl != cfgAfkLevel) {
+            emitAfkEvent();
+        }
         lastSafetyAlertJson = sp.getString("last_safety_alert", "");
         timerEndAtMs = sp.getLong("timer_end_at", 0L);
         syncNotifTimerTick();
@@ -1101,6 +1172,14 @@ public class KiriBleService extends Service {
             mainHandler.removeCallbacks(reconnectRunnable);
             mainHandler.postDelayed(reconnectRunnable, delay);
         } else {
+            resetAntiSleepState();
+            if (cfgAfkLevel != 0 || cfgAfkActive) {
+                cfgAfkLevel = 0;
+                cfgAfkActive = false;
+                getSharedPreferences(PREF_CFG, Context.MODE_PRIVATE)
+                        .edit().putInt("afkLevel", 0).putBoolean("afkActive", false).apply();
+                emitAfkEvent();
+            }
             emitBleState("disconnected", reason);
         }
     }
@@ -1449,9 +1528,11 @@ public class KiriBleService extends Service {
 
         if (pendingTimerShutoff && !lastPwr) {
             finishTimerShutoff(true);
+            resetAntiSleepState();
             return;
         }
 
+        syncAntiSleepFromTelemetry();
         evaluateBackgroundSafety();
     }
 
@@ -1513,7 +1594,7 @@ public class KiriBleService extends Service {
         }
 
         // Lớp 4: Lỏng cáp / công suất <= 2W (bỏ qua chế độ AI 0x14 để tránh báo giả)
-        if ((cfgLooseCableAlert || cfgAfkActive) && lastMode != 0x14 && lastPwrW <= 2) {
+        if ((cfgLooseCableAlert || cfgAfkActive || cfgAfkLevel > 0) && lastMode != 0x14 && lastPwrW <= 2) {
             looseStreak++;
             if (looseStreak >= 4) {
                 looseStreak = 0;
@@ -1690,5 +1771,229 @@ public class KiriBleService extends Service {
             updateNotification();
         }
         releaseTimerWakeLock();
+    }
+
+    // ================= ANTI-SLEEP & AFK 2-LEVEL =================
+
+    private boolean isAntiSleepAction(String action) {
+        return ACTION_ANTI_SLEEP_WARN.equals(action)
+                || ACTION_ANTI_SLEEP_STEPDOWN.equals(action)
+                || ACTION_ANTI_SLEEP_SHUTOFF.equals(action)
+                || ACTION_ANTI_SLEEP_SNOOZE.equals(action)
+                || ACTION_ANTI_SLEEP_RESUME.equals(action)
+                || ACTION_ANTI_SLEEP_CONFIRM.equals(action);
+    }
+
+    private void emitAfkEvent() {
+        try {
+            JSONObject o = new JSONObject();
+            o.put("level", cfgAfkLevel);
+            o.put("active", cfgAfkLevel > 0);
+            emitEvent("afkEvent", o);
+        } catch (Throwable ignored) {}
+    }
+
+    private void emitAntiSleepEvent() {
+        try {
+            JSONObject o = new JSONObject();
+            o.put("enabled", antiSleepEnabled);
+            o.put("state", antiSleepState);
+            o.put("targetMs", antiSleepTargetMs);
+            o.put("prevMode", antiSleepPrevMode);
+            emitEvent("antiSleepEvent", o);
+        } catch (Throwable ignored) {}
+    }
+
+    private void syncAntiSleepFromTelemetry() {
+        if (!lastPwr) {
+            if (!"IDLE".equals(antiSleepState)) {
+                resetAntiSleepState();
+            }
+            return;
+        }
+        if (!antiSleepEnabled) return;
+        boolean hasSleepTimer = timerEndAtMs > System.currentTimeMillis();
+        if ("IDLE".equals(antiSleepState) && !hasSleepTimer && !pendingTimerShutoff) {
+            startAntiSleepMonitoring(ANTI_SLEEP_MONITOR_MS);
+        }
+    }
+
+    private void startAntiSleepMonitoring(long delayMs) {
+        cancelAntiSleepNotification();
+        antiSleepState = "MONITORING";
+        antiSleepTargetMs = System.currentTimeMillis() + delayMs;
+        scheduleAntiSleepAlarm(ACTION_ANTI_SLEEP_WARN, antiSleepTargetMs);
+        emitAntiSleepEvent();
+    }
+
+    private void resetAntiSleepState() {
+        cancelAntiSleepAlarm();
+        cancelAntiSleepNotification();
+        boolean changed = !"IDLE".equals(antiSleepState) || antiSleepTargetMs != 0L;
+        antiSleepState = "IDLE";
+        antiSleepTargetMs = 0L;
+        if (changed) emitAntiSleepEvent();
+    }
+
+    private void scheduleAntiSleepAlarm(String action, long triggerAtMs) {
+        try {
+            AlarmManager am = (AlarmManager) getSystemService(Context.ALARM_SERVICE);
+            if (am == null) return;
+            Intent i = new Intent(this, TimerAlarmReceiver.class);
+            i.setAction(action);
+            int flags = Build.VERSION.SDK_INT >= Build.VERSION_CODES.M
+                    ? PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+                    : PendingIntent.FLAG_UPDATE_CURRENT;
+            PendingIntent pi = PendingIntent.getBroadcast(this, ANTI_SLEEP_ALARM_REQ_CODE, i, flags);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !am.canScheduleExactAlarms()) {
+                am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMs, pi);
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMs, pi);
+            } else {
+                am.set(AlarmManager.RTC_WAKEUP, triggerAtMs, pi);
+            }
+        } catch (Throwable t) {
+            recordError(this, "scheduleAntiSleepAlarm:" + action, t);
+        }
+    }
+
+    private void cancelAntiSleepAlarm() {
+        try {
+            AlarmManager am = (AlarmManager) getSystemService(Context.ALARM_SERVICE);
+            if (am == null) return;
+            int flags = Build.VERSION.SDK_INT >= Build.VERSION_CODES.M
+                    ? PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+                    : PendingIntent.FLAG_UPDATE_CURRENT;
+            String[] actions = new String[]{
+                    ACTION_ANTI_SLEEP_WARN, ACTION_ANTI_SLEEP_STEPDOWN, ACTION_ANTI_SLEEP_SHUTOFF
+            };
+            for (String act : actions) {
+                Intent i = new Intent(this, TimerAlarmReceiver.class);
+                i.setAction(act);
+                PendingIntent pi = PendingIntent.getBroadcast(this, ANTI_SLEEP_ALARM_REQ_CODE, i, flags);
+                am.cancel(pi);
+            }
+        } catch (Throwable ignored) {}
+    }
+
+    private void cancelAntiSleepNotification() {
+        try {
+            NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm != null) nm.cancel(ANTI_SLEEP_NOTIF_ID);
+        } catch (Throwable ignored) {}
+    }
+
+    private void showAntiSleepNotification(String title, String text, boolean steppedDown) {
+        try {
+            NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm == null) return;
+            int piFlags = Build.VERSION.SDK_INT >= Build.VERSION_CODES.M
+                    ? PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+                    : PendingIntent.FLAG_UPDATE_CURRENT;
+
+            Intent open = new Intent(this, MainActivity.class);
+            open.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+            PendingIntent piOpen = PendingIntent.getActivity(this, 10, open, piFlags);
+
+            Intent act1 = new Intent(this, KiriBleService.class)
+                    .setAction(steppedDown ? ACTION_ANTI_SLEEP_RESUME : ACTION_ANTI_SLEEP_SNOOZE);
+            PendingIntent piAct1 = PendingIntent.getService(this, 11, act1, piFlags);
+
+            Intent act2 = new Intent(this, KiriBleService.class).setAction(ACTION_ANTI_SLEEP_CONFIRM);
+            PendingIntent piAct2 = PendingIntent.getService(this, 12, act2, piFlags);
+
+            int icon = getApplicationInfo().icon != 0
+                    ? getApplicationInfo().icon
+                    : android.R.drawable.stat_sys_warning;
+
+            Notification n = new NotificationCompat.Builder(this, ALERT_CHANNEL_ID)
+                    .setContentTitle(title)
+                    .setContentText(text)
+                    .setSmallIcon(icon)
+                    .setPriority(NotificationCompat.PRIORITY_HIGH)
+                    .setAutoCancel(false)
+                    .setContentIntent(piOpen)
+                    .addAction(0, steppedDown ? "Khôi phục" : "Vẫn dùng (+60p)", piAct1)
+                    .addAction(0, "Tắt ngay", piAct2)
+                    .build();
+            nm.notify(ANTI_SLEEP_NOTIF_ID, n);
+        } catch (Throwable ignored) {}
+    }
+
+    private void handleAntiSleepAction(String action) {
+        try {
+            if (!antiSleepEnabled && !ACTION_ANTI_SLEEP_CONFIRM.equals(action)) {
+                resetAntiSleepState();
+                return;
+            }
+            if (ACTION_ANTI_SLEEP_WARN.equals(action)) {
+                if (!isConnected() || !lastPwr) {
+                    resetAntiSleepState();
+                    return;
+                }
+                antiSleepState = "WARN_PENDING";
+                antiSleepTargetMs = System.currentTimeMillis() + ANTI_SLEEP_WARN_MS;
+                scheduleAntiSleepAlarm(ACTION_ANTI_SLEEP_STEPDOWN, antiSleepTargetMs);
+                emitAntiSleepEvent();
+                showAntiSleepNotification(
+                        "Chống ngủ quên — Kiri TH28",
+                        "Sò đã chạy liên tục 90 phút. Tự hạ về L1 sau 5 phút nếu không phản hồi.",
+                        false
+                );
+            } else if (ACTION_ANTI_SLEEP_STEPDOWN.equals(action)) {
+                if (!isConnected() || !lastPwr) {
+                    resetAntiSleepState();
+                    return;
+                }
+                antiSleepPrevMode = lastMode;
+                antiSleepPrevLevel = lastLevel;
+                enqueueTx(buildCoolerPacket(CMD_SET_MODE, new byte[]{0x11}), "antisleep_l1", true, true);
+                enqueueTx(buildCoolerPacket(0xB1, null), "antisleep_chk", true, false);
+                antiSleepState = "STEPPED_DOWN";
+                antiSleepTargetMs = System.currentTimeMillis() + ANTI_SLEEP_STEPDOWN_MS;
+                scheduleAntiSleepAlarm(ACTION_ANTI_SLEEP_SHUTOFF, antiSleepTargetMs);
+                emitAntiSleepEvent();
+                showAntiSleepNotification(
+                        "Đã hạ về L1 — Chống ngủ quên",
+                        "Sẽ tự tắt an toàn sau 10 phút nếu bạn không bấm Khôi phục.",
+                        true
+                );
+            } else if (ACTION_ANTI_SLEEP_SHUTOFF.equals(action) || ACTION_ANTI_SLEEP_CONFIRM.equals(action)) {
+                cancelAntiSleepAlarm();
+                cancelAntiSleepNotification();
+                antiSleepState = "SHUTOFF";
+                antiSleepTargetMs = 0L;
+                emitAntiSleepEvent();
+                if (isConnected() && lastPwr) {
+                    handleTimerAlarm();
+                } else {
+                    resetAntiSleepState();
+                }
+            } else if (ACTION_ANTI_SLEEP_SNOOZE.equals(action)) {
+                if (isConnected() && lastPwr) {
+                    startAntiSleepMonitoring(ANTI_SLEEP_SNOOZE_MS);
+                } else {
+                    resetAntiSleepState();
+                }
+            } else if (ACTION_ANTI_SLEEP_RESUME.equals(action)) {
+                if (isConnected() && lastPwr) {
+                    if (antiSleepPrevMode == 0x15) {
+                        int lvl = Math.max(10, Math.min(100, antiSleepPrevLevel));
+                        enqueueTx(buildCoolerPacket(0xB6, new byte[]{(byte) lvl}), "antisleep_resume", true, true);
+                    } else {
+                        int m = (antiSleepPrevMode >= 0x11 && antiSleepPrevMode <= 0x14) ? antiSleepPrevMode : 0x12;
+                        enqueueTx(buildCoolerPacket(CMD_SET_MODE, new byte[]{(byte) m}), "antisleep_resume", true, true);
+                    }
+                    enqueueTx(buildCoolerPacket(0xB1, null), "antisleep_chk", true, false);
+                    startAntiSleepMonitoring(ANTI_SLEEP_SNOOZE_MS);
+                } else {
+                    resetAntiSleepState();
+                }
+            }
+        } finally {
+            if (!pendingTimerShutoff) {
+                releaseTimerWakeLock();
+            }
+        }
     }
 }
