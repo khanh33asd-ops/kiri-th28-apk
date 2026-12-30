@@ -84,6 +84,13 @@ public class KiriNativePlugin extends Plugin implements KiriBleService.EventList
                 ret.put("showRunning", false);
                 ret.put("showId", "");
                 ret.put("showStepIdx", 0);
+                SharedPreferences sp = ctx.getSharedPreferences(KiriBleService.PREF_CFG, Context.MODE_PRIVATE);
+                int afkLvl = sp.getInt("afkLevel", sp.getBoolean("afkActive", false) ? 1 : 0);
+                ret.put("afkLevel", afkLvl);
+                ret.put("afkActive", afkLvl > 0);
+                ret.put("antiSleepEnabled", sp.getBoolean("antiSleepEnabled", true));
+                ret.put("antiSleepState", "IDLE");
+                ret.put("antiSleepTargetMs", 0L);
                 ret.put("hasBlePerm", KiriBleService.hasScanPermission(ctx) && KiriBleService.hasConnectPermission(ctx));
                 String alertJson = ctx.getSharedPreferences(KiriBleService.PREF_CFG, Context.MODE_PRIVATE)
                         .getString("last_safety_alert", "");
@@ -136,7 +143,18 @@ public class KiriNativePlugin extends Plugin implements KiriBleService.EventList
         if (call.hasOption("freezeC")) ed.putFloat("freezeC", call.getFloat("freezeC", -5f));
         if (call.hasOption("lowVolt")) ed.putFloat("lowVolt", call.getFloat("lowVolt", 4.5f));
         if (call.hasOption("looseCableAlert")) ed.putBoolean("looseCableAlert", Boolean.TRUE.equals(call.getBoolean("looseCableAlert", true)));
-        if (call.hasOption("afkActive")) ed.putBoolean("afkActive", Boolean.TRUE.equals(call.getBoolean("afkActive", false)));
+        if (call.hasOption("afkLevel")) {
+            int lvl = call.getInt("afkLevel", 0);
+            ed.putInt("afkLevel", lvl);
+            ed.putBoolean("afkActive", lvl > 0);
+        } else if (call.hasOption("afkActive")) {
+            boolean act = Boolean.TRUE.equals(call.getBoolean("afkActive", false));
+            ed.putBoolean("afkActive", act);
+            ed.putInt("afkLevel", act ? 1 : 0);
+        }
+        if (call.hasOption("antiSleepEnabled")) {
+            ed.putBoolean("antiSleepEnabled", Boolean.TRUE.equals(call.getBoolean("antiSleepEnabled", true)));
+        }
         ed.apply();
 
         KiriBleService svc = KiriBleService.getInstance();
@@ -380,6 +398,46 @@ public class KiriNativePlugin extends Plugin implements KiriBleService.EventList
         call.resolve(new JSObject().put("fired", fired).put("confirmed", confirmed));
     }
 
+
+    @PluginMethod
+    public void setAntiSleepEnabled(PluginCall call) {
+        boolean enabled = Boolean.TRUE.equals(call.getBoolean("enabled", true));
+        getContext().getSharedPreferences(KiriBleService.PREF_CFG, Context.MODE_PRIVATE)
+                .edit().putBoolean("antiSleepEnabled", enabled).apply();
+        KiriBleService svc = KiriBleService.getInstance();
+        if (svc != null) {
+            svc.postSetAntiSleepEnabled(enabled);
+        }
+        call.resolve(new JSObject().put("enabled", enabled));
+    }
+
+    @PluginMethod
+    public void antiSleepSnooze(PluginCall call) {
+        KiriBleService svc = KiriBleService.getInstance();
+        if (svc != null) {
+            svc.postAntiSleepSnooze();
+        }
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void antiSleepResume(PluginCall call) {
+        KiriBleService svc = KiriBleService.getInstance();
+        if (svc != null) {
+            svc.postAntiSleepResume();
+        }
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void antiSleepConfirm(PluginCall call) {
+        KiriBleService svc = KiriBleService.getInstance();
+        if (svc != null) {
+            svc.postAntiSleepConfirm();
+        }
+        call.resolve();
+    }
+
     @PluginMethod
     public void clearSafetyAlert(PluginCall call) {
         getContext().getSharedPreferences(KiriBleService.PREF_CFG, Context.MODE_PRIVATE)
@@ -555,4 +613,4 @@ public class KiriNativePlugin extends Plugin implements KiriBleService.EventList
         call.resolve();
     }
 }
-// Kiri TH28 Pro Max
+// Kiri TH28 Pro Ma
