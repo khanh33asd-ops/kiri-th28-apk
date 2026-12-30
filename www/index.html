@@ -187,6 +187,17 @@
       background: var(--bg-card);
       color: var(--text);
     }
+    .antisleep-banner {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 8px;
+    }
+    .antisleep-actions {
+      display: flex;
+      gap: 8px;
+      justify-content: flex-end;
+      flex-wrap: wrap;
+    }
 
     /* ================= HERO COOLER 3D (TH28 STYLE) ================= */
     .hero-wrap {
@@ -1068,6 +1079,15 @@
         <button type="button" id="btnDismissAlert" data-i18n="dismiss">Đóng</button>
       </div>
 
+      <div id="antiSleepBanner" class="alert-banner antisleep-banner hidden">
+        <span id="antiSleepBannerText"></span>
+        <div class="antisleep-actions">
+          <button type="button" id="btnAntiSleepSnooze" data-i18n="btnSnooze">Vẫn dùng (+60p)</button>
+          <button type="button" id="btnAntiSleepResume" class="hidden" data-i18n="btnResume">Khôi phục</button>
+          <button type="button" id="btnAntiSleepConfirm" data-i18n="btnShutoffNow">Tắt ngay</button>
+        </div>
+      </div>
+
       <div class="hero-wrap">
                <div class="cooler-stage" id="heroStage">
           <div class="cooler-shadow"></div>
@@ -1181,50 +1201,50 @@
           </svg>
         </div>
 
-        <circle cx="120" cy="123" r="105" fill="#090C11" opacity="0.72"/>
-            <circle cx="120" cy="120" r="104" fill="url(#thChassisGrad)" stroke="url(#thBevelGrad)" stroke-width="4"/>
-            <circle cx="120" cy="120" r="97" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="1"/>
+        <div class="hero-badges">
+          <button type="button" class="status-pill" id="heroConnPill">
+            <span class="status-dot"></span>
+            <span id="heroConnText" data-i18n="bleDisconnected">Chưa kết nối</span>
+          </button>
+          <button type="button" class="status-pill timer-pill hidden" id="heroTimerPill">
+            <span id="heroTimerText">00:00</span>
+          </button>
+        </div>
+      </div>
 
-            <g stroke="#0A0E14" stroke-width="4.5" stroke-linecap="round" opacity="0.88">
-              <line x1="120" y1="22" x2="120" y2="33"/>
-              <line x1="169" y1="35" x2="163" y2="45"/>
-              <line x1="205" y1="71" x2="195" y2="77"/>
-              <line x1="218" y1="120" x2="207" y2="120"/>
-              <line x1="205" y1="169" x2="195" y2="163"/>
-              <line x1="169" y1="205" x2="163" y2="195"/>
-              <line x1="120" y1="218" x2="120" y2="207"/>
-              <line x1="71" y1="205" x2="77" y2="195"/>
-              <line x1="35" y1="169" x2="45" y2="163"/>
-              <line x1="22" y1="120" x2="33" y2="120"/>
-              <line x1="35" y1="71" x2="45" y2="77"/>
-              <line x1="71" y1="35" x2="77" y2="45"/>
-            </g>
-
-            <circle cx="120" cy="120" r="85" fill="none" stroke="#10151C" stroke-width="10"/>
-            <circle id="heroRgbRing" cx="120" cy="120" r="84" fill="none" stroke="#18D964" stroke-width="6.5" stroke-opacity="0.92" filter="url(#thLedBlur)"/>
-            <circle id="heroRgbRingCore" cx="120" cy="120" r="84" fill="none" stroke="#FFFFFF" stroke-width="1.4" stroke-opacity="0.5"/>
-
-            <circle cx="120" cy="120" r="78" fill="url(#thChamberGrad)" stroke="#2A3443" stroke-width="2"/>
-            <circle cx="120" cy="120" r="71" fill="none" stroke="rgba(255,255,255,0.04)" stroke-width="1"/>
-
-            <g id="heroFanBlades" class="fan-blades">
-              <path d="M120 120 C108 92, 112 58, 134 48 C148 56, 142 90, 120 120 Z" fill="url(#thBladeGrad)" stroke="#0B0E14" stroke-width="0.9"/>
-              <path d="M120 120 C108 92, 112 58, 134 48 C148 56, 142 90, 120 120 Z" fill="url(#thBladeGrad)" stroke="#0B0E14" stroke-width="0.9" transform="rotate(51.43 120 120)"/>
-              <path d="M120 120 C108 92, 112 58, 134 48 C148 56, 142 90, 120 120 Z" fill="url(#thBladeGrad)" stroke="#0B0E14" stroke-width="0.9" transform="rotate(102.86 120 120)"/>
-              <path d="M120 120 C108 92, 112 58, 134 48 C148 56, 142 90, 120 120 Z" fill="url(#thBladeGrad)" stroke="#0B0E14" stroke-width="0.9" transform="rotate(154.29 120 120)"/>
-              <path d="M120 120 C108 92, 112 58, 134 48 C148 56, 142 90, 120 120 Z" fill="url(#thBladeGrad)" stroke="#0B0E14" stroke-width="0.9" transform="rotate(205.71 120 120)"/>
-              <path d="M120 120 C108 92, 112 58, 134 48 C148 56, 142 90, 120 120 Z" fill="url(#thBladeGrad)" stroke="#0B0E14" stroke-width="0.9" transform="rotate(257.14 120 120)"/>
-              <path d="M120 120 C108 92, 112 58, 134 48 C148 56, 142 90, 120 120 Z" fill="url(#thBladeGrad)" stroke="#0B0E14" stroke-width="0.9" transform="rotate(308.57 120 120)"/>
-            </g>
-
-            <circle cx="120" cy="120" r="26" fill="rgba(0,0,0,0.45)"/>
-            <circle cx="120" cy="120" r="24" fill="url(#thHubGrad)" stroke="#4C5A70" stroke-width="2"/>
-            <circle cx="120" cy="120" r="19" fill="none" stroke="rgba(255,255,255,0.1)" stroke-width="0.9"/>
-            <text x="120" y="124" text-anchor="middle" fill="#CBD5E1" font-size="10.5" font-weight="800" letter-spacing="1.2">TH28</text>
-          </svg>
+      <div class="telemetry-bar">
+        <div class="t-col">
+          <div class="t-val" id="valTempWrap">
+            <span id="valTemp">--</span>
+            <span class="t-unit">°C</span>
+            <span class="t-trend" id="tempTrend"></span>
+          </div>
+          <div class="t-lbl" data-i18n="lblTemp">Nhiệt độ</div>
         </div>
 
-              <div class="mode-strip" role="group" aria-label="Chế độ nhanh L1 L2 L3">
+        <button type="button" class="t-col clickable" id="btnColVolt">
+          <div class="t-val">
+            <span id="valVolt">--</span>
+            <span class="t-unit">V</span>
+          </div>
+          <div class="t-lbl">PD / Volt</div>
+        </button>
+
+        <button type="button" class="t-col clickable" id="btnColPower">
+          <div class="t-val">
+            <span id="valPower">--</span>
+            <span class="t-unit">W</span>
+          </div>
+          <div class="t-lbl" data-i18n="lblPower">Công suất</div>
+        </button>
+
+        <div class="t-col">
+          <button type="button" class="pwr-switch" id="pwrToggleBtn" aria-label="Power"></button>
+          <div class="t-lbl" id="valPwrState" data-i18n="pwrOff">Đang tắt</div>
+        </div>
+      </div>
+
+                    <div class="mode-strip" role="group" aria-label="Chế độ nhanh L1 L2 L3">
         <button type="button" class="mode-pill" id="modeBtnL1" data-quick-mode="0x11">
           <span class="mode-pill-name">L1</span>
           <span class="mode-pill-watt">~16W</span>
@@ -1512,6 +1532,13 @@
             </div>
             <button type="button" class="toggle-sm on" id="setLooseCableAlert"></button>
           </div>
+          <div class="row-item">
+            <div class="row-left">
+              <span class="row-label" data-i18n="setAntiSleep">Chống ngủ quên (Anti-Sleep)</span>
+              <span class="row-note" data-i18n="setAntiSleepNote">Nhắc sau 90p · Tự hạ L1 sau 5p · Tự tắt sau 10p</span>
+            </div>
+            <button type="button" class="toggle-sm on" id="setAntiSleepEnabled"></button>
+          </div>
         </div>
 
         <div class="card">
@@ -1577,7 +1604,7 @@
               <span class="row-label">Kiri TH28 Pro Max</span>
               <span class="row-note">Single-Owner Native BLE</span>
             </div>
-            <div class="row-right"><span id="appVersionText">v2.1.0</span></div>
+            <div class="row-right"><span id="appVersionText">v2.2.0</span></div>
           </div>
         </div>
 
@@ -1720,7 +1747,7 @@
             <span class="feat-dot"></span>
           </div>
           <div>
-            <div class="feat-title" data-i18n="cardAfk">Game / AFK</div>
+            <div class="feat-title" data-i18n="cardAfk">Game / AFK (2 cấp)</div>
             <div class="feat-sub" id="subAfk" data-i18n="subAfk">Tắt LED · Bảo vệ nền</div>
           </div>
         </button>
@@ -1818,6 +1845,13 @@
           <span class="row-note" data-i18n="softStopNote">Chỉ hạ qua các nấc thấp hơn công suất hiện tại trước khi tắt</span>
         </div>
         <button type="button" class="toggle-sm on" id="setSoftStop"></button>
+      </div>
+      <div class="row-item">
+        <div class="row-left">
+          <span class="row-label" data-i18n="setAntiSleep">Chống ngủ quên (Anti-Sleep)</span>
+          <span class="row-note" data-i18n="setAntiSleepNote">Nhắc sau 90p · Tự hạ L1 sau 5p · Tự tắt sau 10p</span>
+        </div>
+        <button type="button" class="toggle-sm on" id="setAntiSleepTimer"></button>
       </div>
       <div class="row-item">
         <div class="row-left">
